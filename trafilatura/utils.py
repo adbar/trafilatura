@@ -446,6 +446,8 @@ def load_html_native(htmlobject: HtmlInput, max_size: int | None = None) -> Html
         htmlobject: Input to load.
         max_size: Maximum size of decompressed input in bytes, MAX_FILE_SIZE by default.
     """
+    if sys.version_info < (3, 11):
+        return load_html(htmlobject, max_size)
     # use tree directly
     if isinstance(htmlobject, HtmlElement):
         return htmlobject
