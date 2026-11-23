@@ -4788,6 +4788,48 @@ print(os.getcwd())</code></code></pre></div>"""
     assert '<code rend="python">import os\nprint(os.getcwd())</code>' in testresult
 
 
+@pytest.mark.parametrize(
+    "table, expected",
+    [
+        # Pygments linenos="table" (Sphinx, MkDocs, Hugo)
+        (
+            (
+                '<table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre>'
+                '<span class="normal">1</span>\n<span class="normal">2</span></pre></div></td>'
+                '<td class="code"><div class="highlight"><pre><span></span><span class="k">def</span> f():\n'
+                '    <span class="k">return</span> 1\n</pre></div></td></tr></table>'
+            ),
+            "```\ndef f():\n    return 1\n```",
+        ),
+        # Crayon / Urvanov Syntax Highlighter (WordPress), one div per line
+        (
+            (
+                '<table class="crayon-table"><tr><td class="crayon-nums"><div class="crayon-num">1</div>'
+                '<div class="crayon-num">2</div></td><td class="urvanov-syntax-highlighter-code"><div class="crayon-pre">'
+                '<div class="crayon-line">if x:</div><div class="crayon-line">    y = 1</div></div></td></tr></table>'
+            ),
+            "```\nif x:\n    y = 1\n```",
+        ),
+        # a single line
+        (
+            (
+                '<table class="crayon-table"><tr><td class="crayon-nums"><div class="crayon-num">1</div></td>'
+                '<td><div class="crayon-pre"><div class="crayon-line">apt install -y apgdiff</div></div></td></tr></table>'
+            ),
+            "`apt install -y apgdiff`",
+        ),
+        # data tables stay tables
+        ("<table><tr><td>1</td><td><p>Step one</p><p>Step two</p></td></tr></table>", "| 1 |"),
+        ("<table><tr><td>1</td><td>Alice</td></tr><tr><td>2</td><td>Bob</td></tr></table>", "| 2 | Bob |"),
+    ],
+)
+def test_line_numbered_code_tables(table, expected):
+    "Code laid out as a table of line numbers and code lines becomes a code block."
+    intro = "<p>" + "Some explanatory text about the example below. " * 4 + "</p>"
+    html = f"<html><body><article>{intro}{table}{intro}</article></body></html>"
+    assert expected in extract(html, config=ZERO_CONFIG, output_format="markdown")
+
+
 def test_markdown_escaping():
     "Markdown-mode output escapes metacharacters that would corrupt GFM structure."
     # pipe in table cell text must be escaped so it doesn't split the column

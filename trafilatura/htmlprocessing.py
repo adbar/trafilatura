@@ -409,6 +409,31 @@ def convert_quotes(elem: _Element) -> None:
     elem.tag = "code" if is_code else "quote"
 
 
+def convert_line_numbered_code(table: _Element) -> None:
+    "Replace a table holding line numbers and code by a code element."
+    parent = table.getparent()
+    rows = table.xpath("./tr|./tbody/tr")
+    cells = rows[0].xpath("./td") if len(rows) == 1 else []
+    if parent is None or len(cells) != 2:
+        return
+    numbers, code_cell = cells
+    # the first cell only holds consecutive line numbers, one per code line
+    nums = " ".join(numbers.itertext()).split()
+    if not nums or not all(n.isdigit() for n in nums) or nums != [str(int(nums[0]) + i) for i in range(len(nums))]:
+        return
+    pre = code_cell.find(".//pre")
+    if pre is not None:
+        lines = pre.text_content().strip("\n").split("\n")
+    else:
+        lines = [e.text_content() for e in code_cell.iter("div", "p") if e.find(".//div") is None and e.find(".//p") is None]
+    if len(lines) != len(nums):
+        return
+    code = Element("code")
+    code.text = "\n".join(lines)
+    code.tail = table.tail if (table.tail or "").strip() else None
+    parent.replace(table, code)
+
+
 PERMALINK_CLASSES = frozenset({"headerlink", "doc-anchor"})
 
 
@@ -522,6 +547,11 @@ def convert_tags(tree: HtmlElement, options: Extractor, url: str | None = None) 
 
     # <q> is an inline quotation: unwrapped, it stays in its sentence
     strip_tags(tree, "q")
+
+    # code highlighters (Pygments linenos=table, Crayon/Urvanov) lay out code as
+    # a one-row table: line numbers in the first cell, code in the second
+    for table in list(tree.iter("table")):
+        convert_line_numbered_code(table)
 
     # iterate over all concerned elements
     for elem in tree.iter(CONVERSIONS.keys()):
