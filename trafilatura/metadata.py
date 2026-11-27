@@ -59,6 +59,22 @@ TITLE_SEPARATORS = "–•·—|⁄*⋆~‹«<›»>:-"
 TITLE_SPLIT = re.compile(rf"(?:\s+[{TITLE_SEPARATORS}])+\s+")
 NON_WORD = re.compile(r"\W+")
 GENERIC_HOST_LABELS = {"blog", "blogs", "home", "info", "news", "online", "shop", "store", "web"}
+# names of breadcrumb entries leading to the home page
+HOME_ENTRIES = {
+    "accueil",
+    "ana sayfa",
+    "anasayfa",
+    "home",
+    "home page",
+    "homepage",
+    "inicio",
+    "pagina iniziale",
+    "portada",
+    "startseite",
+    "strona główna",
+    "главная",
+    "главная страница",
+}
 # host name: dot-separated labels ending in a top-level domain of letters (or a punycode one)
 HOSTNAME_REGEX = re.compile(r"(?:[\w-]+\.)+(?:[^\W\d_]{2,}|xn--[a-z\d-]+)")
 
@@ -535,7 +551,7 @@ def extract_breadcrumbs(tree: HtmlElement, metadata: Document) -> list[str]:
     if not crumbs:
         return []
     title = (metadata.title or "").casefold()
-    skipped = {"home", title} | {name.casefold() for name in (metadata.sitename, metadata.hostname) if name}
+    skipped = HOME_ENTRIES | {title} | {name.casefold() for name in (metadata.sitename, metadata.hostname) if name}
     page = (metadata.url or "").rstrip("/")
     results = []
     for i, (name, link) in enumerate(crumbs, 1):

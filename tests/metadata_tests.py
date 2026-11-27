@@ -676,6 +676,10 @@ WORLD = breadcrumbs(("World", "/world/"), ("Europe", "/world/europe/"), ("Articl
             ["News"],
         ),
         (ld_script(breadcrumbs(("A title", "/a-title/"), ("News", "/news/"))), "", ["News"]),
+        *(
+            (ld_script(breadcrumbs((home, "/start/"), ("News", "/news/"))), "", ["News"])
+            for home in ("Home page", "Inicio", "Portada", "Главная страница")
+        ),
         # no links to the root path or to the page itself
         (
             ld_script(breadcrumbs(("Start", "https://www.example.org"), ("News", "/news/"), ("Article", "/news/a-title"))),
@@ -698,6 +702,16 @@ WORLD = breadcrumbs(("World", "/world/"), ("Europe", "/world/europe/"), ("Articl
         (ld_script(breadcrumbs()), "", []),
         (ld_script({"@type": "BreadcrumbList", "itemListElement": "Home > News"}), "", []),
         (ld_script({"@type": "BreadcrumbList", "itemListElement": ["Home", {"position": 2, "name": 3}]}), "", []),
+        (ld_script(breadcrumbs(("News", "/news/"), ("Bad", "http://[::1"), ("Sport", "/sport/"))), "", ["News", "Sport"]),
+        # only schema.org lists, the next script is tried after a malformed or unrelated one
+        (f'<script type="application/ld+json">{json.dumps(NEWS)}</script>', "", []),
+        (
+            '<script type="application/ld+json">{"BreadcrumbList": </script>'
+            + ld_script({"@type": "WebPage", "name": "BreadcrumbList"})
+            + ld_script(NEWS),
+            "",
+            ["News"],
+        ),
         # articleSection and category links come first
         (ld_script({"@type": "Article", "articleSection": "Sport"}) + ld_script(NEWS), "", ["Sport"]),
         (ld_script(NEWS), '<a href="/c/sport" rel="category">Sport</a>', ["Sport"]),
