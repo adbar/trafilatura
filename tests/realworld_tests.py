@@ -45,6 +45,7 @@ MOCK_PAGES = {
     "https://kulu-media.com/meta-outage-hits-facebook-instagram-and-messenger/": "kulu-media.com.meta-outage.html",
     "https://www.infobae.com/colombia/2026/08/24/terremoto-sacudio-el-bolsillo-de-los-colombianos-el-consumo-cayo-89-tras-el-fuerte-sismo-del-10-de-agosto/": "infobae.com.terremoto.html",
     "https://www.eluniverso.com/noticias/seguridad/kenia-brindara-apoyo-para-repatriar-restos-de-michele-sensi-contugi-y-su-esposa-tras-accidente-de-helicoptero-nota/": "eluniverso.com.repatriar.html",
+    "https://www.chillifm.com.au/local-news/man-charged-with-murder/": "chillifm.com.au.murder.html",
     "https://www.aljazeera.com/news/2026/6/11/thousands-of-malawians-flee-homes-in-south-africa-amid-xenophobic-threats": "aljazeera.com.malawians.html",
     "http://www.rs-ingenieure.de/de/hochbau/leistungen/tragwerksplanung": "rs-ingenieure.de.tragwerksplanung.html",
     "http://www.simplyscience.ch/teens-liesnach-archiv/articles/wie-entsteht-erdoel.html": "simplyscience.ch.erdoel.html",
@@ -416,6 +417,13 @@ def test_extract(xmloutput, formatting):
     )
     assert "Kenia facilitará el apoyo necesario" in result
     assert "Publicidad" not in result
+
+    # a bare "adv" ad slot between the paragraphs of a short story (regional radio sites)
+    result = do_load_page("https://www.chillifm.com.au/local-news/man-charged-with-murder/")
+    assert "that charge upgraded to murder" in result
+    assert "He fronted the Devonport Magistrates Court on Thursday night" in result
+    assert "Article continues after this ad" not in result
+    assert "Advertisement" not in result
 
     # "Recommended Stories" widget ("more-on" section) interleaved between article paragraphs
     result = do_load_page(
