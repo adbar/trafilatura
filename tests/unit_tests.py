@@ -5744,3 +5744,19 @@ def test_prefixed_comment_section_excluded(section_class, kept, fast):
     result = extract(doc, output_format="txt", include_comments=False, fast=fast) or ""
     assert "Article paragraph 2" in result
     assert ("Reader comment number" in result) is kept
+
+
+@pytest.mark.parametrize("include_comments", [False, True])
+def test_prefixed_comments_class_outside_a_section_kept(include_comments):
+    "A div or a list whose class ends in -comments can hold the main text or the comments themselves: it stays."
+    posts = "".join(
+        f"<div><p>Forum post number {i} with enough real prose to be the main text of this page.</p></div>" for i in range(4)
+    )
+    doc = f"<html><body><div class='columnContainer-comments'>{posts}</div></body></html>"
+    assert "Forum post number 2" in (extract(doc, include_comments=include_comments) or "")
+    body = "".join(f"<p>Article paragraph {i} with enough real prose to be the main text of the page.</p>" for i in range(4))
+    comments = "".join(
+        f"<li>Reader comment number {i} written below the article by one of its readers.</li>" for i in range(4)
+    )
+    doc = f"<html><body><article>{body}<ul class='mwpphu-comments'>{comments}</ul></article></body></html>"
+    assert "Reader comment number 2" in (extract(doc, include_comments=include_comments) or "")
