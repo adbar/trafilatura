@@ -5758,3 +5758,26 @@ def test_ad_slot_named_adv(page, ad_kept, fast):
     text = extract(f"<html><body>{page}</body></html>", fast=fast)
     assert "Paragraph 5 of the story" in text
     assert ("garden tools" in text) is ad_kept
+
+
+@pytest.mark.parametrize("fast", [False, True])
+def test_ad_slot_named_adv_in_a_short_story(fast):
+    "A short story keeps the labels of its adv slot otherwise (regional radio sites: chillifm.com.au, wavefm.com.au)."
+    ad = (
+        '<div data-space="article" class="adv adv-content t-center">'
+        '<div class="code-block-label">Article continues after this ad</div><div id="gam-cn1"></div>'
+        '<div class="code-block-label">Advertisement</div></div>'
+    )
+    story = (
+        "<p>A 42 year old from Tarleton near Devonport has been charged with murder, after the victim of an alleged "
+        "assault at a Railton property died at the Royal Hobart Hospital.</p><p>It is alleged authorities were called "
+        "to a Railton home at 8.30am on Wednesday morning after reports a man had been assaulted.</p><p>The 42 year old "
+        "man was originally charged with committing an unlawful act intended to cause bodily harm, that charge upgraded "
+        "to murder.</p>"
+    )
+    end = "<p>He fronted the Devonport Magistrates Court on Thursday night.</p>"
+    page = f'<html><body><div class="column news-article-content">{story}{ad}{end}</div></body></html>'
+    text = extract(page, fast=fast)
+    assert "Magistrates Court" in text
+    assert "Article continues after this ad" not in text
+    assert "Advertisement" not in text
