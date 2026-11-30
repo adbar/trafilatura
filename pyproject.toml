@@ -59,7 +59,6 @@ dependencies = [
     "charset_normalizer >= 3.5.3",
     "courlan >= 1.5.0",
     "htmldate >= 1.11.0",
-    "turbohtml >= 1.16.3; python_version >= '3.11'",
     "lxml >= 6.1.3",
     "urllib3 >= 2.8.0, < 3",
 ]
@@ -110,6 +109,10 @@ all = [
     "urllib3[socks] >= 2.8.0",
     # stdlib compression.zstd backport, same detection as urllib3, self-retires with 3.14
     "backports.zstd >= 1.7.0; python_version < '3.14'",
+]
+# faster HTML5 parser and tree, replaces lxml.html when installed
+turbohtml = [
+    "turbohtml >= 1.16.3; python_version >= '3.11'",
 ]
 # Benchmark deps for tests/evaluate.py, which skips the competitors it cannot import.
 eval = [

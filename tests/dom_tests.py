@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Callable
 from types import ModuleType
 
@@ -91,21 +90,21 @@ def test_iter_filtered_detached_subtree(backend: ModuleType) -> None:
     "invalid_name",
     [pytest.param("", id="empty"), pytest.param("bad name", id="space"), pytest.param("bad\x00name", id="null")],
 )
-@pytest.mark.skipif(sys.version_info < (3, 11), reason="turbohtml name normalization requires Python 3.11")
+@pytest.mark.skipif(not dom.TURBOHTML, reason="turbohtml normalizes attribute names")
 def test_element_invalid_attribute_keeps_later_attributes(invalid_name: str) -> None:
     element = dom.Element("p", {"id": "before", invalid_name: "invalid", "title": "after"})
 
     assert dict(element.attrib) == {"id": "before", "title": "after"}
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason="turbohtml name normalization requires Python 3.11")
+@pytest.mark.skipif(not dom.TURBOHTML, reason="turbohtml normalizes attribute names")
 def test_to_lxml_invalid_attribute_keeps_later_attributes() -> None:
     element = dom.Element("g:p", {"id": "before", 'x":': "invalid", "title": "after"})
 
     assert dict(dom.to_lxml(element).attrib) == {"id": "before", "title": "after"}
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason="the lxml backend keeps lxml's own trees")
+@pytest.mark.skipif(not dom.TURBOHTML, reason="the lxml backend keeps lxml's own trees")
 def test_to_lxml_drops_xml_illegal_characters() -> None:
     element = dom.from_lxml(html.fromstring("<p title='a\x01b'>x\x01y<b>z</b>\x0bt</p>"))
 

@@ -56,6 +56,10 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.15"
             minimal: true
+          - os: ubuntu-latest
+            python-version: "3.14"
+            minimal: false
+            turbohtml: true
 
     steps:
     # package setup
@@ -82,7 +86,7 @@ jobs:
         sudo apt-get install libcurl4-gnutls-dev libgnutls28-dev
 
     - name: Install dependencies
-      run: uv pip install --system -e ".[dev${{ !matrix.minimal && ',all' || '' }}]"
+      run: uv pip install --system -e ".[dev${{ !matrix.minimal && ',all' || '' }}${{ matrix.turbohtml && ',turbohtml' || '' }}]"
 
     - name: Type checking
       if: ${{ !matrix.minimal && matrix.python-version == '3.13' }}
@@ -95,7 +99,7 @@ jobs:
 
     - name: Evaluation quality gate
       # deterministic given the corpus; one cell is enough, no need for the whole matrix
-      if: ${{ !matrix.minimal && matrix.python-version == '3.13' }}
+      if: ${{ !matrix.minimal && (matrix.python-version == '3.13' || matrix.turbohtml) }}
       run: |
         python tests/eval_gate.py
 

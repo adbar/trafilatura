@@ -127,6 +127,8 @@ py3langid
     Language detection on extracted main text
 pycurl
     Faster downloads, useful where urllib3 fails
+turbohtml
+    Faster HTML parsing, used instead of ``lxml.html`` when installed (Python 3.11 or higher, ``pip install trafilatura[turbohtml]``, not part of ``all``)
 tqdm
     Progress bar on the command-line (``--progress``)
 urllib3[socks]

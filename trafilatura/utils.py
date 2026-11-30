@@ -63,7 +63,7 @@ from lxml.html import HtmlElement as LxmlHtmlElement
 # response types
 from urllib3.response import HTTPResponse
 
-from .dom import HtmlElement, from_lxml, to_lxml_html
+from .dom import TURBOHTML, HtmlElement, from_lxml, to_lxml_html
 from .dom import fromstring as dom_fromstring
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -438,7 +438,7 @@ def fromstring_bytes(htmlobject: str) -> LxmlHtmlElement | None:
 
 def load_html_native(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement | None:
     """Reject bare single-block fragments; wrap them in an extra element before extraction."""
-    if sys.version_info < (3, 11):
+    if not TURBOHTML:
         return load_html(htmlobject, max_size)
     if isinstance(htmlobject, HtmlElement):
         return htmlobject
