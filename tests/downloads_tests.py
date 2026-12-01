@@ -347,10 +347,14 @@ def test_ssrf_protection():
     assert _normalize_ip("127.0.0.1") == ipaddress.ip_address("127.0.0.1")
     assert _normalize_ip("::ffff:10.0.0.1") == ipaddress.ip_address("10.0.0.1")
     assert _normalize_ip("::1") == ipaddress.ip_address("::1")
+    assert _normalize_ip("64:ff9b::a00:1") == ipaddress.ip_address("10.0.0.1")
+    assert _normalize_ip("64:ff9b::5db8:d822") == ipaddress.ip_address("93.184.216.34")
 
     # unit: _vet_peer
     with pytest.raises(OSError, match="SSRF protection"):
         _vet_peer("10.0.0.1")
+    with pytest.raises(OSError, match="SSRF protection"):
+        _vet_peer("64:ff9b::7f00:1")  # NAT64 form of 127.0.0.1
     _vet_peer("93.184.216.34")  # public: no exception
 
     # local server: the guard runs post-connect, so a live listener is needed

@@ -107,9 +107,15 @@ class _SSLRetryError(Exception):
     "Internal signal: the secure transfer failed for SSL reasons, retry without verification."
 
 
+# NAT64 well-known prefix (RFC 6052): the last 32 bits are the IPv4 destination
+NAT64_PREFIX = ipaddress.IPv6Network("64:ff9b::/96")
+
+
 def _normalize_ip(addr: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
-    "Parse an IP string, mapping IPv4-mapped IPv6 to plain IPv4."
+    "Parse an IP string, mapping IPv4-mapped and NAT64 IPv6 to plain IPv4."
     ip = ipaddress.ip_address(addr)
+    if ip in NAT64_PREFIX:
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return getattr(ip, "ipv4_mapped", None) or ip
 
 
