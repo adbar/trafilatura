@@ -256,7 +256,7 @@ _UI_META_CLASS_TOKENS = (
     "overlay",
 )
 _MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred")
-_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", "yin", "zlylin", "nfoline")
+_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", r"\byin", "zlylin", "nfoline")
 
 # id/class concept tokens, checked on BOTH attributes in the xpath below. NOTE re:test(@id|@class,...)
 # tests only the SOURCE-FIRST attribute (XPath string(node-set)=first node), so each is applied
