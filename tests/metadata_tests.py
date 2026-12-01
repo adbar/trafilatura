@@ -658,6 +658,23 @@ def test_date_config():
     assert Extractor(date_params={"max_date": "2030-01-01"}).date_params["original_date"] is True
 
 
+@pytest.mark.parametrize(
+    ("max_date", "published", "expected"),
+    [
+        ("2026-12-01", "2026-12-01T18:00:00", "2026-12-01 18:00:00"),
+        ("2026-12-01", "2026-12-01T23:30:00", "2026-12-01 23:30:00"),
+        ("2026-12-01", "2026-11-30T12:00:00+00:00", "2026-11-30 12:00:00+0000"),
+        ("2026-12-01T20:00:00", "2026-12-01T18:00:00", "2026-12-01 18:00:00"),
+    ],
+)
+def test_date_only_max_date_keeps_the_time(max_date, published, expected):
+    "A date-only max_date covers its whole day, so a time later that day is not cut off."
+    head = f'<script type="application/ld+json">{{"@type": "NewsArticle", "datePublished": "{published}"}}</script>'
+    config = {"max_date": max_date, "outputformat": "%Y-%m-%d %H:%M:%S%z"}
+    metadata = extract_metadata(head_page(head), date_config=config)
+    assert (metadata.date, metadata.filedate) == (expected, max_date)
+
+
 def test_extract_title_fallbacks():
     "Fallback titles are trimmed; nothing found returns None."
     assert extract_title(html.fromstring("<html><body><h1>  A  </h1><h1>B</h1></body></html>")) == "A"

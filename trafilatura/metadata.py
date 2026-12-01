@@ -7,6 +7,7 @@ import logging
 import re
 from collections.abc import Callable, Sequence
 from copy import deepcopy
+from datetime import date, datetime, time
 from html import unescape
 from typing import Any
 from urllib.parse import urljoin
@@ -553,6 +554,16 @@ def extract_license(tree: HtmlElement) -> str | None:
     return None
 
 
+def end_of_day(max_date: Any) -> Any:
+    "Turn a date-only max_date into the end of that day, as htmldate does for its own default."
+    if isinstance(max_date, str):
+        try:
+            return datetime.combine(date.fromisoformat(max_date), time.max)
+        except ValueError:
+            pass
+    return max_date
+
+
 def extract_metadata(
     filecontent: HtmlElement | str,
     default_url: str | None = None,
@@ -627,7 +638,7 @@ def extract_metadata(
 
     # extract date with external module htmldate
     date_config["url"] = metadata.url
-    metadata.date = find_date(tree, **date_config)
+    metadata.date = find_date(tree, **{**date_config, "max_date": end_of_day(date_config.get("max_date"))})
 
     # sitename, URLs (e.g. Facebook pages) fall back to the hostname
     if metadata.sitename and metadata.sitename.lower().startswith(("http://", "https://", "www.")):
