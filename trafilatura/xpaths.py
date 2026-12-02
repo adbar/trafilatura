@@ -256,7 +256,8 @@ _UI_META_CLASS_TOKENS = (
     "overlay",
 )
 _MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred")
-_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", r"\byin", "zlylin", "nfoline")
+_MEDIA_CLASS_TOKENS = ("video-js", "[Nn]ow[-_][Pp]laying|NowPlaying")
+_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", r"\byin", "zlylin", "nfoline", "[_-]dayin")
 
 # id/class concept tokens, checked on BOTH attributes in the xpath below. NOTE re:test(@id|@class,...)
 # tests only the SOURCE-FIRST attribute (XPath string(node-set)=first node), so each is applied
@@ -290,6 +291,7 @@ _OVERALL_DISCARD_CLASS_TOKENS = (
     + _RELATED_CLASS_TOKENS
     + _UI_META_CLASS_TOKENS
     + _MISC_CLASS_TOKENS
+    + _MEDIA_CLASS_TOKENS
     + _LEGACY_SITE_CLASS_TOKENS
 )
 
