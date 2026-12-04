@@ -5766,6 +5766,29 @@ def test_invalid_charref_pattern():
     )
 
 
+def test_remove_control_characters_strips_xml_illegal_whitespace():
+    for ch in "\x0b\x0c\x1c\x1d\x1e\x1f":
+        cleaned = remove_control_characters(f"a{ch}b")
+        assert cleaned == "ab"
+        assert remove_control_characters(f"a\x07{ch}b") == "ab"
+        elem = etree.Element("p")
+        elem.text = cleaned
+        assert elem.text == "ab"
+
+
+def test_double_encoded_form_feed_does_not_crash_xmltotxt_or_extract():
+    body = etree.Element("body")
+    p = etree.SubElement(body, "p")
+    p.text = "Page 1 &#12; Page 2"
+    assert xml.xmltotxt(body, False) == "Page 1  Page 2"
+    text = "Some article text. " * 25
+    page = f"<html><body><article><p>{text}&amp;#12; more text.</p></article></body></html>"
+    for output_format in ("txt", "markdown", "json", "csv"):
+        result = extract(page, output_format=output_format)
+        assert result is not None
+        assert "more text." in result
+
+
 _TREE_FILLER = "Filler text. " * 30
 
 

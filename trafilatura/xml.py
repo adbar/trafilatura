@@ -18,7 +18,7 @@ from pathlib import Path
 from lxml.etree import DTD, Element, SubElement, XMLParser, _Element, fromstring, tostring
 
 from .settings import INLINE_CARRIED, INLINE_CONSUMING, INLINE_FORMATTABLE, Document, Extractor
-from .utils import sanitize, sanitize_tree, text_chars_test
+from .utils import INVALID_XML_CHARS, sanitize, sanitize_tree, text_chars_test
 
 LOGGER = logging.getLogger(__name__)
 PKG_VERSION = version("trafilatura")
@@ -906,7 +906,10 @@ def _unescape_text(text: str) -> str:
     if "&" not in text:
         return text
     return _HTML_ENTITY_RE.sub(
-        lambda match: unescape(match[0]) if match[1].startswith("#") else html5.get(match[1], match[0]), text
+        lambda match: (
+            INVALID_XML_CHARS.sub("", unescape(match[0])) if match[1].startswith("#") else html5.get(match[1], match[0])
+        ),
+        text,
     )
 
 
