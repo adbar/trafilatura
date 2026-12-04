@@ -2710,6 +2710,13 @@ def test_overall_discard_legacy_tokens():
     for cls in ("yin", "zlylin", "mol-factbox"):
         assert _xpath_hits(xp.OVERALL_DISCARD_XPATH, f'class="{cls}"'), cls
     assert not _xpath_hits(xp.OVERALL_DISCARD_XPATH, 'class="xg1"')  # removed 2026-07-10
+    # 'yin' only where a word starts, not inside e.g. TYPO3's tx-countryinformation
+    assert _xpath_hits(xp.OVERALL_DISCARD_XPATH, 'class="box yin-box"')
+    for cls in ("tx-countryinformation", "everything"):
+        assert not _xpath_hits(xp.OVERALL_DISCARD_XPATH, f'class="{cls}"'), cls
+    # players, "now playing" widgets and print bars that the substring used to catch
+    for cls in ("video-js vjs-default-skin", "now-playing", "Now_Playing", "NowPlaying", "tupian_dayin"):
+        assert _xpath_hits(xp.OVERALL_DISCARD_XPATH, f'class="{cls}"'), cls
 
 
 def test_overall_discard_matches_both_attributes():
