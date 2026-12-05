@@ -48,10 +48,8 @@ from trafilatura.downloads import (
     _initiate_pool,
     _is_suitable_response,
     _parse_curl_headers,
-    _pycurl_is_live_page,
     _send_pycurl_request,
     _send_urllib_request,
-    _urllib3_is_live_page,
     add_to_compressed_dict,
     fetch_url,
     is_live_page,
@@ -61,6 +59,23 @@ from trafilatura.settings import DEFAULT_CONFIG, args_to_extractor, use_config
 from trafilatura.utils import MAX_MEMBERS, decode_file, handle_compressed_file, load_html
 
 logging.basicConfig(stream=sys.stdout, level=logging.DEBUG)
+
+
+def _is_live(send, url, config):
+    response = dl._send_request(send, url, False, config, "HEAD")
+    return response is not None and response.status < 400
+
+
+def _urllib3_is_live_page(url, config=DEFAULT_CONFIG):
+    return _is_live(_send_urllib_request, url, config)
+
+
+def _pycurl_is_live_page(url, config=DEFAULT_CONFIG):
+    return _is_live(_send_pycurl_request, url, config)
+
+
+BACKENDS = [False, True] if HAS_PYCURL else [False]
+
 
 # independent copy: must not mutate the session-wide DEFAULT_CONFIG
 ZERO_CONFIG = use_config()
@@ -78,8 +93,7 @@ def _reset_downloads_global_objects():
     Force global objects to be re-created
     """
     dl.PROXY_URL = None
-    dl.HTTP_POOL = None
-    dl.NO_CERT_POOL = None
+    dl._POOLS.clear()
 
 
 @pytest.fixture(autouse=True)
@@ -149,8 +163,8 @@ def test_urllib_request_recovers_after_oversize():
         assert peers[0] != peers[1]
     finally:
         release_tail.set()
-        if dl.HTTP_POOL is not None:
-            dl.HTTP_POOL.clear()
+        for pool in dl._POOLS.values():
+            pool.clear()
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
@@ -222,14 +236,14 @@ def test_urllib_request_resolves_redirect_against_last_hop(path, expected_path, 
 
     servers = [ThreadingHTTPServer(("127.0.0.1", 0), _Handler) for _ in range(2)]
     for server in servers:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     first, other = (f"http://127.0.0.1:{server.server_port}" for server in servers)
     config = use_config()
     config.set("DEFAULT", "SSRF_PROTECTION", "off")
-    monkeypatch.setattr(dl.urllib3.util.retry.time, "sleep", lambda _: None)
+    monkeypatch.setattr(dl, "sleep", lambda _: None)
 
     try:
-        response = _send_urllib_request(f"{first}{path}", False, config)
+        response = dl._send_request(_send_urllib_request, f"{first}{path}", False, config)
     finally:
         for server in servers:
             server.shutdown()
@@ -406,8 +420,9 @@ def test_ssrf_protection():
         server.server_close()
 
 
-def test_urllib3_live_page_retries(monkeypatch):
-    "Long redirect chains count as live, transient statuses are retried, Retry-After sleeps are capped."
+@pytest.mark.parametrize("use_pycurl", BACKENDS)
+def test_live_page_head(use_pycurl, monkeypatch, caplog):
+    "HEAD: config headers, no MAX_FILE_SIZE, MAX_REDIRECTS (also 0), quiet logs, status retries, capped Retry-After, urllib3 backup."
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -415,37 +430,60 @@ def test_urllib3_live_page_retries(monkeypatch):
 
     class _Handler(BaseHTTPRequestHandler):
         def do_HEAD(self):
-            hits.append(self.path)
+            hits.append((self.path, self.headers.get("User-Agent"), self.headers.get("Cookie")))
             if self.path.startswith("/chain/") and self.path != "/chain/0":
                 self.send_response(301)
                 self.send_header("Location", f"/chain/{int(self.path[7:]) - 1}")
-            elif (self.path == "/flaky" and hits.count("/flaky") == 1) or self.path == "/stall":
+            elif (self.path == "/flaky" and [h[0] for h in hits].count("/flaky") == 1) or self.path == "/stall":
                 self.send_response(503)
                 self.send_header("Retry-After", "86400")
             else:
                 self.send_response(200)
-            self.send_header("Content-Length", "0")
+            self.send_header("Content-Length", "1000000000" if self.path == "/big" else "0")
             self.end_headers()
 
         def log_message(self, *_args):
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     config = use_config()
     config.set("DEFAULT", "SSRF_PROTECTION", "off")
+    config.set("DEFAULT", "MAX_FILE_SIZE", "1000")
+    config.set("DEFAULT", "USER_AGENTS", "CustomUA")
+    config.set("DEFAULT", "COOKIE", "a=b")
     naps = []
-    monkeypatch.setattr(dl.urllib3.util.retry.time, "sleep", naps.append)
+    monkeypatch.setattr(dl, "sleep", naps.append)
+    probe = _pycurl_is_live_page if use_pycurl else _urllib3_is_live_page
 
     try:
-        assert _urllib3_is_live_page(f"{base}/chain/2", config) is True
-        assert _urllib3_is_live_page(f"{base}/chain/3", config) is True
-        assert _urllib3_is_live_page(f"{base}/flaky", config) is True
+        assert probe(f"{base}/page", config) is True
+        assert hits[-1] == ("/page", "CustomUA", "a=b")
+        assert probe(f"{base}/big", config) is True
+        assert probe(f"{base}/chain/2", config) is True
+        assert probe(f"{base}/chain/3", config) is False
+        assert probe(f"{base}/flaky", config) is True
         assert naps == [dl.MAX_BACKOFF]
         naps.clear()
-        assert _urllib3_is_live_page(f"{base}/stall", config) is False
+        assert probe(f"{base}/stall", config) is False
         assert naps == [dl.MAX_BACKOFF, dl.MAX_BACKOFF]
+        if use_pycurl:
+            # urllib3 backs up pycurl on errors only, a final status from pycurl decides
+            hits.clear()
+            assert is_live_page(f"{base}/stall", config) is False
+            assert len(hits) == dl.MAX_STATUS_RETRIES + 1
+            hits.clear()
+            assert is_live_page(f"{base}/chain/3", config) is False
+            assert [h[0] for h in hits] == ["/chain/3", "/chain/2", "/chain/1"] * 2
+        config.set("DEFAULT", "MAX_REDIRECTS", "0")
+        hits.clear()
+        caplog.set_level(logging.DEBUG, logger="trafilatura")
+        assert probe(f"{base}/chain/1", config) is False
+        assert [h[0] for h in hits] == ["/chain/1"]
+        assert "error" in caplog.text
+        assert all(record.levelno == logging.DEBUG for record in caplog.records)
+        assert probe(f"{base}/chain/0", config) is True
     finally:
         server.shutdown()
         server.server_close()
@@ -620,6 +658,138 @@ def test_urllib_request_cert_error_not_retried(fallback, attempts, monkeypatch):
     assert naps == []
 
 
+@pytest.mark.parametrize("use_pycurl", BACKENDS)
+def test_backends_agree(use_pycurl, monkeypatch):
+    "GET percent-encodes URLs, honors Retry-After, returns the last 5xx and the caller's URL if not redirected."
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    seen = []
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path)
+            if self.path == "/busy" or (self.path == "/limited" and seen.count("/limited") == 1):
+                self.send_response(503 if self.path == "/busy" else 429)
+                self.send_header("Retry-After", "3")
+            elif self.path == "/moved":
+                self.send_response(301)
+                self.send_header("Location", "/page")
+            else:
+                self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    config = use_config()
+    config.set("DEFAULT", "SSRF_PROTECTION", "off")
+    naps = []
+    monkeypatch.setattr(dl, "sleep", naps.append)
+    monkeypatch.setattr(dl, "HAS_PYCURL", use_pycurl)
+    try:
+        assert dl.fetch_response(f"{base}/sp ace/é", config=config).status == 200
+        assert seen[-1] == "/sp%20ace/%C3%A9"
+        assert dl.fetch_response(f"{base}/limited", config=config).status == 200
+        assert naps == [3]
+        naps.clear()
+        assert dl.fetch_response(f"{base}/busy", config=config).status == 503
+        assert naps == [3, 3]
+        url = f"http://LOCALHOST:{server.server_port}/page"
+        assert dl.fetch_response(url, config=config).url == url
+        assert dl.fetch_response(f"{base}/moved", config=config).url == f"{base}/page"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.skipif(not HAS_PYCURL, reason="libcurl resolves *.localhost itself")
+def test_pycurl_idn_crawl(monkeypatch):
+    "A non-redirected IDN homepage keeps its Unicode host, so its links count as same site."
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from courlan import UrlStore
+
+    from trafilatura import spider
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'<html><body><a href="/p0">p</a><a href="/p1">p</a></body></html>'
+            self.send_response(404 if self.path == "/robots.txt" else 200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    config = use_config()
+    config.set("DEFAULT", "SSRF_PROTECTION", "off")
+    config.set("DEFAULT", "SLEEP_TIME", "0")
+    homepage = f"http://bücher.localhost:{server.server_port}/"
+    monkeypatch.setattr(spider, "URL_STORE", UrlStore())
+    try:
+        _todo, known_links = spider.focused_crawler(homepage, max_seen_urls=3, config=config)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert sorted(known_links) == [homepage, homepage + "p0", homepage + "p1"]
+
+
+@pytest.mark.parametrize(
+    "fallback, expected",
+    [("on", ["CERT_REQUIRED", "CERT_NONE"]), ("off", ["CERT_REQUIRED"])],
+)
+def test_is_live_page_ssl_fallback(fallback, expected, monkeypatch):
+    "HEAD probes verify certificates first and honor INSECURE_SSL_FALLBACK."
+    import ssl
+
+    import urllib3
+
+    attempts = []
+
+    def _connect(self):
+        attempts.append(["urllib3", "CERT_NONE" if self.cert_reqs in ("CERT_NONE", ssl.CERT_NONE) else "CERT_REQUIRED"])
+        raise ssl.SSLCertVerificationError("certificate verify failed")
+
+    def _setopt(opt, value):
+        if opt == dl.pycurl.SSL_VERIFYPEER and value == 0:
+            attempts[-1][1] = "CERT_NONE"
+
+    def _curl():
+        attempts.append(["pycurl", "CERT_REQUIRED"])
+        curl = MagicMock()
+        curl.setopt.side_effect = _setopt
+        curl.perform.side_effect = dl.pycurl.error(60, "SSL certificate problem")
+        return curl
+
+    monkeypatch.setattr(urllib3.connection.HTTPSConnection, "connect", _connect)
+    if HAS_PYCURL:
+        monkeypatch.setattr(dl.pycurl, "Curl", _curl)
+    config = use_config()
+    config.set("DEFAULT", "INSECURE_SSL_FALLBACK", fallback)
+    assert is_live_page("https://ssl.example/", config) is False
+    backends = ["pycurl", "urllib3"] if HAS_PYCURL else ["urllib3"]
+    assert attempts == [[backend, cert] for backend in backends for cert in expected]
+
+
+def test_pool_follows_proxy_change(monkeypatch):
+    "A later PROXY_URL change gets its own pool."
+    monkeypatch.setattr(dl, "SOCKSProxyManager", lambda **kw: kw, raising=False)
+    monkeypatch.setattr(dl, "PROXY_URL", "socks5://localhost:1080")
+    assert _initiate_pool(DEFAULT_CONFIG)["proxy_url"] == "socks5://localhost:1080"
+    monkeypatch.setattr(dl, "PROXY_URL", "socks5://localhost:2080")
+    assert _initiate_pool(DEFAULT_CONFIG)["proxy_url"] == "socks5://localhost:2080"
+
+
 def test_fetch_response_decode_cap():
     "The per-request MAX_FILE_SIZE reaches the decompression stage."
     body = gzip.compress(b"0" * 25_000_000)  # expands beyond the 20MB default cap
@@ -688,31 +858,27 @@ def test_pycurl_ssl_retry(monkeypatch):
     assert curl.perform.call_count == 1
 
 
-@pytest.mark.skipif(not HAS_PYCURL, reason="pycurl not installed")
-def test_pycurl_status_retry(monkeypatch):
-    "Transient statuses are retried with backoff."
-    import pycurl
-
-    curl = MagicMock()
-    curl.getinfo.side_effect = [503, 200, "https://example.org/"]
-    monkeypatch.setattr(pycurl, "Curl", lambda: curl)
+@pytest.mark.parametrize("method, backoff", [("GET", [15, 30]), ("HEAD", [1, 2])])
+def test_status_retry(method, backoff, monkeypatch):
+    "Transient statuses are retried with backoff, the last status is kept once retries are exhausted."
     naps = []
     monkeypatch.setattr(dl, "sleep", naps.append)
 
-    resp = _send_pycurl_request("https://example.org/", True, DEFAULT_CONFIG)
-    assert resp is not None
-    assert resp.status == 200
-    assert curl.perform.call_count == 2
-    assert naps == [15.0]  # backoff_factor = DOWNLOAD_TIMEOUT / 2
+    def run(*statuses):
+        sent = []
 
-    # retries exhausted: last status kept
-    curl.reset_mock()
-    curl.getinfo.side_effect = [503, 503, 503, "https://example.org/"]
-    naps.clear()
-    resp = _send_pycurl_request("https://example.org/", True, DEFAULT_CONFIG)
-    assert resp.status == 503
-    assert curl.perform.call_count == 3
-    assert naps == [15.0, 30.0]
+        def send(url, _no_ssl, _config, sent_method):
+            sent.append(sent_method)
+            return Response(b"", statuses[len(sent) - 1], url)
+
+        naps.clear()
+        resp = dl._send_request(send, "https://example.org/", False, DEFAULT_CONFIG, method)
+        return resp.status, sent
+
+    assert run(503, 200) == (200, [method] * 2)
+    assert naps == backoff[:1]
+    assert run(503, 503, 503) == (503, [method] * 3)
+    assert naps == backoff
 
 
 @pytest.mark.skipif(not HAS_PYCURL, reason="pycurl not installed")
@@ -755,9 +921,11 @@ def test_pycurl_network(monkeypatch):
         monkeypatch.delenv(var, raising=False)
 
     def options():
-        rec = {}
-        dl._apply_curl_network(type("C", (), {"setopt": lambda s, o, v: rec.__setitem__(o, v)})(), DEFAULT_CONFIG)
-        return rec
+        curl = MagicMock()
+        curl.perform.side_effect = pycurl.error(7, "no network")
+        monkeypatch.setattr(pycurl, "Curl", lambda: curl)
+        _send_pycurl_request("https://example.org/", True, DEFAULT_CONFIG)
+        return {call.args[0]: call.args[1] for call in curl.setopt.call_args_list}
 
     rec = options()
     assert rec[pycurl.PROTOCOLS] == pycurl.PROTO_HTTP | pycurl.PROTO_HTTPS
@@ -773,10 +941,34 @@ def test_pycurl_network(monkeypatch):
 
 
 @pytest.mark.skipif(not HAS_PYCURL, reason="pycurl not installed")
+@pytest.mark.parametrize("timeout, connect", [("30", 10), ("5", 5)])
+def test_pycurl_head_options(timeout, connect, monkeypatch):
+    "HEAD sends no body, ignores MAX_FILE_SIZE and caps the connect timeout, GET does neither."
+    pycurl = dl.pycurl
+    config = use_config()
+    config.set("DEFAULT", "DOWNLOAD_TIMEOUT", timeout)
+
+    def options(method):
+        curl = MagicMock()
+        curl.perform.side_effect = pycurl.error(7, "no network")
+        monkeypatch.setattr(pycurl, "Curl", lambda: curl)
+        _send_pycurl_request("https://example.org/", True, config, method)
+        return {call.args[0]: call.args[1] for call in curl.setopt.call_args_list}
+
+    head, get = options("HEAD"), options("GET")
+    assert head[pycurl.NOBODY] is True
+    assert head[pycurl.CONNECTTIMEOUT] == connect
+    assert pycurl.MAXFILESIZE not in head
+    assert pycurl.NOBODY not in get
+    assert pycurl.CONNECTTIMEOUT not in get
+    assert get[pycurl.MAXFILESIZE] == config.getint("DEFAULT", "MAX_FILE_SIZE")
+
+
+@pytest.mark.skipif(not HAS_PYCURL, reason="pycurl not installed")
 def test_pycurl_local_schemes():
     "Non-HTTP schemes never reach the file system."
     assert _send_pycurl_request(Path(__file__).as_uri(), False, DEFAULT_CONFIG) is None
-    assert dl._pycurl_is_live_page(Path(__file__).as_uri()) is False
+    assert _pycurl_is_live_page(Path(__file__).as_uri()) is False
 
 
 def test_config():
@@ -814,7 +1006,7 @@ def test_partial_config_headers():
     assert _determine_headers(ConfigParser()) == DEFAULT_HEADERS
 
 
-@pytest.mark.parametrize("use_pycurl", [False, True] if dl.HAS_PYCURL else [False])
+@pytest.mark.parametrize("use_pycurl", BACKENDS)
 @pytest.mark.parametrize(
     "lines, path, cookie, expected",
     [
@@ -862,7 +1054,7 @@ def test_cookie_file(lines, path, cookie, expected, use_pycurl, monkeypatch, tmp
     monkeypatch.setattr(dl, "HAS_PYCURL", use_pycurl)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     try:
         result = fetch_url(f"http://127.0.0.1:{server.server_port}{path}", config=config)
@@ -872,7 +1064,7 @@ def test_cookie_file(lines, path, cookie, expected, use_pycurl, monkeypatch, tmp
     assert result == f"received cookies: {expected}"
 
 
-@pytest.mark.parametrize("use_pycurl", [False, True] if dl.HAS_PYCURL else [False])
+@pytest.mark.parametrize("use_pycurl", BACKENDS)
 def test_cookie_file_malformed_url(use_pycurl, monkeypatch, tmp_path):
     "A malformed URL is handled as without a cookie file."
     cookiefile = tmp_path / "cookies.txt"

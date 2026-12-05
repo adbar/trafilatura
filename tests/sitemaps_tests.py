@@ -100,7 +100,7 @@ def test_sitemap_size_limit(monkeypatch, size, config_max, expected):
     assert len(xml.encode()) >= size
     payload = gzip.compress(xml.encode())
     monkeypatch.setattr(downloads, "HAS_PYCURL", False)
-    monkeypatch.setattr(downloads, "_send_urllib_request", lambda u, no_ssl, cfg: Response(payload, 200, u))
+    monkeypatch.setattr(downloads, "_send_urllib_request", lambda u, no_ssl, cfg, method: Response(payload, 200, u))
     monkeypatch.setattr(sitemaps, "is_live_page", lambda u, config: True)
     assert len(sitemaps.sitemap_search(url, config=config)) == expected
     # the caller's config is never mutated by the raised limit
