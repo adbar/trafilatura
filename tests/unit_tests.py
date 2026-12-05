@@ -5788,6 +5788,19 @@ def test_invalid_charref_pattern():
     )
 
 
+def test_double_encoded_form_feed_does_not_crash_xmltotxt_or_extract():
+    body = etree.Element("body")
+    p = etree.SubElement(body, "p")
+    p.text = "Page 1 &#12; Page 2"
+    assert xml.xmltotxt(body, False) == "Page 1  Page 2"
+    text = "Some article text. " * 25
+    page = f"<html><body><article><p>{text}&amp;#12; more text.</p></article></body></html>"
+    for output_format in ("txt", "markdown", "json", "csv"):
+        result = extract(page, output_format=output_format)
+        assert result is not None
+        assert "more text." in result
+
+
 _TREE_FILLER = "Filler text. " * 30
 
 
