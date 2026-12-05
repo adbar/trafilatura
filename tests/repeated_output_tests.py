@@ -5,8 +5,13 @@ import re
 from collections import Counter
 
 import pytest
+from lxml.etree import Element, SubElement
+from lxml.html import fromstring
 
 from trafilatura import extract
+from trafilatura.htmlprocessing import convert_tags
+from trafilatura.main_extractor import recover_wild_text
+from trafilatura.settings import Extractor
 
 # each @ becomes a unique word
 INLINE = {
@@ -62,14 +67,7 @@ EMPTY = {
     ("nested_li", "a", True, "bare", "precision"),
     ("nested_li", "a", True, "nested", "precision"),
 }
-KNOWN_DUPLICATES = {
-    **{
-        (block, inline, True, "nested", "recall"): "recovery container re-emits consumed fragments"
-        for block in ("span_p_holds_p", "span_p_then_p")
-        for inline in ("br", "code", "b_code")
-    },
-    ("blockquote", "a_code", True, "article", "precision"): "dropped blockquote, its tail emitted twice",
-}
+KNOWN_DUPLICATES: dict[tuple, str] = {}
 
 
 class RepeatedWordsError(AssertionError):
@@ -137,6 +135,64 @@ def test_recovered_inline_content_kept_once(run, expected, fast):
         f"<html><body><main id='content'><article><div>{run}</div></article><p>Outside marker stays.</p></main></body></html>"
     )
     assert extract(page, fast=fast, **CONFIGS["markdown"]) == expected + "\n\nOutside marker stays."
+
+
+CONTAINERS = {
+    "inline-code": (
+        (
+            "Install the package with <code>pip install foo</code> and then run <code>foo --help</code> to start."
+            "<p>The <code>--verbose</code> flag prints every step.</p>"
+        ),
+        [
+            "Install the package with",
+            "pip install foo and then run foo --help to start.",
+            "The --verbose flag prints every step.",
+        ],
+    ),
+    "line-breaks": (
+        (
+            "<span>Opening hours: Monday to Friday<br/>Saturday until noon<br/>Closed on Sundays.</span>"
+            "<p>Call us for appointments<br/>or write an email.</p>"
+        ),
+        [
+            "Opening hours: Monday to Friday",
+            "Saturday until noon",
+            "Closed on Sundays.",
+            "Call us for appointments",
+            "or write an email.",
+        ],
+    ),
+}
+
+
+@pytest.mark.parametrize("tail", ["", "Parking is free for customers."])
+@pytest.mark.parametrize("name", CONTAINERS)
+def test_recovered_container_not_repeated(name, tail):
+    "A recovered container leaves out the text the main pass already took and keeps the rest."
+    content, lines = CONTAINERS[name]
+    page = f"<html><body><main><div class='content'>{content}{tail}</div></main></body></html>"
+    result = extract(page, **CONFIGS["recall"])
+    assert Counter(result.split()) == Counter(" ".join([*lines, tail]).split())
+
+
+def test_recovered_container_keeps_blank_tail():
+    "A whitespace-only tail of a consumed block is kept, so the words around it do not merge."
+    options = Extractor(recall=True, formatting=True)
+    tree = convert_tags(fromstring("<html><body><div>alpha<code>gamma</code> <b>delta</b></div></body></html>"), options)
+    result_body = Element("body")
+    emitted = SubElement(result_body, "p")
+    emitted.text, emitted.tail = "gamma", "\n"
+    result_body = recover_wild_text(tree, result_body, options, consumed=set(tree.iter("code")))
+    assert ["".join(elem.itertext()) for elem in result_body] == ["gamma", "alpha delta"]
+
+
+@pytest.mark.parametrize("favor_recall", [False, True])
+def test_recovered_image_not_repeated(favor_recall):
+    "An image block outside the frame is not recovered when the image is already in the output."
+    img = '<img src="/a.png" alt="alpha chart"/>'
+    page = f"<html><body><article><p>Short intro text here.</p><p>{img}</p></article><p>{img}</p></body></html>"
+    result = extract(page, output_format="markdown", include_images=True, favor_recall=favor_recall)
+    assert result.count("a.png") == 1
 
 
 @pytest.mark.parametrize("config", ["markdown", "precision"])

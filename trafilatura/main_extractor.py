@@ -636,6 +636,20 @@ def recover_wild_text(
             or (under_cap and ((len(text) > MIN_DUPLICATE_LENGTH and text in existing) or (fragment and fragment in existing)))
         ):
             continue
+        # blocks the main pass already took are not emitted again inside a recovered container
+        if consumed and processed is subelem:
+            gone = [c for c in processed.iterdescendants() if c in consumed]
+            if gone:
+                # their tails and the container's lead text may have been emitted with them
+                emitted = {trim(t) for e in result_body.iter() for t in (e.text, e.tail) if t}
+                emitted.discard("")
+                if trim(processed.text or "") in emitted:
+                    processed.text = None
+                for child in gone:
+                    delete_element(child, keep_tail=trim(child.tail or "") not in emitted)
+                text = _elem_text(processed)
+                if not text:
+                    continue
         # in the default mode only the colon rule above adds lists here
         if options.focus == "balanced" and processed.tag == "list":
             processed.set(DEFERRED_ATTR, "1")
@@ -765,6 +779,7 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
                 tail_elem.text = tail
                 if process_node(tail_elem, options) is not None:
                     result_body.append(tail_elem)
+                    elem.tail = None
         # remove trailing titles
         while len(result_body) > 0 and (result_body[-1].tag in NOT_AT_THE_END):
             delete_element(result_body[-1], keep_tail=False)
