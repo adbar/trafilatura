@@ -1763,6 +1763,28 @@ def test_links_relative_to_base_without_page_url(head, expected):
     assert f"[Test link text.]({expected}) This part of the text has to be long enough." in result
 
 
+@pytest.mark.parametrize(
+    "href,expected",
+    [
+        ("javascript:void(0)", "Click [this] now."),
+        ("javascript:;", "Click [this] now."),
+        (" JavaScript:openWindow('x')", "Click [this] now."),
+        ("/page", "Click [this](https://example.org/page) now."),
+        ("mailto:info@example.org", "Click [this](mailto:info@example.org) now."),
+        ("https://example.org/javascript:x", "Click [this](https://example.org/javascript:x) now."),
+    ],
+)
+def test_links_javascript_target(href, expected):
+    "javascript: targets are dropped, the link text stays (#1203)."
+    text = "Some text for the article body. " * 10
+    htmlstring = f'<html><body><article><p>{text}</p><p>Click <a href="{href}">this</a> now.</p></article></body></html>'
+    result = extract(htmlstring, url="https://example.org/a", output_format="markdown", include_links=True)
+    assert result.splitlines()[-1] == expected
+    for fmt in ("xml", "html"):
+        result = extract(htmlstring, url="https://example.org/a", output_format=fmt, include_links=True)
+        assert ("javascript:" in result.lower()) == ("javascript:x" in href)
+
+
 def test_empty_anchor_keeps_heading_text():
     """An empty permalink anchor must not drop the heading text after it (#1024)."""
     paragraph = "Lorem ipsum dolor sit amet consectetur adipiscing elit. " * 5
