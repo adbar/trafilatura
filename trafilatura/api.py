@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from contextlib import suppress
 from socketserver import ThreadingMixIn
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 from courlan import get_base_url
@@ -19,7 +20,7 @@ from lxml.etree import XPathError
 
 from .core import extract
 from .downloads import fetch_url
-from .settings import use_config
+from .settings import SUPPORTED_FORMATS, use_config
 
 if TYPE_CHECKING:
     from _typeshed.wsgi import StartResponse, WSGIApplication, WSGIEnvironment
@@ -51,38 +52,41 @@ _ALLOWED_ARGS: dict[str, type | tuple[type, ...]] = {
 
 def _respond(start_response: "StartResponse", status: str, body: dict[str, Any], *headers: tuple[str, str]) -> list[bytes]:
     start_response(status, [("Content-Type", "application/json"), *headers])
-    return [json.dumps(body, ensure_ascii=False).encode("utf-8")]
+    # lone surrogates from the request become JSON escapes
+    return [json.dumps(body, ensure_ascii=False).encode("utf-8", errors="backslashreplace")]
 
 
-def _parse_request(environ: "WSGIEnvironment", max_size: int) -> dict[str, Any]:
-    "Return the request payload, raise ValueError with a message for the caller."
+def _parse_request(environ: "WSGIEnvironment", max_size: int) -> tuple[dict[str, Any], str]:
+    "Return the request payload and an error message for the caller, empty if the request is valid."
     header = environ.get("CONTENT_LENGTH", "")
     length = int(header) if header.isdecimal() else 0
     if not 0 < length <= max_size:
-        raise ValueError(f"request body must be between 1 and {max_size} bytes")
+        return {}, f"request body must be between 1 and {max_size} bytes"
     try:
         payload = json.loads(environ["wsgi.input"].read(length))
     except (ValueError, RecursionError):
-        raise ValueError("invalid request body") from None
+        return {}, "invalid request body"
     if not isinstance(payload, dict):
-        raise ValueError("request body must be a JSON object")
+        return {}, "request body must be a JSON object"
     url, html, args = payload.get("url"), payload.get("htmldata"), payload.setdefault("args", {})
     if html is None and url is None:
-        raise ValueError("url or htmldata required")
+        return {}, "url or htmldata required"
     if not all(isinstance(value, str | None) for value in (url, html)):
-        raise ValueError("url and htmldata must be strings")
+        return {}, "url and htmldata must be strings"
     if url is not None and not get_base_url(url):
-        raise ValueError(f"invalid URL: {url}")
+        return {}, f"invalid URL: {url}"
     if not isinstance(args, dict):
-        raise ValueError("args must be a JSON object")
+        return {}, "args must be a JSON object"
     for key, value in args.items():
         if key not in _ALLOWED_ARGS:
-            raise ValueError(f"unsupported argument: {key}")
+            return {}, f"unsupported argument: {key}"
         if not isinstance(value, _ALLOWED_ARGS[key]) or (
             isinstance(value, list) and not all(isinstance(v, str) for v in value)
         ):
-            raise ValueError(f"wrong type for argument: {key}")
-    return payload
+            return {}, f"wrong type for argument: {key}"
+    if args.get("output_format", "txt") not in SUPPORTED_FORMATS:
+        return {}, f"output_format must be one of: {', '.join(sorted(SUPPORTED_FORMATS))}"
+    return payload, ""
 
 
 def create_app(config_file: str | None = None) -> "WSGIApplication":
@@ -111,15 +115,14 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
         if method != "POST":
             return _respond(start_response, "405 Method Not Allowed", {"error": "use POST"}, ("Allow", "POST"))
 
-        try:
-            payload = _parse_request(environ, max_size)
-        except ValueError as err:
-            return _respond(start_response, "400 Bad Request", {"error": str(err)})
+        payload, error = _parse_request(environ, max_size)
+        if error:
+            return _respond(start_response, "400 Bad Request", {"error": error})
         html = payload.get("htmldata")
 
         # without HTML, the URL is set
         if html is None:
-            wait = wait_time(get_base_url(payload["url"]))
+            wait = wait_time(urlsplit(payload["url"]).hostname or "")
             if wait:
                 retry = ("Retry-After", str(math.ceil(wait)))
                 return _respond(start_response, "429 Too Many Requests", {"error": "host contacted too recently"}, retry)
@@ -129,8 +132,9 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
 
         try:
             result = extract(html, url=payload.get("url"), config=config, **payload["args"])
-        except (ValueError, XPathError) as err:
-            return _respond(start_response, "400 Bad Request", {"error": str(err)})
+        except XPathError:
+            # prune_xpath is the only XPath from the caller, the exception stays out of the response
+            return _respond(start_response, "400 Bad Request", {"error": "invalid XPath expression in prune_xpath"})
         return _respond(start_response, "200 OK", {"result": result})
 
     return app

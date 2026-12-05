@@ -1363,7 +1363,7 @@ def test_cli_api(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "argv", [["--api", "--json"], ["--api", "--parallel", "2"], ["--api", "0"], ["--api", "-u", "https://example.org"]]
+    "argv", [["--api", "--json"], ["--api", "--parallel", "99"], ["--api", "0"], ["--api", "-u", "https://example.org"]]
 )
 def test_cli_api_errors(argv):
     with pytest.raises(SystemExit) as err:

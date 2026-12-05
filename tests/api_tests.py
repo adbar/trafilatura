@@ -71,10 +71,12 @@ def test_extract_html():
         ({"htmldata": HTML, "args": []}, "args must be"),
         ({"htmldata": HTML, "args": {"settingsfile": "/etc/passwd"}}, "unsupported argument: settingsfile"),
         ({"htmldata": HTML, "args": {"deduplicate": True}}, "unsupported argument: deduplicate"),
+        ({"htmldata": HTML, "args": {"\ud800": True}}, "unsupported argument: \ud800"),
         ({"htmldata": HTML, "args": {"fast": "yes"}}, "wrong type for argument: fast"),
         ({"htmldata": HTML, "args": {"prune_xpath": ["//p", 1]}}, "wrong type for argument: prune_xpath"),
-        ({"htmldata": HTML, "args": {"output_format": "pdf"}}, "format"),
-        ({"htmldata": HTML, "args": {"prune_xpath": "//p["}}, "Invalid expression"),
+        ({"htmldata": HTML, "args": {"output_format": "pdf"}}, "output_format must be one of"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p["}}, "invalid XPath expression"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p[foo()]"}}, "invalid XPath expression"),
     ],
 )
 def test_bad_requests(body, message):
@@ -103,7 +105,7 @@ def test_extract_url():
     app = api.create_app()
     with (
         patch("trafilatura.api.fetch_url", return_value=HTML) as fetch,
-        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 103.0, 105.5]),
+        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 102.5, 103.0, 105.5]),
     ):
         status, _, body = call(app, body={"url": "https://example.org/a"})
         assert status == "200 OK"
@@ -111,6 +113,8 @@ def test_extract_url():
         # same host too soon, another host is fine, then the wait is over
         status, headers, _ = call(app, body={"url": "https://example.org/b"})
         assert (status, headers["Retry-After"]) == ("429 Too Many Requests", "3")
+        # case, scheme and port do not make another host
+        assert call(app, body={"url": "http://EXAMPLE.org:443/b"})[0] == "429 Too Many Requests"
         assert call(app, body={"url": "https://example.com/"})[0] == "200 OK"
         assert call(app, body={"url": "https://example.org/c"})[0] == "200 OK"
         # HTML given with a URL: no download
