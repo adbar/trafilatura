@@ -460,7 +460,8 @@ def convert_link(elem: HtmlElement, base_url: str | None) -> None:
     elem.tag = "ref"
     target = elem.get("href")  # defaults to None
     elem.attrib.clear()
-    if target:
+    # javascript: targets are not URLs, keep the link text only
+    if target and not target.lstrip().lower().startswith("javascript:"):
         # convert relative URLs
         if base_url:
             target = safe_relative_url(base_url, target) or target
