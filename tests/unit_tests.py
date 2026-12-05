@@ -5759,16 +5759,6 @@ def test_invalid_charref_pattern():
     )
 
 
-def test_remove_control_characters_strips_xml_illegal_whitespace():
-    for ch in "\x0b\x0c\x1c\x1d\x1e\x1f":
-        cleaned = remove_control_characters(f"a{ch}b")
-        assert cleaned == "ab"
-        assert remove_control_characters(f"a\x07{ch}b") == "ab"
-        elem = etree.Element("p")
-        elem.text = cleaned
-        assert elem.text == "ab"
-
-
 def test_double_encoded_form_feed_does_not_crash_xmltotxt_or_extract():
     body = etree.Element("body")
     p = etree.SubElement(body, "p")

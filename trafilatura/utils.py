@@ -488,23 +488,18 @@ def document_base_url(tree: HtmlElement, url: str | None) -> str | None:
 # spelling and emoji sequences, although str.isprintable() rejects them
 ZERO_WIDTH_JOINERS = "\u200c\u200d"
 ZERO_WIDTH_TABLE = str.maketrans("", "", ZERO_WIDTH_JOINERS)
-_INVALID_XML_SPACES = frozenset("\x0b\x0c\x1c\x1d\x1e\x1f")
 
 
 @lru_cache(maxsize=2**14)  # sys.maxunicode = 1114111
 def return_printables_and_spaces(char: str) -> str:
     "Return a character if it belongs to certain classes"
-    return (
-        char
-        if char.isprintable() or (char.isspace() and char not in _INVALID_XML_SPACES) or char in ZERO_WIDTH_JOINERS
-        else ""
-    )
+    return char if char.isprintable() or char.isspace() or char in ZERO_WIDTH_JOINERS else ""
 
 
 def remove_control_characters(string: str) -> str:
     """Prevent non-printable and XML invalid character errors"""
     # in case most strings are already clean
-    if string.isprintable() or ("".join(string.split()).isprintable() and not any(c in string for c in _INVALID_XML_SPACES)):
+    if string.isprintable() or "".join(string.split()).isprintable():
         return string
     return "".join(map(return_printables_and_spaces, string))
 
