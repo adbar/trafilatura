@@ -5,13 +5,8 @@ import re
 from collections import Counter
 
 import pytest
-from lxml.etree import Element, SubElement
-from lxml.html import fromstring
 
 from trafilatura import extract
-from trafilatura.htmlprocessing import convert_tags
-from trafilatura.main_extractor import recover_wild_text
-from trafilatura.settings import Extractor
 
 # each @ becomes a unique word
 INLINE = {
@@ -175,17 +170,6 @@ def test_recovered_container_not_repeated(name, tail):
     assert Counter(result.split()) == Counter(" ".join([*lines, tail]).split())
 
 
-def test_recovered_container_keeps_blank_tail():
-    "A whitespace-only tail of a consumed block is kept, so the words around it do not merge."
-    options = Extractor(recall=True, formatting=True)
-    tree = convert_tags(fromstring("<html><body><div>alpha<code>gamma</code> <b>delta</b></div></body></html>"), options)
-    result_body = Element("body")
-    emitted = SubElement(result_body, "p")
-    emitted.text, emitted.tail = "gamma", "\n"
-    result_body = recover_wild_text(tree, result_body, options, consumed=set(tree.iter("code")))
-    assert ["".join(elem.itertext()) for elem in result_body] == ["gamma", "alpha delta"]
-
-
 @pytest.mark.parametrize("favor_recall", [False, True])
 def test_recovered_image_not_repeated(favor_recall):
     "An image block outside the frame is not recovered when the image is already in the output."
@@ -193,6 +177,25 @@ def test_recovered_image_not_repeated(favor_recall):
     page = f"<html><body><article><p>Short intro text here.</p><p>{img}</p></article><p>{img}</p></body></html>"
     result = extract(page, output_format="markdown", include_images=True, favor_recall=favor_recall)
     assert result.count("a.png") == 1
+
+
+LOOSE_TEXT = " ".join(f"Loose sentence {i} goes on with new words." for i in range(8))
+
+
+def test_recovered_container_around_consumed_frame():
+    "A recovered container leaves out a frame the main pass emitted whole and keeps the words around it apart."
+    article = "<article><blockquote><img src='/pic.jpg' alt='pic'/></blockquote><p>Short body.</p><p>Some <code>x()</code> here</p></article>"
+    page = f"<html><body><main><div>Lead text.{article}{LOOSE_TEXT}</div></main></body></html>"
+    result = extract(page, output_format="markdown", fast=True, favor_recall=True, include_images=True)
+    assert result.count("pic.jpg") == 1
+    assert "Lead text. Loose sentence 0" in result
+
+
+def test_recovered_container_keeps_text_matching_other_output():
+    "A container text equal to an unrelated emitted string is not taken for a copy of it."
+    page = f"<html><body><main><div>Yes<article><code>Yes</code><p>Body.</p></article> {LOOSE_TEXT}</div></main></body></html>"
+    result = extract(page, fast=True, favor_recall=True)
+    assert Counter(re.findall(r"\w+", result))["Yes"] == 2
 
 
 @pytest.mark.parametrize("config", ["markdown", "precision"])

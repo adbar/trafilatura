@@ -4309,6 +4309,7 @@ def test_txt_blockquote_unmarked():
             "> text\n>\n> ![img](x.jpg)",
             id="blockquote-image",
         ),
+        pytest.param("<blockquote><img src='x.jpg' alt='img'/></blockquote>", "> ![img](x.jpg)", id="blockquote-image-only"),
         pytest.param(
             "<ul><li><img src='/i.jpg' alt='a'></li><li>plain</li></ul>", "- ![a](/i.jpg)\n- plain", id="item-image-bullet"
         ),
