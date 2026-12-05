@@ -59,8 +59,7 @@ except ImportError:
 LOGGER = logging.getLogger(__name__)
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-HTTP_POOL = None
-NO_CERT_POOL = None
+_POOLS: dict[tuple[bool, bool, str | None], Any] = {}
 
 
 def create_pool(ssrf_protection: bool = True, **args: Any) -> urllib3.PoolManager | Any:
@@ -73,17 +72,6 @@ def create_pool(ssrf_protection: bool = True, **args: Any) -> urllib3.PoolManage
 
 # proxies libcurl reads from the environment on its own
 CURL_PROXY_VARS = ("http_proxy", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY")
-
-
-def _apply_curl_network(curl: "pycurl.Curl", config: ConfigParser) -> None:
-    "Restrict the pycurl handle to HTTP(S), apply PROXY_URL and the SSRF hook."
-    # also applies to redirects
-    curl.setopt(pycurl.PROTOCOLS, pycurl.PROTO_HTTP | pycurl.PROTO_HTTPS)
-    if PROXY_URL:
-        curl.setopt(pycurl.PRE_PROXY, PROXY_URL)
-    # the hook would vet the proxy address instead of the target
-    if _ssrf_active(config) and not any(os.environ.get(var) for var in CURL_PROXY_VARS):
-        curl.setopt(pycurl.OPENSOCKETFUNCTION, _ssrf_opensocket)
 
 
 # advertises exactly the encodings urllib3 can decode
@@ -101,6 +89,14 @@ MAX_BACKOFF = 30
 
 # status retries, kept apart from the redirect budget libcurl spends on MAXREDIRS
 MAX_STATUS_RETRIES = 2
+
+
+_Sender = Callable[[str, bool, ConfigParser, str], Response | None]
+
+
+def _level(method: str, level: int) -> int:
+    "Liveness probes log failures at debug level."
+    return level if method == "GET" else logging.DEBUG
 
 
 class _SSLRetryError(Exception):
@@ -214,44 +210,18 @@ def _determine_headers(config: ConfigParser, url: str | None = None) -> dict[str
     return headers
 
 
-def _get_retry_strategy(config: ConfigParser) -> urllib3.util.Retry:
-    "Define a retry strategy according to the config file."
-    max_redirects = config.getint("DEFAULT", "MAX_REDIRECTS")
-    return urllib3.util.Retry(
-        total=max_redirects,
-        redirect=max_redirects,  # raise_on_redirect=False,
-        connect=0,
-        # SSL errors count as "other": fail at once, the caller handles them
-        other=0,
-        # one read retry, without backoff: covers a dropped keep-alive connection
-        # while a read timeout costs DOWNLOAD_TIMEOUT twice instead of three times
-        read=1,
-        backoff_factor=config.getint("DEFAULT", "DOWNLOAD_TIMEOUT") / 2,
-        backoff_max=MAX_BACKOFF,
-        retry_after_max=MAX_BACKOFF,
-        status_forcelist=FORCE_STATUS,
-    )
-
-
 def _initiate_pool(config: ConfigParser, no_ssl: bool = False) -> urllib3.PoolManager | Any:
-    "Create a urllib3 pool manager according to options in the config file and HTTPS setting."
-    global HTTP_POOL, NO_CERT_POOL
+    "Return the urllib3 pool manager for the HTTPS setting, SSRF protection and proxy."
     ssrf_protection = _ssrf_active(config)
-    pool = NO_CERT_POOL if no_ssl else HTTP_POOL
-
-    # never latch the SSRF setting
-    if pool is None or isinstance(pool, _SafePoolManager) != ssrf_protection:
-        pool = create_pool(
+    # never latch the SSRF or proxy setting
+    key = (no_ssl, ssrf_protection, PROXY_URL)
+    if key not in _POOLS:
+        _POOLS[key] = create_pool(
             ssrf_protection=ssrf_protection,
             ca_certs=None if no_ssl else certifi.where(),
             cert_reqs="CERT_NONE" if no_ssl else "CERT_REQUIRED",
         )
-        if no_ssl:
-            NO_CERT_POOL = pool
-        else:
-            HTTP_POOL = pool
-
-    return pool
+    return _POOLS[key]
 
 
 def _final_url(response: urllib3.BaseHTTPResponse, url: str) -> str:
@@ -267,17 +237,25 @@ def _final_url(response: urllib3.BaseHTTPResponse, url: str) -> str:
     return urljoin(url, response.geturl() or url)
 
 
-def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser) -> Response | None:
-    "Internal function to robustly send a request (SSL or not) and return its result."
+def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: str = "GET") -> Response | None:
+    "Send a single request with urllib3 (SSL or not) and return its result."
     try:
-        pool_manager = _initiate_pool(config, no_ssl=no_ssl)
-
         # execute request, stop downloading as soon as MAX_FILE_SIZE is reached
-        response = pool_manager.request(
-            "GET",
+        response = _initiate_pool(config, no_ssl=no_ssl).request(
+            method,
             url,
             headers=_determine_headers(config, url),
-            retries=_get_retry_strategy(config),
+            retries=urllib3.util.Retry(
+                total=None,
+                redirect=config.getint("DEFAULT", "MAX_REDIRECTS"),
+                connect=0,
+                # SSL errors count as "other": fail at once, the caller handles them
+                other=0,
+                # one immediate read retry, for a dropped keep-alive connection
+                read=1,
+                # statuses are retried in _send_request
+                respect_retry_after_header=False,
+            ),
             timeout=config.getint("DEFAULT", "DOWNLOAD_TIMEOUT"),
             preload_content=False,
         )
@@ -294,16 +272,43 @@ def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser) -> Respon
         resp.store_headers(response.headers)
         return resp
 
-    except (urllib3.exceptions.SSLError, urllib3.exceptions.MaxRetryError) as err:
+    except Exception as err:
         # handshake failures surface as MaxRetryError with an SSLError reason
         cause = err.reason if isinstance(err, urllib3.exceptions.MaxRetryError) else err
         if not no_ssl and isinstance(cause, urllib3.exceptions.SSLError):
             raise _SSLRetryError(str(err)) from err
-        LOGGER.error("download error: %s %s", url, err)
-    except Exception as err:
-        LOGGER.error("download error: %s %s", url, err)  # sys.exc_info()[0]
+        LOGGER.log(_level(method, logging.ERROR), "download error: %s %s", url, err)
 
     return None
+
+
+def _retry_delay(response: Response, backoff: float) -> float:
+    "Return the capped wait before the next attempt, Retry-After takes precedence."
+    try:
+        backoff = urllib3.util.Retry().parse_retry_after((response.headers or {})["retry-after"])
+    except (KeyError, ValueError, OverflowError, urllib3.exceptions.InvalidHeader):
+        pass
+    return min(MAX_BACKOFF, backoff)
+
+
+def _send_request(send: _Sender, url: str, no_ssl: bool, config: ConfigParser, method: str = "GET") -> Response | None:
+    "Send a request with the given backend, retry transient statuses, fall back on SSL errors."
+    backoff = config.getint("DEFAULT", "DOWNLOAD_TIMEOUT") / 2 if method == "GET" else 1
+    try:
+        for attempt in range(MAX_STATUS_RETRIES + 1):
+            response = send(url, no_ssl, config, method)
+            if not response or response.status not in FORCE_STATUS or attempt == MAX_STATUS_RETRIES:
+                break
+            LOGGER.debug("retrying after status %s: %s", response.status, url)
+            sleep(_retry_delay(response, backoff * 2**attempt))
+    except _SSLRetryError as err:
+        if not config.getboolean("DEFAULT", "INSECURE_SSL_FALLBACK", fallback=True):
+            LOGGER.log(_level(method, logging.ERROR), "SSL error, INSECURE_SSL_FALLBACK is off: %s %s", url, err)
+            return None
+        # senders raise only when verification is on, so this recurses once
+        LOGGER.log(_level(method, logging.WARNING), "retrying after SSL error: %s %s", url, err)
+        return _send_request(send, url, True, config, method)
+    return response
 
 
 def _is_suitable_response(url: str, response: Response, options: Extractor) -> bool:
@@ -361,17 +366,8 @@ def fetch_response(
         Response object or None in case of failed downloads and invalid results.
 
     """
-    dl_function = _send_pycurl_request if HAS_PYCURL else _send_urllib_request
     LOGGER.debug("sending request: %s", url)
-    try:
-        response = dl_function(url, no_ssl, config)
-    except _SSLRetryError as err:
-        if not config.getboolean("DEFAULT", "INSECURE_SSL_FALLBACK", fallback=True):
-            LOGGER.error("SSL error, INSECURE_SSL_FALLBACK is off: %s %s", url, err)
-            return None
-        # senders raise only when verification was on, so this cannot recurse
-        LOGGER.warning("retrying after SSL error: %s %s", url, err)
-        response = dl_function(url, True, config)
+    response = _send_request(_send_pycurl_request if HAS_PYCURL else _send_urllib_request, url, no_ssl, config)
     if not response:  # None or data missing
         LOGGER.debug("request failed: %s", url)
         return None
@@ -379,66 +375,13 @@ def fetch_response(
     return response
 
 
-def _pycurl_is_live_page(url: str, config: ConfigParser = DEFAULT_CONFIG) -> bool:
-    "Send a basic HTTP HEAD request with pycurl."
-    # Initialize pycurl object
-    curl = pycurl.Curl()
-    # Set the URL and HTTP method (HEAD)
-    curl.setopt(pycurl.URL, url.encode("utf-8"))
-    curl.setopt(pycurl.CONNECTTIMEOUT, 10)
-    curl.setopt(pycurl.TIMEOUT, 30)
-    curl.setopt(pycurl.USERAGENT, USER_AGENT)
-    # follow redirects to test the final page, like the urllib3 fallback
-    curl.setopt(pycurl.FOLLOWLOCATION, 1)
-    curl.setopt(pycurl.MAXREDIRS, 5)
-    # no SSL verification
-    curl.setopt(pycurl.SSL_VERIFYPEER, 0)
-    curl.setopt(pycurl.SSL_VERIFYHOST, 0)
-    # Set option to avoid getting the response body
-    curl.setopt(pycurl.NOBODY, True)
-    _apply_curl_network(curl, config)
-    try:
-        curl.perform()
-        # int(): getinfo is untyped
-        return int(curl.getinfo(pycurl.RESPONSE_CODE)) < 400
-    except pycurl.error as err:
-        LOGGER.debug("pycurl HEAD error: %s %s", url, err)
-        return False
-    finally:
-        curl.close()
-
-
-def _urllib3_is_live_page(url: str, config: ConfigParser = DEFAULT_CONFIG) -> bool:
-    "Send a HEAD request through the configured urllib3 pool, following redirects."
-    try:
-        response = _initiate_pool(config, no_ssl=True).request(
-            "HEAD",
-            url,
-            headers=_determine_headers(config, url),
-            # exhausted redirects return the last 3xx, counted as live
-            retries=urllib3.util.Retry(
-                total=config.getint("DEFAULT", "MAX_REDIRECTS"),
-                connect=0,
-                read=1,
-                raise_on_redirect=False,
-                status_forcelist=FORCE_STATUS,
-                backoff_factor=1,
-                backoff_max=MAX_BACKOFF,
-                retry_after_max=MAX_BACKOFF,
-            ),
-            timeout=config.getint("DEFAULT", "DOWNLOAD_TIMEOUT"),
-        )
-    except Exception as err:
-        LOGGER.debug("urllib3 HEAD error: %s %s", url, err)
-        return False
-    return int(response.status) < 400
-
-
 def is_live_page(url: str, config: ConfigParser = DEFAULT_CONFIG) -> bool:
     "Send a HTTP HEAD request without taking anything else into account."
-    result = _pycurl_is_live_page(url, config) if HAS_PYCURL else False
-    # use urllib3 as backup
-    return result or _urllib3_is_live_page(url, config)
+    response = _send_request(_send_pycurl_request, url, False, config, "HEAD") if HAS_PYCURL else None
+    # use urllib3 as backup when pycurl fails
+    if response is None:
+        response = _send_request(_send_urllib_request, url, False, config, "HEAD")
+    return response is not None and response.status < 400
 
 
 def filter_blacklist(urls: list[str], blacklist: set[str] | None) -> list[str]:
@@ -535,8 +478,8 @@ def _parse_curl_headers(raw: bytes) -> dict[str, str]:
     return headers
 
 
-def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser) -> Response | None:
-    """Experimental function using libcurl and pycurl to speed up downloads"""
+def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: str = "GET") -> Response | None:
+    "Send a single request with libcurl and pycurl and return its result."
     # https://github.com/pycurl/pycurl/blob/master/examples/retriever-multi.py
 
     # init, let libcurl advertise and decompress the encodings it supports
@@ -549,18 +492,20 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser) -> Respon
     # prepare curl request
     # https://curl.haxx.se/libcurl/c/curl_easy_setopt.html
     curl = pycurl.Curl()
-    curl.setopt(pycurl.URL, url.encode("utf-8"))
     # share data
     curl.setopt(pycurl.SHARE, CURL_SHARE)
     curl.setopt(pycurl.HTTPHEADER, headerlist)
     curl.setopt(pycurl.ACCEPT_ENCODING, "")
     curl.setopt(pycurl.FOLLOWLOCATION, 1)
     curl.setopt(pycurl.MAXREDIRS, config.getint("DEFAULT", "MAX_REDIRECTS"))
-    curl.setopt(pycurl.CONNECTTIMEOUT, config.getint("DEFAULT", "DOWNLOAD_TIMEOUT"))
     curl.setopt(pycurl.TIMEOUT, config.getint("DEFAULT", "DOWNLOAD_TIMEOUT"))
-    # pre-transfer abort on a known Content-Length, the write callback is the actual enforcement
     max_file_size = config.getint("DEFAULT", "MAX_FILE_SIZE")
-    curl.setopt(pycurl.MAXFILESIZE, max_file_size)
+    if method == "HEAD":
+        curl.setopt(pycurl.NOBODY, True)
+        curl.setopt(pycurl.CONNECTTIMEOUT, min(10, config.getint("DEFAULT", "DOWNLOAD_TIMEOUT")))
+    else:
+        # pre-transfer abort on a known Content-Length, the write callback is the actual enforcement
+        curl.setopt(pycurl.MAXFILESIZE, max_file_size)
     curl.setopt(pycurl.NOSIGNAL, 1)
 
     # short write aborts the transfer once the decoded body exceeds the cap
@@ -581,30 +526,32 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser) -> Respon
     headerbytes = BytesIO()
     curl.setopt(pycurl.HEADERFUNCTION, headerbytes.write)
 
-    _apply_curl_network(curl, config)
+    # restrict to HTTP(S), also applies to redirects
+    curl.setopt(pycurl.PROTOCOLS, pycurl.PROTO_HTTP | pycurl.PROTO_HTTPS)
+    if PROXY_URL:
+        curl.setopt(pycurl.PRE_PROXY, PROXY_URL)
+    # the SSRF hook would vet the proxy address instead of the target
+    if _ssrf_active(config) and not any(os.environ.get(var) for var in CURL_PROXY_VARS):
+        curl.setopt(pycurl.OPENSOCKETFUNCTION, _ssrf_opensocket)
 
-    # send request, retrying on transient statuses like the urllib3 retry strategy
-    backoff_factor = config.getint("DEFAULT", "DOWNLOAD_TIMEOUT") / 2
-    status = 0
     try:
-        for attempt in range(MAX_STATUS_RETRIES + 1):
-            if attempt:
-                sleep(min(MAX_BACKOFF, backoff_factor * 2 ** (attempt - 1)))
-                headerbytes.seek(0)
-                headerbytes.truncate()
-                bodybytes.clear()
-            curl.perform()
-            status = curl.getinfo(pycurl.RESPONSE_CODE)
-            if status not in FORCE_STATUS:
-                break
-            LOGGER.debug("retrying after status %s: %s", status, url)
-        resp = Response(bytes(bodybytes), status, curl.getinfo(pycurl.EFFECTIVE_URL))
+        # same percent-encoding as urllib3
+        target = urllib3.util.parse_url(url).url
+    except urllib3.exceptions.LocationParseError:
+        # e.g. Unicode hosts without the idna module: libcurl gets the raw URL
+        target = url
+    try:
+        curl.setopt(pycurl.URL, target.encode("utf-8"))
+        curl.perform()
+        status, final = curl.getinfo(pycurl.RESPONSE_CODE), curl.getinfo(pycurl.EFFECTIVE_URL)
+        # without a redirect, keep the caller's spelling of the URL (host case, IDN)
+        resp = Response(bytes(bodybytes), status, url if final == target else final)
     except pycurl.error as err:
         # SSL-related error class, see https://curl.se/libcurl/c/libcurl-errors.html
         # additional error codes: 80, 90, 96, 98
         if not no_ssl and err.args[0] in CURL_SSL_ERRORS:
             raise _SSLRetryError(str(err)) from err
-        LOGGER.error("pycurl error: %s %s", url, err)
+        LOGGER.log(_level(method, logging.ERROR), "pycurl error: %s %s", url, err)
         return None
     finally:
         curl.close()
