@@ -286,7 +286,7 @@ def _retry_delay(response: Response, backoff: float) -> float:
     "Return the capped wait before the next attempt, Retry-After takes precedence."
     try:
         backoff = urllib3.util.Retry().parse_retry_after((response.headers or {})["retry-after"])
-    except (KeyError, urllib3.exceptions.InvalidHeader):
+    except (KeyError, ValueError, OverflowError, urllib3.exceptions.InvalidHeader):
         pass
     return min(MAX_BACKOFF, backoff)
 

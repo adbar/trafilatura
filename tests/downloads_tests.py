@@ -665,6 +665,12 @@ def test_backends_agree(use_pycurl, monkeypatch):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     seen = []
+    # unparsable values fall back to the computed backoff
+    bad_retry_after = {
+        "/bad0": "9" * 5000,
+        "/bad1": "Wed, 01 Jan 99999 00:00:00 GMT",
+        "/bad2": "Wed, 01 Jan 1000000000000000000000 00:00:00 GMT",
+    }
 
     class _Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -672,6 +678,9 @@ def test_backends_agree(use_pycurl, monkeypatch):
             if self.path == "/busy" or (self.path == "/limited" and seen.count("/limited") == 1):
                 self.send_response(503 if self.path == "/busy" else 429)
                 self.send_header("Retry-After", "3")
+            elif self.path in bad_retry_after and seen.count(self.path) == 1:
+                self.send_response(503)
+                self.send_header("Retry-After", bad_retry_after[self.path])
             elif self.path == "/moved":
                 self.send_response(301)
                 self.send_header("Location", "/page")
@@ -699,6 +708,10 @@ def test_backends_agree(use_pycurl, monkeypatch):
         naps.clear()
         assert dl.fetch_response(f"{base}/busy", config=config).status == 503
         assert naps == [3, 3]
+        naps.clear()
+        for path in bad_retry_after:
+            assert dl.fetch_response(f"{base}{path}", config=config).status == 200
+        assert naps == [15, 15, 15]
         url = f"http://LOCALHOST:{server.server_port}/page"
         assert dl.fetch_response(url, config=config).url == url
         assert dl.fetch_response(f"{base}/moved", config=config).url == f"{base}/page"
