@@ -48,11 +48,15 @@ WRAPPERS = {
     "bare": "{}",
     "nested": '<div class="page"><div class="col"><main><div class="content">{}</div></main></div></div>',
     "article": "<main id='content'><article>{}</article><p>@ @ @</p></main>",
+    "comments": "<main id='content'><article><p>" + "@ " * 30 + "</p></article>"
+    "<div id='comments'><ol class='commentlist'><li class='comment'>{}</li></ol></div></main>",
 }
 CONFIGS = {
     "markdown": {"output_format": "markdown", "include_formatting": True, "include_links": True, "include_images": True},
     "recall": {"favor_recall": True},
     "precision": {"favor_precision": True},
+    "fast": {"fast": True},
+    "fast_recall": {"fast": True, "favor_recall": True},
 }
 FILLER = ("<p>" + "@ " * 25 + "</p>") * 3
 # precision drops these short pages entirely, which would make the test pass vacuously
@@ -62,22 +66,18 @@ EMPTY = {
     ("nested_li", "a", True, "bare", "precision"),
     ("nested_li", "a", True, "nested", "precision"),
 }
-KNOWN_DUPLICATES: dict[tuple, str] = {}
 
 
-class RepeatedWordsError(AssertionError):
-    "Only raised for repeated words, so a known duplicate cannot fail for another reason."
+def _repeated(result):
+    return [w for w, c in Counter(re.findall(r"w\d+x", result)).items() if c > 1]
 
 
 def _assert_unique(result):
-    words = re.findall(r"w\d+x", result)
-    repeated = [w for w, c in Counter(words).items() if c > 1]
-    if repeated:
-        raise RepeatedWordsError(repeated[:5])
-    return words
+    assert not (repeated := _repeated(result)), repeated[:5]
+    return re.findall(r"w\d+x", result)
 
 
-def _number(body):
+def _html(body):
     ids = itertools.count()
     return re.sub("@", lambda _: f"w{next(ids)}x", f"<html><body>{body}</body></html>")
 
@@ -87,22 +87,24 @@ def _page(block, inline, wrapper, short):
     body = BLOCKS[block].replace("{}", run)
     if not short:
         body = FILLER + body + FILLER
-    return _number(WRAPPERS[wrapper].replace("{}", body))
+    return _html(WRAPPERS[wrapper].replace("{}", body))
 
 
-@pytest.mark.parametrize(
-    "block,inline,short,wrapper,config", list(itertools.product(BLOCKS, INLINE, (False, True), WRAPPERS, CONFIGS))
-)
-def test_no_repeated_words(block, inline, short, wrapper, config, request):
-    key = (block, inline, short, wrapper, config)
-    if reason := KNOWN_DUPLICATES.get(key):
-        request.applymarker(pytest.mark.xfail(strict=True, raises=RepeatedWordsError, reason=reason))
-    result = extract(_page(block, inline, wrapper, short), **CONFIGS[config])
-    if key in EMPTY:
-        assert result is None
-    else:
-        assert result
-        _assert_unique(result)
+@pytest.mark.parametrize("block,wrapper", list(itertools.product(BLOCKS, WRAPPERS)))
+def test_no_repeated_words(block, wrapper):
+    failures = []
+    for inline, short in itertools.product(INLINE, (False, True)):
+        page = _page(block, inline, wrapper, short)
+        for config, options in CONFIGS.items():
+            key = (block, inline, short, wrapper, config)
+            result = extract(page, **options)
+            if key in EMPTY:
+                failed = result is not None
+            else:
+                failed = not result or bool(_repeated(result))
+            if failed:
+                failures.append(key)
+    assert not failures, failures
 
 
 @pytest.mark.parametrize("fast", [False, True])
@@ -126,9 +128,7 @@ def test_no_repeated_words(block, inline, short, wrapper, config, request):
 )
 def test_recovered_inline_content_kept_once(run, expected, fast):
     "Recovery keeps formatting, missing outside text and distinct source occurrences."
-    page = (
-        f"<html><body><main id='content'><article><div>{run}</div></article><p>Outside marker stays.</p></main></body></html>"
-    )
+    page = _html(f"<main id='content'><article><div>{run}</div></article><p>Outside marker stays.</p></main>")
     assert extract(page, fast=fast, **CONFIGS["markdown"]) == expected + "\n\nOutside marker stays."
 
 
@@ -165,7 +165,7 @@ CONTAINERS = {
 def test_recovered_container_not_repeated(name, tail):
     "A recovered container leaves out the text the main pass already took and keeps the rest."
     content, lines = CONTAINERS[name]
-    page = f"<html><body><main><div class='content'>{content}{tail}</div></main></body></html>"
+    page = _html(f"<main><div class='content'>{content}{tail}</div></main>")
     result = extract(page, **CONFIGS["recall"])
     assert Counter(result.split()) == Counter(" ".join([*lines, tail]).split())
 
@@ -174,7 +174,7 @@ def test_recovered_container_not_repeated(name, tail):
 def test_recovered_image_not_repeated(favor_recall):
     "An image block outside the frame is not recovered when the image is already in the output."
     img = '<img src="/a.png" alt="alpha chart"/>'
-    page = f"<html><body><article><p>Short intro text here.</p><p>{img}</p></article><p>{img}</p></body></html>"
+    page = _html(f"<article><p>Short intro text here.</p><p>{img}</p></article><p>{img}</p>")
     result = extract(page, output_format="markdown", include_images=True, favor_recall=favor_recall)
     assert result.count("a.png") == 1
 
@@ -185,7 +185,7 @@ LOOSE_TEXT = " ".join(f"Loose sentence {i} goes on with new words." for i in ran
 def test_recovered_container_around_consumed_frame():
     "A recovered container leaves out a frame the main pass emitted whole and keeps the words around it apart."
     article = "<article><blockquote><img src='/pic.jpg' alt='pic'/></blockquote><p>Short body.</p><p>Some <code>x()</code> here</p></article>"
-    page = f"<html><body><main><div>Lead text.{article}{LOOSE_TEXT}</div></main></body></html>"
+    page = _html(f"<main><div>Lead text.{article}{LOOSE_TEXT}</div></main>")
     result = extract(page, output_format="markdown", fast=True, favor_recall=True, include_images=True)
     assert result.count("pic.jpg") == 1
     assert "Lead text. Loose sentence 0" in result
@@ -193,9 +193,45 @@ def test_recovered_container_around_consumed_frame():
 
 def test_recovered_container_keeps_text_matching_other_output():
     "A container text equal to an unrelated emitted string is not taken for a copy of it."
-    page = f"<html><body><main><div>Yes<article><code>Yes</code><p>Body.</p></article> {LOOSE_TEXT}</div></main></body></html>"
+    page = _html(f"<main><div>Yes<article><code>Yes</code><p>Body.</p></article> {LOOSE_TEXT}</div></main>")
     result = extract(page, fast=True, favor_recall=True)
     assert Counter(re.findall(r"\w+", result))["Yes"] == 2
+
+
+@pytest.mark.parametrize("fast", [False, True])
+def test_recovered_forum_post_kept_once(fast):
+    "A quoted post in a thread list, followed by a reply with only a heading, is not recovered twice."
+    page = _html(
+        "<div><ol><li><div><div class='content'><div><blockquote>"
+        "Hello, can anyone advise me on this? I need help with the setup.<br/>"
+        "It would be great if you could point me to a free tool. Thanks"
+        "</blockquote></div></div></div></li><li><div><h2>Re:</h2></div></li></ol></div>"
+    )
+    result = extract(page, fast=fast, favor_recall=True)
+    assert result.count("point me to a free tool") == 1
+    assert result.count("I need help with the setup") == 1
+
+
+@pytest.mark.parametrize("fast", [False, True])
+def test_recovery_prunes_with_consumed_text(fast):
+    "The text the main pass took still counts when recovery decides to prune boilerplate."
+    links = "".join(f"<li><a href='/{j}'>Link {j}</a></li>" for j in range(8))
+    widgets = "".join(f"<li><h2>Widget {i}</h2><ul>{links}</ul></li>" for i in range(6))
+    page = _html(
+        "<div id='content'><div class='post'><h2>Title of the post</h2>"
+        "<p>First short line of the post, with a few more words.</p><p>Second short line of the post.</p>"
+        f"<p>Third line.</p></div></div><div id='sidebar'><ul>{widgets}</ul><p>Sidebar note on this site.</p></div>"
+    )
+    result = extract(page, fast=fast, favor_precision=True)
+    assert "Third line." in result
+    assert "Sidebar note" not in result
+
+
+SIDEBAR = (
+    "<div class='sidebar'>"
+    + "".join(f"<p>{' '.join(f's{n}x' for n in range(i, i + 40))}</p>" for i in range(0, 480, 40))
+    + "</div>"
+)
 
 
 @pytest.mark.parametrize("config", ["markdown", "precision"])
@@ -203,11 +239,7 @@ def test_recovered_container_keeps_text_matching_other_output():
 @pytest.mark.parametrize("block", ["p_in_li", "blockquote_in_li", "table_in_li"])
 def test_over_pruned_page_not_repeated(block, wrapper, config):
     "A sidebar holding most of the text trips the over-pruning guard, recovery still skips consumed elements."
-    tokens = (f"s{n}x" for n in itertools.count())
-    sidebar = (
-        "<div class='sidebar'>" + "".join(f"<p>{' '.join(next(tokens) for _ in range(40))}</p>" for _ in range(12)) + "</div>"
-    )
-    page = _page(block, "br", wrapper, True).replace("</body>", sidebar + "</body>")
+    page = _page(block, "br", wrapper, True).replace("</body>", SIDEBAR + "</body>")
     result = extract(page, **CONFIGS[config])
     assert result
     assert _assert_unique(result)
@@ -218,7 +250,7 @@ def test_over_pruned_page_not_repeated(block, wrapper, config):
 def test_inline_only_frame_kept(frame, inline):
     "A non-div frame holding a single formatted text run must not lose it to a sidebar."
     run = f"{INLINE[inline]} @ @ @ {INLINE[inline]} @ @ @ @. " * 3
-    result = extract(_number(f"<{frame}>{run}</{frame}><div>{FILLER}</div>"), **CONFIGS["markdown"])
+    result = extract(_html(f"<{frame}>{run}</{frame}><div>{FILLER}</div>"), **CONFIGS["markdown"])
     assert result
     assert "w0x" in result
 
@@ -229,17 +261,17 @@ def test_frame_lead_text_kept(config, child):
     "The frame's own text before its first child is part of the content (Blogger post bodies)."
     sentence = "@ @ @ @ @ @ @ @ @ @. " * 3
     body = f'<div class="post-body entry-content">{sentence}{child}{FILLER}</div>'
-    result = extract(_number(body), **CONFIGS[config])
+    result = extract(_html(body), **CONFIGS[config])
     assert result
     assert _assert_unique(result)[0] == "w0x"
 
 
-@pytest.mark.parametrize("config", [{}, {"fast": True}, {"favor_recall": True}, {"favor_precision": True}])
+@pytest.mark.parametrize("config", [{}, CONFIGS["fast"], CONFIGS["recall"], CONFIGS["precision"]])
 @pytest.mark.parametrize("tag,cls", [("ol", "commentlist"), ("ul", "comment-list")])
 def test_short_article_comment_list_not_repeated(tag, cls, config):
     "Replies of a captured comment list appear once, even when the article is too short."
     replies = "".join("<li><p>" + "@ " * 25 + "</p></li>" for _ in range(8))
     body = f"<article><p>@ @ @ @ @ @ @ @ @ @.</p></article><{tag} class='{cls}'>{replies}</{tag}>"
-    result = extract(_number(body), **config)
+    result = extract(_html(body), **config)
     assert result
     assert len(_assert_unique(result)) == body.count("@")

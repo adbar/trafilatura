@@ -579,6 +579,7 @@ def recover_wild_text(
     result_body: _Element,
     options: Extractor,
     potential_tags: set[str] | None = None,
+    pairs: list[tuple[HtmlElement, HtmlElement]] | None = None,
 ) -> _Element:
     """Look for all previously unconsidered wild elements, including outside of the determined
     frame and throughout the document to recover potentially missing text parts.
@@ -587,6 +588,9 @@ def recover_wild_text(
     full suite: extra recovered text increases the extracted length, which can suppress
     the stronger rescues that run after this one (compare_extraction, the baseline rescue,
     the recall escalation).
+
+    `pairs` maps the main pass sources to their copies in `tree`, so that what the main
+    pass took is removed after pruning, which still sees the whole page.
     """
     LOGGER.debug("Recovering wild text elements")
     # copy: the recall branch below mutates potential_tags, must not leak back to the caller
@@ -603,7 +607,24 @@ def recover_wild_text(
         )
     # prune; in fast mode (no external comparator to defer to) keep teaser-class blocks, some of
     # which are real content — this is the last-resort path after the confident extractor failed
+    pairs = pairs or []
+    # texts the main pass cleared after copying them, before pruning merges tails into them
+    for source, twin in pairs:
+        if twin.text and not source.text:
+            twin.text = None
+    parents = {twin for _, twin in pairs if len(twin) > 0 and twin.getparent() is not None}
     search_tree = prune_unwanted_sections(tree, potential_tags, options, keep_teasers=options.fast)
+    # remove sources marked done or moved into the output, and containers left empty,
+    # bottom-up so that nested containers empty out in turn
+    for source, twin in reversed(pairs):
+        moved = source.getroottree().getroot() is result_body
+        emptied = twin in parents and len(twin) == 0 and not twin.text
+        if source.tag == "done" or moved or emptied:
+            keep_tail = emptied or (not moved and source.tail is not None)
+            # the removed block separated the texts around it
+            if keep_tail and twin.tail and not twin.tail[0].isspace():
+                twin.tail = " " + twin.tail
+            delete_element(twin, keep_tail=keep_tail)
     subelems = search_tree.xpath(search_expr)
     # dedup against the pre-main-pass snapshot: skip what the main pass already took -- exact
     # match (not length-gated, #634; accepted cost: identical-text elements collapse) or a
@@ -801,23 +822,8 @@ def extract_content(cleaned_tree: HtmlElement, options: Extractor) -> tuple[_Ele
     # try parsing wild <p> elements if nothing found or text too short
     # todo: test precision and recall settings here
     if len(result_body) == 0 or len(temp_text) < options.min_extracted_size:
-        # remove what the main pass took from the backup: sources marked done or moved into
-        # the output, texts or tails the main pass cleared after copying them, and containers
-        # left empty, bottom-up so that nested containers empty out in turn
         pairs = list(zip(order, backup_tree.iter(), strict=True))
-        parents = {twin for _, twin in pairs if len(twin) > 0 and twin.getparent() is not None}
-        for source, twin in reversed(pairs):
-            if twin.text and not source.text:
-                twin.text = None
-            moved = source.getroottree().getroot() is result_body
-            emptied = twin in parents and len(twin) == 0 and not twin.text
-            if source.tag == "done" or moved or emptied:
-                keep_tail = emptied or (not moved and source.tail is not None)
-                # the removed block separated the texts around it
-                if keep_tail and twin.tail and not twin.tail[0].isspace():
-                    twin.tail = " " + twin.tail
-                delete_element(twin, keep_tail=keep_tail)
-        result_body = recover_wild_text(backup_tree, result_body, options, potential_tags)
+        result_body = recover_wild_text(backup_tree, result_body, options, potential_tags, pairs)
         temp_text = " ".join(result_body.itertext()).strip()
         # the recovered lists are left out of the rescue lengths only if the rest is long enough on its own
         deferred = result_body.findall(f"list[@{DEFERRED_ATTR}]")
