@@ -1,0 +1,155 @@
+"""
+Minimal web API, a WSGI app served on localhost by --api or by any WSGI server.
+"""
+
+import json
+import logging
+import math
+import sys
+import threading
+import time
+from collections.abc import Iterable
+from contextlib import suppress
+from socketserver import ThreadingMixIn
+from typing import TYPE_CHECKING, Any
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+
+from courlan import get_base_url
+from lxml.etree import XPathError
+
+from .core import extract
+from .downloads import fetch_url
+from .settings import use_config
+
+if TYPE_CHECKING:
+    from _typeshed.wsgi import StartResponse, WSGIApplication, WSGIEnvironment
+
+LOGGER = logging.getLogger(__name__)
+
+# extract() arguments a remote caller may set, and their JSON types
+_ALLOWED_ARGS: dict[str, type | tuple[type, ...]] = {
+    **dict.fromkeys(("output_format", "record_id", "target_language"), str),
+    **dict.fromkeys(
+        (
+            "fast",
+            "favor_precision",
+            "favor_recall",
+            "include_comments",
+            "include_tables",
+            "include_images",
+            "include_formatting",
+            "include_links",
+            "with_metadata",
+            "only_with_metadata",
+            "tei_validation",
+        ),
+        bool,
+    ),
+    "prune_xpath": (str, list),
+}
+
+
+def _respond(start_response: "StartResponse", status: str, body: dict[str, Any], *headers: tuple[str, str]) -> list[bytes]:
+    start_response(status, [("Content-Type", "application/json"), *headers])
+    return [json.dumps(body, ensure_ascii=False).encode("utf-8")]
+
+
+def _parse_request(environ: "WSGIEnvironment", max_size: int) -> dict[str, Any]:
+    "Return the request payload, raise ValueError with a message for the caller."
+    header = environ.get("CONTENT_LENGTH", "")
+    length = int(header) if header.isdecimal() else 0
+    if not 0 < length <= max_size:
+        raise ValueError(f"request body must be between 1 and {max_size} bytes")
+    try:
+        payload = json.loads(environ["wsgi.input"].read(length))
+    except (ValueError, RecursionError):
+        raise ValueError("invalid request body") from None
+    if not isinstance(payload, dict):
+        raise ValueError("request body must be a JSON object")
+    url, html, args = payload.get("url"), payload.get("htmldata"), payload.setdefault("args", {})
+    if html is None and url is None:
+        raise ValueError("url or htmldata required")
+    if not all(isinstance(value, str | None) for value in (url, html)):
+        raise ValueError("url and htmldata must be strings")
+    if url is not None and not get_base_url(url):
+        raise ValueError(f"invalid URL: {url}")
+    if not isinstance(args, dict):
+        raise ValueError("args must be a JSON object")
+    for key, value in args.items():
+        if key not in _ALLOWED_ARGS:
+            raise ValueError(f"unsupported argument: {key}")
+        if not isinstance(value, _ALLOWED_ARGS[key]) or (
+            isinstance(value, list) and not all(isinstance(v, str) for v in value)
+        ):
+            raise ValueError(f"wrong type for argument: {key}")
+    return payload
+
+
+def create_app(config_file: str | None = None) -> "WSGIApplication":
+    "Create the WSGI app, with settings read from an optional config file."
+    config = use_config(config_file)
+    max_size = config.getint("DEFAULT", "MAX_FILE_SIZE")
+    sleep_time = config.getfloat("DEFAULT", "SLEEP_TIME")
+    last_visits: dict[str, float] = {}
+    lock = threading.Lock()
+
+    def wait_time(host: str) -> float:
+        "Register the visit and return 0 if the host was not contacted recently, else the remaining wait."
+        now = time.monotonic()
+        with lock:
+            remaining = sleep_time - (now - last_visits.get(host, -math.inf))
+            if remaining <= 0:
+                last_visits[host] = now
+            return max(remaining, 0)
+
+    def app(environ: "WSGIEnvironment", start_response: "StartResponse") -> Iterable[bytes]:
+        path, method = environ.get("PATH_INFO", ""), environ.get("REQUEST_METHOD", "")
+        if path == "/ping":
+            return _respond(start_response, "200 OK", {"result": "ok"})
+        if path != "/extract":
+            return _respond(start_response, "404 Not Found", {"error": "unknown path"})
+        if method != "POST":
+            return _respond(start_response, "405 Method Not Allowed", {"error": "use POST"}, ("Allow", "POST"))
+
+        try:
+            payload = _parse_request(environ, max_size)
+        except ValueError as err:
+            return _respond(start_response, "400 Bad Request", {"error": str(err)})
+        html = payload.get("htmldata")
+
+        # without HTML, the URL is set
+        if html is None:
+            wait = wait_time(get_base_url(payload["url"]))
+            if wait:
+                retry = ("Retry-After", str(math.ceil(wait)))
+                return _respond(start_response, "429 Too Many Requests", {"error": "host contacted too recently"}, retry)
+            html = fetch_url(payload["url"], config=config)
+            if html is None:
+                return _respond(start_response, "502 Bad Gateway", {"error": "download failed"})
+
+        try:
+            result = extract(html, url=payload.get("url"), config=config, **payload["args"])
+        except (ValueError, XPathError) as err:
+            return _respond(start_response, "400 Bad Request", {"error": str(err)})
+        return _respond(start_response, "200 OK", {"result": result})
+
+    return app
+
+
+class _Server(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+
+
+class _Handler(WSGIRequestHandler):
+    # against slow or stalled clients
+    timeout = 30
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 (name of the overridden argument)
+        LOGGER.info("%s - %s", self.address_string(), format % args)
+
+
+def serve(port: int, config_file: str | None = None) -> None:
+    "Serve the app on localhost until interrupted."
+    with make_server("127.0.0.1", port, create_app(config_file), _Server, _Handler) as server, suppress(KeyboardInterrupt):
+        print(f"Serving on http://127.0.0.1:{server.server_port}, press Ctrl+C to stop", file=sys.stderr)  # noqa: T201 (once bound)
+        server.serve_forever()
