@@ -10,6 +10,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import sysconfig
@@ -1338,3 +1339,33 @@ def test_discovery_waits_between_urls_of_a_website(tmp_path, seeds, expected):
         cli_utils.cli_discovery(cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "2"]))
     # websites are processed in parallel, so only the order within a website is fixed
     assert log == expected if "sleep" in expected else sorted(log) == sorted(expected)
+
+
+def test_cli_api(tmp_path):
+    config_file = tmp_path / "api.cfg"
+    config_file.write_text("[DEFAULT]\nSLEEP_TIME = 1\n")
+    with patch("trafilatura.cli.serve") as serve:
+        cli.process_args(cli.parse_args(["--api", "--config-file", str(config_file)]))
+    serve.assert_called_once_with(8080, str(config_file))
+    args = cli.parse_args(["--api", "9000", "-v"])
+    assert args.api == 9000
+    with patch("trafilatura.cli.serve") as serve:
+        cli.process_args(args)
+    serve.assert_called_once_with(9000, None)
+    # port already in use
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        args.api = sock.getsockname()[1]
+        with pytest.raises(SystemExit) as err:
+            cli.process_args(args)
+    assert err.value.code == 1
+
+
+@pytest.mark.parametrize(
+    "argv", [["--api", "--json"], ["--api", "--parallel", "99"], ["--api", "0"], ["--api", "-u", "https://example.org"]]
+)
+def test_cli_api_errors(argv):
+    with pytest.raises(SystemExit) as err:
+        cli.parse_args(argv)
+    assert err.value.code == 2

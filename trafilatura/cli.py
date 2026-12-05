@@ -12,6 +12,7 @@ from importlib.metadata import version
 from pathlib import Path
 from platform import python_version
 
+from .api import serve
 from .cli_utils import (
     HAS_TQDM,
     check_outputdir_status,
@@ -52,6 +53,9 @@ _LIST_IGNORED_OPTS = {
     "progress",
 }
 
+# options --api accepts, extraction options are set per request
+_API_OPTS = {"api", "config_file", "verbose"}
+
 # fix output encoding on some systems
 if hasattr(sys.stdout, "reconfigure") and (sys.stdout.encoding or "").lower() != "utf-8":  # pragma: no cover
     sys.stdout.reconfigure(encoding="utf-8")
@@ -74,6 +78,14 @@ def add_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     group1_ex.add_argument("-i", "--input-file", help="name of input file for batch processing", type=str)
     group1_ex.add_argument("--input-dir", help="read files from a specified directory", type=str)
     group1_ex.add_argument("-u", "--URL", help="custom URL download", type=str)
+    group1_ex.add_argument(
+        "--api",
+        help="serve the extraction API on localhost at the given port (default: 8080)",
+        nargs="?",
+        const=8080,
+        type=int,
+        metavar="PORT",
+    )
 
     group1.add_argument(
         "--parallel",
@@ -189,8 +201,22 @@ def add_args(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     return parser
 
 
+def _changed_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> dict[str, str]:
+    "Map the destination of each option set to a non-default value to its flag."
+    return {
+        a.dest: a.option_strings[-1]
+        for a in parser._actions  # noqa: SLF001 (no public dest to flag mapping)
+        if getattr(args, a.dest, a.default) != a.default
+    }
+
+
 def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     "Catch cross-group incompatibilities that argparse cannot express, move a navigation URL to args.URL."
+    if args.api is not None:
+        if other := sorted(flag for dest, flag in _changed_options(parser, args).items() if dest not in _API_OPTS):
+            parser.error(f"--api only accepts --config-file and -v, set extraction options per request: {', '.join(other)}")
+        if not 0 < args.api < 65536:
+            parser.error("--api: the port must be between 1 and 65535")
     if args.progress and not HAS_TQDM:
         parser.error("--progress requires the tqdm package: pip install tqdm")
     navigation = next((o for o in _NAVIGATION_OPTS if getattr(args, o) is not False), None)
@@ -249,11 +275,10 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         if args.input_dir:
             print("--list has no effect on --input-dir, the files are processed", file=sys.stderr)
         elif ignored := sorted(
-            a.option_strings[-1]
-            for a in parser._actions  # noqa: SLF001 (no public dest to flag mapping)
+            flag
+            for dest, flag in _changed_options(parser, args).items()
             # the language filters URLs on the navigation options, otherwise --list ignores it
-            if (a.dest in _LIST_IGNORED_OPTS or (a.dest == "target_language" and not navigation))
-            and getattr(args, a.dest) != a.default
+            if dest in _LIST_IGNORED_OPTS or (dest == "target_language" and not navigation)
         ):
             # emitted before logging is configured, so print directly
             print(f"--list only prints URLs; these options are ignored: {', '.join(ignored)}", file=sys.stderr)
@@ -302,8 +327,15 @@ def process_args(args: argparse.Namespace) -> None:
 
     # processing according to mutually exclusive options
 
+    if args.api is not None:
+        try:
+            serve(args.api, args.config_file)
+        except OSError as err:
+            print(f"--api: cannot serve on port {args.api}: {err}", file=sys.stderr)
+            exit_code = 1
+
     # fetch urls from a feed or a sitemap
-    if args.explore or args.feed or args.sitemap:
+    elif args.explore or args.feed or args.sitemap:
         exit_code = cli_discovery(args)
 
     # activate crawler/spider

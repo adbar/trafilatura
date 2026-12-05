@@ -1,0 +1,156 @@
+"""
+Tests for the web API.
+"""
+
+import io
+import json
+import threading
+import urllib.request
+from unittest.mock import patch
+from wsgiref.simple_server import make_server
+from wsgiref.util import setup_testing_defaults
+
+import pytest
+
+from trafilatura import api
+
+HTML = (
+    "<html><body><article><p>" + "A sentence long enough to be extracted as main text. " * 10 + "</p></article></body></html>"
+)
+
+
+def call(app, path="/extract", method="POST", body=b""):
+    "Call the WSGI app and return the status, headers and decoded JSON body."
+    data = body if isinstance(body, bytes) else json.dumps(body).encode()
+    environ = {"PATH_INFO": path, "REQUEST_METHOD": method, "CONTENT_LENGTH": str(len(data)), "wsgi.input": io.BytesIO(data)}
+    setup_testing_defaults(environ)
+    response = {}
+
+    def start_response(status, headers):
+        response["status"], response["headers"] = status, dict(headers)
+
+    result = b"".join(app(environ, start_response))
+    return response["status"], response["headers"], json.loads(result)
+
+
+def test_ping_and_routing():
+    app = api.create_app()
+    status, _, body = call(app, "/ping", "GET")
+    assert (status, body) == ("200 OK", {"result": "ok"})
+    assert call(app, "/other")[0] == "404 Not Found"
+    status, headers, _ = call(app, method="GET")
+    assert status == "405 Method Not Allowed"
+    assert headers["Allow"] == "POST"
+
+
+def test_extract_html():
+    app = api.create_app()
+    status, headers, body = call(app, body={"htmldata": HTML})
+    assert status == "200 OK"
+    assert headers["Content-Type"] == "application/json"
+    assert body["result"].startswith("A sentence long enough")
+    # JSON output stays a string inside the envelope
+    _, _, body = call(
+        app, body={"htmldata": HTML, "url": "https://example.org/a", "args": {"output_format": "json", "with_metadata": True}}
+    )
+    assert json.loads(body["result"])["source"] == "https://example.org/a"
+    # nothing to extract
+    assert call(app, body={"htmldata": "<p>x</p>"})[2] == {"result": None}
+
+
+@pytest.mark.parametrize(
+    "body,message",
+    [
+        (b"", "request body must be"),
+        (b"{not json", "invalid request body"),
+        (b"[" * 100000, "invalid request body"),
+        ([1], "JSON object"),
+        ({}, "url or htmldata required"),
+        ({"htmldata": 1}, "must be strings"),
+        ({"url": "not a url"}, "invalid URL"),
+        ({"htmldata": HTML, "args": []}, "args must be"),
+        ({"htmldata": HTML, "args": {"settingsfile": "/etc/passwd"}}, "unsupported argument: settingsfile"),
+        ({"htmldata": HTML, "args": {"deduplicate": True}}, "unsupported argument: deduplicate"),
+        ({"htmldata": HTML, "args": {"\ud800": True}}, "unsupported argument: \ud800"),
+        ({"htmldata": HTML, "args": {"fast": "yes"}}, "wrong type for argument: fast"),
+        ({"htmldata": HTML, "args": {"prune_xpath": ["//p", 1]}}, "wrong type for argument: prune_xpath"),
+        ({"htmldata": HTML, "args": {"output_format": "pdf"}}, "output_format must be one of"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p["}}, "invalid XPath expression"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p[foo()]"}}, "invalid XPath expression"),
+    ],
+)
+def test_bad_requests(body, message):
+    status, _, response = call(api.create_app(), body=body)
+    assert status == "400 Bad Request"
+    assert message in response["error"]
+
+
+@pytest.mark.parametrize("length", ["", "abc", "-5", "²"])
+def test_bad_content_length(length):
+    environ = {"PATH_INFO": "/extract", "REQUEST_METHOD": "POST", "CONTENT_LENGTH": length, "wsgi.input": io.BytesIO(b"{}")}
+    setup_testing_defaults(environ)
+    response = json.loads(b"".join(api.create_app()(environ, lambda status, headers: None)))
+    assert response["error"].startswith("request body must be")
+
+
+def test_request_size(tmp_path):
+    config_file = tmp_path / "small.cfg"
+    config_file.write_text("[DEFAULT]\nMAX_FILE_SIZE = 100\n")
+    app = api.create_app(str(config_file))
+    assert call(app, body={"htmldata": HTML})[0] == "400 Bad Request"
+    assert call(app, body={"htmldata": "<p>x</p>"})[0] == "200 OK"
+
+
+def test_extract_url():
+    app = api.create_app()
+    with (
+        patch("trafilatura.api.fetch_url", return_value=HTML) as fetch,
+        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 102.5, 103.0, 105.5]),
+    ):
+        status, _, body = call(app, body={"url": "https://example.org/a"})
+        assert status == "200 OK"
+        assert body["result"].startswith("A sentence long enough")
+        # same host too soon, another host is fine, then the wait is over
+        status, headers, _ = call(app, body={"url": "https://example.org/b"})
+        assert (status, headers["Retry-After"]) == ("429 Too Many Requests", "3")
+        # case, scheme and port do not make another host
+        assert call(app, body={"url": "http://EXAMPLE.org:443/b"})[0] == "429 Too Many Requests"
+        assert call(app, body={"url": "https://example.com/"})[0] == "200 OK"
+        assert call(app, body={"url": "https://example.org/c"})[0] == "200 OK"
+        # HTML given with a URL: no download
+        assert call(app, body={"url": "https://example.net/", "htmldata": HTML})[0] == "200 OK"
+        assert fetch.call_count == 3
+    with patch("trafilatura.api.fetch_url", return_value=None):
+        assert call(app, body={"url": "https://example.edu/"})[0] == "502 Bad Gateway"
+
+
+def test_server_roundtrip(caplog):
+    server = make_server("127.0.0.1", 0, api.create_app(), api._Server, api._Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{server.server_port}/extract",
+        data=json.dumps({"htmldata": HTML}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with caplog.at_level("INFO", logger="trafilatura.api"), urllib.request.urlopen(request, timeout=10) as response:
+            assert response.headers["Content-Type"] == "application/json"
+            assert json.loads(response.read())["result"].startswith("A sentence long enough")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert '"POST /extract HTTP/1.1" 200' in caplog.text
+
+
+def test_serve(capsys, caplog):
+    with patch.object(api._Server, "serve_forever", side_effect=KeyboardInterrupt) as serve_forever:
+        api.serve(0)
+    serve_forever.assert_called_once()
+    assert "Serving on http://127.0.0.1:" in capsys.readouterr().err
+    # request lines go to the logger
+    handler = api._Handler.__new__(api._Handler)
+    handler.client_address = ("127.0.0.1", 0)
+    with caplog.at_level("INFO", logger="trafilatura.api"):
+        handler.log_message('"%s" %s', "GET /ping HTTP/1.1", "200")
+    assert caplog.messages == ['127.0.0.1 - "GET /ping HTTP/1.1" 200']
