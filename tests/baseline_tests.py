@@ -10,6 +10,7 @@ import pytest
 from lxml import html
 
 from trafilatura import baseline, html2txt
+from trafilatura.baseline import _HTML_MARKUP
 
 
 def jsonld_doc(payload: str, body: str = "") -> str:
@@ -525,3 +526,65 @@ def test_html2txt():
     # the control char is dropped (as load_html does for string input), joining the two words
     ctrl_tree = html.fromstring("<html><body><p>before\x01after visible text</p></body></html>")
     assert html2txt(ctrl_tree) == "beforeafter visible text"
+
+
+@pytest.mark.parametrize(
+    "boilerplate",
+    ["<aside>side</aside>", "<footer>side</footer>", '<div class="footer">side</div>', '<div id="cookie-banner">side</div>'],
+)
+def test_html2txt_clean(boilerplate):
+    "Asides, footers and cookie banners are only kept with clean=False."
+    page = f"<html><body><p>content</p>{boilerplate}</body></html>"
+    assert html2txt(page) == "content"
+    assert html2txt(page, clean=False) == "content side"
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("<p>", True),
+        ("</div>", True),
+        ("<br/>", True),
+        ("<BR>", True),
+        ("<p class='x'>", True),
+        ("<img src=x/>", True),
+        ("<p\nid=x>", True),
+        ("a<p>b", True),
+        ("<p class>", False),
+        ("<pa>", False),
+        ("<custom>", False),
+        ("a < b and c > d", False),
+        ("x = <b", False),
+    ],
+)
+def test_html_markup_detection(text, expected):
+    "Known tags, bare or with an attribute value, count as markup, prose comparisons do not."
+    assert bool(_HTML_MARKUP.search(text)) is expected
+
+
+@pytest.mark.parametrize("posts", [None, 42, True, "not a post list", {"cooked": "not a post list"}])
+def test_baseline_discourse_invalid_posts_falls_back(posts):
+    para = "Real paragraph content that should be extracted by the paragraph strategy, comfortably long enough for the gate."
+    topic = json.dumps({"post_stream": {"posts": posts}})
+    preloaded = escape(json.dumps({"topic_12": topic}), quote=True)
+    doc = f'<html><body><div id="data-preloaded" data-preloaded="{preloaded}"></div><p>{para}</p></body></html>'
+    _, result, _ = baseline(doc)
+    assert para in result
+
+
+def test_baseline_discourse_invalid_posts_keeps_other_topics():
+    post = (
+        "A valid forum post with enough substantive discussion to pass the minimum content length gate without any fallback."
+    )
+    preloaded = escape(
+        json.dumps(
+            {
+                "topic_12": json.dumps({"post_stream": {"posts": None}}),
+                "topic_13": json.dumps({"post_stream": {"posts": [{"cooked": post}]}}),
+            }
+        ),
+        quote=True,
+    )
+    doc = f'<html><body><div id="data-preloaded" data-preloaded="{preloaded}"></div></body></html>'
+    _, result, _ = baseline(doc)
+    assert post in result

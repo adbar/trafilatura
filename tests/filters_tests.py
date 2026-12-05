@@ -3,12 +3,15 @@
 Unit tests for the trafilatura's text filters.
 """
 
+from unittest.mock import patch
+
+import pytest
 from lxml import html
 
-from trafilatura import extract
+from trafilatura import bare_extraction, extract
 from trafilatura.metadata import Document
 from trafilatura.settings import Extractor, use_config
-from trafilatura.utils import LANGID_FLAG, check_html_lang, language_filter
+from trafilatura.utils import LANGID_FLAG, check_html_lang, detectable_languages, language_filter
 
 ZERO_CONFIG = use_config()
 ZERO_CONFIG["DEFAULT"]["MIN_OUTPUT_SIZE"] = "0"
@@ -31,8 +34,16 @@ def test_filters():
         )
         assert extract(doc, config=ZERO_CONFIG, target_language="de") is None
         assert extract(doc, config=ZERO_CONFIG, target_language="en") is not None
+        # a language the detector cannot output: no filtering, as documented
+        available = detectable_languages()
+        assert available is not None
+        assert {"de", "en"} <= available
+        assert "zz" not in available
+        assert language_filter("Hier ist ein Text auf Deutsch", "", "zz", SAMPLE_META)[0] is False
+        assert extract(doc, config=ZERO_CONFIG, target_language="zz") is not None
     else:
         # no detection
+        assert detectable_languages() is None
         assert language_filter("Hier ist ein Text.", "", "en", SAMPLE_META)[0] is False
     # test URL blacklist (non-empty body so the None is caused by the blacklist, not missing content)
     doc = '<html><head><link rel="canonical" href="https://example.org"/></head><body><article><p>Real body text here.</p></article></body></html>'
@@ -179,6 +190,28 @@ def test_filters():
     )
 
 
+@pytest.mark.parametrize(
+    ("declaration", "target", "expected"),
+    [
+        ('<meta http-equiv="content-language" content="fr-CA">', "fr", True),
+        ('<meta http-equiv="content-language" content="fr-CA">', "ca", False),
+        ('<meta property="og:locale" content="pt_BR">', "br", False),
+        ('<meta http-equiv="content-language" content="zh-TW, en">', "tw", False),
+        ('<meta http-equiv="content-language" content="zh-TW, en">', "en", True),
+    ],
+)
+def test_html_lang_ignores_region_subtags(declaration, target, expected):
+    "Region subtags are not languages: fr-CA is French, not Catalan"
+    tree = html.fromstring(f"<html><head>{declaration}</head><body></body></html>")
+    assert check_html_lang(tree, target_language=target) is expected
+
+
+def test_detectable_languages_without_detector(monkeypatch):
+    "Without the language detector there is no list of detectable languages"
+    monkeypatch.setattr("trafilatura.utils.LANGID_FLAG", False)
+    assert detectable_languages() is None
+
+
 def test_prune_xpath():
     """test xpath pruning (parameter in extract and bare_extraction)"""
 
@@ -213,3 +246,23 @@ def test_prune_xpath():
     assert extract(doc2(), config=ZERO_CONFIG) != ""
     assert extract(doc3(), config=ZERO_CONFIG) != ""
     assert extract(doc4(), config=ZERO_CONFIG) != ""
+
+
+LANG_PAGE = (
+    '<html lang="de"><body><article><p>How many ages hence shall this our lofty scene be acted over, '
+    "in states unborn and accents yet unknown!</p></article></body></html>"
+)
+
+
+@pytest.mark.skipif(not LANGID_FLAG, reason="py3langid not installed")
+def test_detected_language_wins_over_markup():
+    "With py3langid, the language detected on the text is kept, not the markup value (#1183)."
+    assert bare_extraction(LANG_PAGE, with_metadata=True, config=ZERO_CONFIG).language == "en"
+
+
+def test_markup_language_without_detector():
+    "Without py3langid, the markup value is kept and target_language discards nothing (#1183)."
+    with patch("trafilatura.core.LANGID_FLAG", False), patch("trafilatura.utils.LANGID_FLAG", False):
+        document = bare_extraction(LANG_PAGE, with_metadata=True, target_language="en", config=ZERO_CONFIG)
+    assert document is not None
+    assert document.language == "de"
