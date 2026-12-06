@@ -9,6 +9,7 @@ import re
 import warnings
 from configparser import ConfigParser
 from copy import copy
+from functools import cache
 from typing import Any
 
 from lxml.etree import Element, XPath, _Element, strip_tags
@@ -17,6 +18,7 @@ from lxml.html import HtmlElement
 # own
 from .baseline import baseline, html2txt
 from .deduplication import LRUCache, content_fingerprint, duplicate_test
+from .documents import documents_available, extract_document, sniff_document
 from .external import compare_extraction, justext_rescue
 from .htmlprocessing import (
     build_html_output,
@@ -282,6 +284,76 @@ def trafilatura_sequence(
     return postbody, temp_text, commentsbody, temp_comments
 
 
+def _check_metadata(document: Document, url: str | None, options: Extractor) -> None:
+    "Raise ValueError to cut short if the URL is blacklisted or if core metadata are missing."
+    # the given or extracted URL is in the blacklist
+    if blacklisted := {url, document.url} & options.url_blacklist:
+        LOGGER.warning("blacklisted URL: %s", blacklisted.pop())
+        raise ValueError
+    # core elements are missing
+    if options.only_with_metadata and not (document.date and document.title and document.url):
+        LOGGER.error("no metadata: %s", options.source)
+        raise ValueError
+
+
+@cache
+def _warn_documents_missing(doc_format: str) -> None:
+    "Warn once per format that documents need the optional dependency."
+    LOGGER.warning("%s input needs the documents extra: pip install trafilatura[documents]", doc_format)
+
+
+def _html_extraction(
+    filecontent: HtmlInput,
+    options: Extractor,
+    url: str | None,
+    prune_xpath: Any,
+) -> tuple[Document, _Element, str, _Element, str]:
+    """Load the HTML tree, extract its metadata if requested and run the extraction cascade.
+    Returns the metadata, the body and comments elements with their text."""
+    # load the HTML tree
+    tree = load_html(filecontent, options.max_file_size)
+    if tree is None:
+        LOGGER.error("empty HTML tree: %s", url)
+        raise ValueError
+    if tree is filecontent:
+        tree = copy_clean_tree(tree)
+
+    # quick and dirty HTML lang check
+    if options.lang and (options.fast or not LANGID_FLAG):
+        if check_html_lang(tree, options.lang) is False:
+            LOGGER.error("wrong HTML meta language: %s", options.source)
+            raise ValueError
+
+    # extract metadata if necessary
+    if options.with_metadata:
+        document = extract_metadata(
+            tree,
+            url,
+            options.date_params,
+            options.fast,
+            options.author_blacklist,
+        )
+        _check_metadata(document, url, options)
+    else:
+        document = Document()
+
+    # resolve links and images against <base href> joined with the page URL, else the page URL (#382)
+    base_url = document_base_url(tree, url or document.url)
+    if base_url != options.url:
+        options = copy(options)
+        options.url = base_url
+
+    # prune all xpath expressions that user specified
+    # no backup as this is unetre full control of the user
+    if prune_xpath is not None:
+        if isinstance(prune_xpath, str):
+            prune_xpath = [prune_xpath]
+        tree = prune_unwanted_nodes(tree, [XPath(x) for x in prune_xpath])
+
+    postbody, temp_text, commentsbody, temp_comments = trafilatura_sequence(tree, options, base_url)
+    return document, postbody, temp_text, commentsbody, temp_comments
+
+
 def bare_extraction(
     filecontent: HtmlInput,
     url: str | None = None,
@@ -399,57 +471,21 @@ def bare_extraction(
         options.dedup_seen = set()
 
     try:
-        # load the HTML tree
-        tree = load_html(filecontent, options.max_file_size)
-        if tree is None:
-            LOGGER.error("empty HTML tree: %s", url)
-            raise ValueError
-        if tree is filecontent:
-            tree = copy_clean_tree(tree)
-
-        # quick and dirty HTML lang check
-        if options.lang and (options.fast or not LANGID_FLAG):
-            if check_html_lang(tree, options.lang) is False:
-                LOGGER.error("wrong HTML meta language: %s", options.source)
-                raise ValueError
-
-        # extract metadata if necessary
-        if options.with_metadata:
-            document = extract_metadata(
-                tree,
-                url,
-                options.date_params,
-                options.fast,
-                options.author_blacklist,
-            )
-
-            # cut short if the given or extracted URL is in the blacklist
-            if blacklisted := {url, document.url} & options.url_blacklist:
-                LOGGER.warning("blacklisted URL: %s", blacklisted.pop())
-                raise ValueError
-
-            # cut short if core elements are missing
-            if options.only_with_metadata and not (document.date and document.title and document.url):
-                LOGGER.error("no metadata: %s", options.source)
-                raise ValueError
-
+        doc_format = sniff_document(filecontent)
+        if doc_format and not documents_available():
+            _warn_documents_missing(doc_format)
+            doc_format = None
+        if doc_format:
+            # office documents and EPUB: docling conversion instead of the HTML cascade
+            document, postbody = extract_document(filecontent, doc_format, url, options)
+            if options.with_metadata:
+                _check_metadata(document, url, options)
+            commentsbody, temp_comments = Element("body"), ""
+            temp_text = " ".join(postbody.itertext()).strip()
         else:
-            document = Document()
-
-        # resolve links and images against <base href> joined with the page URL, else the page URL (#382)
-        base_url = document_base_url(tree, url or document.url)
-        if base_url != options.url:
-            options = copy(options)
-            options.url = base_url
-
-        # prune all xpath expressions that user specified
-        # no backup as this is unetre full control of the user
-        if prune_xpath is not None:
-            if isinstance(prune_xpath, str):
-                prune_xpath = [prune_xpath]
-            tree = prune_unwanted_nodes(tree, [XPath(x) for x in prune_xpath])
-
-        postbody, temp_text, commentsbody, temp_comments = trafilatura_sequence(tree, options, base_url)
+            document, postbody, temp_text, commentsbody, temp_comments = _html_extraction(
+                filecontent, options, url, prune_xpath
+            )
         len_text, len_comments = len(temp_text), len(temp_comments)
 
         # tree size sanity check
