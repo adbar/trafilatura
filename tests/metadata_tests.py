@@ -27,6 +27,7 @@ from trafilatura.metadata import (
     normalize_tags,
 )
 from trafilatura.settings import Extractor, use_config
+from trafilatura.utils import load_html
 
 logging.basicConfig(stream=sys.stdout, level=logging.DEBUG)
 
@@ -1225,3 +1226,99 @@ LANG_LD = (
 def test_markup_language(page, expected):
     "The language declared in the markup fills the metadata, the text is not analyzed here (#1183)."
     assert extract_metadata(page).language == expected
+
+
+@pytest.mark.parametrize("early", ["", '<img src="/pixel.gif">', "<span>x</span>"])
+def test_early_head_closure_metadata(early):
+    "Head metadata placed after flow content closes <head> early is still recovered (#1205)."
+    doc = (
+        f"<html><head>{early}"
+        "<title>Article title</title>"
+        '<meta name="description" content="Article description">'
+        '<link rel="canonical" href="https://example.org/article">'
+        "</head><body><p>Body text</p></body></html>"
+    )
+    meta = extract_metadata(doc)
+    assert meta.title == "Article title"
+    assert meta.description == "Article description"
+    assert meta.url == "https://example.org/article"
+
+    og_base_doc = (
+        f"<html><head>{early}"
+        '<meta property="og:title" content="OG title">'
+        '<base href="https://example.org/base/">'
+        "</head><body><p>Body text</p></body></html>"
+    )
+    og_base_meta = extract_metadata(og_base_doc)
+    assert og_base_meta.title == "OG title"
+    assert og_base_meta.url == "https://example.org/base/"
+
+
+def test_early_head_closure_keeps_itemprop_in_body():
+    "Microdata <meta>/<link> with itemprop stay in <body> and do not become head metadata (#1205)."
+    doc = (
+        "<html><head><title>Real title</title></head><body>"
+        '<meta itemprop="author" content="Fake Author">'
+        '<link itemprop="url" href="https://example.org/itemprop">'
+        '<a class="author">Jenny Smith</a>'
+        "</body></html>"
+    )
+    meta = extract_metadata(doc)
+    assert meta.author == "Jenny Smith"
+    assert meta.url is None
+
+    tree = load_html(doc)
+    assert tree is not None
+    head = tree.find("head")
+    body = tree.find("body")
+    assert head is not None
+    assert body is not None
+    assert head.find("meta[@itemprop]") is None
+    assert head.find("link[@itemprop]") is None
+    assert body.find("meta[@itemprop]") is not None
+    assert body.find("link[@itemprop]") is not None
+
+
+def test_early_head_closure_preserves_tail_text():
+    "Moving <title>/<meta>/<link> from <body> to <head> keeps tail text in <body> (#1205)."
+    # first child of <body> moves to <head>; its tail text stays in body.text
+    first_child_doc = (
+        "<html><body><title>First child title</title>Lead sentence in body."
+        "<p>Closing paragraph with enough words for clean extraction.</p></body></html>"
+    )
+    first_tree = load_html(first_child_doc)
+    assert first_tree is not None
+    first_body = first_tree.find("body")
+    first_head = first_tree.find("head")
+    assert first_body is not None
+    assert first_head is not None
+    assert first_head.find("title") is not None
+    assert first_head.find("title").tail is None
+    assert "Lead sentence in body." in (first_body.text or "")
+    assert "Lead sentence in body." in (extract(first_child_doc) or "")
+    assert extract_metadata(first_child_doc).title == "First child title"
+
+    # element preceded by another child of <body> moves to <head>; tail moves onto prev.tail
+    after_elem_doc = (
+        '<html><head><img src="/pixel.gif"></head><body>'
+        "<p>First paragraph in article body.</p>"
+        '<meta name="description" content="Article description">Second sentence after meta.'
+        '<link rel="canonical" href="https://example.org/tail">Third sentence after link.'
+        "</body></html>"
+    )
+    after_tree = load_html(after_elem_doc)
+    assert after_tree is not None
+    after_body = after_tree.find("body")
+    after_head = after_tree.find("head")
+    assert after_body is not None
+    assert after_head is not None
+    assert after_head.find('meta[@name="description"]') is not None
+    assert after_head.find('meta[@name="description"]').tail is None
+    assert after_head.find('link[@rel="canonical"]') is not None
+    assert after_head.find('link[@rel="canonical"]').tail is None
+    body_text = "".join(after_body.itertext())
+    assert "Second sentence after meta." in body_text
+    assert "Third sentence after link." in body_text
+    extracted = extract(after_elem_doc) or ""
+    assert "Second sentence after meta." in extracted
+    assert "Third sentence after link." in extracted
