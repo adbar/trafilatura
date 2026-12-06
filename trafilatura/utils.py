@@ -362,6 +362,44 @@ def fromstring_bytes(htmlobject: str) -> HtmlElement | None:
 # containers a parser may leave there; any other element child of <head> is
 # flow content that belongs in <body>
 HEAD_CONTENT_TAGS = {"base", "link", "meta", "noscript", "script", "style", "template", "title"}
+HEAD_METADATA_TAGS = {"base", "link", "title"}
+
+
+def _is_head_metadata_element(child: HtmlElement) -> bool:
+    """Return whether a direct child of <body> belongs in <head> metadata."""
+    if not isinstance(child.tag, str) or "itemprop" in child.attrib:
+        return False
+    return child.tag in HEAD_METADATA_TAGS or (child.tag == "meta" and child.get("content") is not None)
+
+
+def _restore_head_metadata(tree: HtmlElement) -> None:
+    """Move head metadata stranded in <body> back into <head>.
+
+    Void or flow elements (e.g. an early tracking pixel or <span> inside
+    <head>) close <head> in HTML parsing so subsequent <title>, <link>,
+    <base>, and <meta content=...> tags land as direct children of <body>.
+    Move them back to <head> in document order, leaving any tail text
+    in <body> and skipping microdata elements marked with itemprop.
+    """
+    body = tree.find("body")
+    if body is None:
+        return
+    moved = [child for child in body if _is_head_metadata_element(child)]
+    if not moved:
+        return
+    head = tree.find("head")
+    if head is None:
+        head = tree.makeelement("head")
+        tree.insert(0, head)
+    for child in moved:
+        if child.tail:
+            prev = child.getprevious()
+            if prev is not None:
+                prev.tail = (prev.tail or "") + child.tail
+            else:
+                body.text = (body.text or "") + child.tail
+            child.tail = None
+        head.append(child)
 
 
 def _relocate_head_content(tree: HtmlElement) -> None:
@@ -445,8 +483,10 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
         LOGGER.error("parsed tree length: %s, wrong data type or not valid HTML", len(tree))
         tree = None
     # repair a mis-nested implied head (flow content parsed into <head>)
+    # and restore head metadata stranded in <body> after an early head closure
     if tree is not None:
         _relocate_head_content(tree)
+        _restore_head_metadata(tree)
     return tree
 
 
