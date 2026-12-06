@@ -1,21 +1,26 @@
 """
-Extraction from document formats other than HTML: DOCX, PPTX, ODT, ODP and EPUB.
+Extraction from document formats other than HTML: PDF, DOCX, PPTX, ODT, ODP and EPUB.
 
 The documents are converted with docling (optional dependency, ``pip install trafilatura[documents]``),
 whose structure is mapped onto Trafilatura's internal XML, so that output formats, size checks,
 deduplication and language filtering work as for HTML. Metadata are read from the document
 properties (OOXML core.xml, ODF meta.xml, EPUB package file).
+
+PDF files go through docling's model-free native pipeline, which yields one item per text line
+without reading structure: lines are joined into paragraphs here, running headers and footers
+are removed.
 """
 
 import logging
 import re
 import zipfile
+from collections import Counter, defaultdict
 from datetime import date
 from functools import cache
 from importlib.util import find_spec
 from io import BytesIO
 from itertools import pairwise
-from typing import Any
+from typing import Any, NamedTuple
 
 from courlan import extract_domain
 from lxml.etree import Element, SubElement, XMLParser, XMLSyntaxError, _Element, fromstring
@@ -26,6 +31,7 @@ from .utils import language_code, trim
 
 LOGGER = logging.getLogger(__name__)
 
+PDF_SIGNATURE = b"%PDF-"
 ZIP_SIGNATURE = b"PK\x03\x04"
 # a part that only this OOXML format holds
 OOXML_PARTS = {"word/document.xml": "docx", "ppt/presentation.xml": "pptx"}
@@ -36,7 +42,7 @@ ZIP_MIMETYPES = {
     "application/epub+zip": "epub",
 }
 # docling InputFormat members
-INPUT_FORMATS = {"docx": "DOCX", "pptx": "PPTX", "odt": "ODT", "odp": "ODP", "epub": "EPUB"}
+INPUT_FORMATS = {"pdf": "PDF", "docx": "DOCX", "pptx": "PPTX", "odt": "ODT", "odp": "ODP", "epub": "EPUB"}
 
 # metadata parts are small, a larger member is skipped rather than read
 MAX_META_SIZE = 2**20
@@ -77,7 +83,12 @@ def sniff_document(data: Any) -> str | None:
     """
     if hasattr(data, "data"):
         data = data.data
-    if not isinstance(data, bytes) or not data.startswith(ZIP_SIGNATURE):
+    if not isinstance(data, bytes):
+        return None
+    # the PDF header may follow a few bytes of whitespace
+    if data[:1024].lstrip().startswith(PDF_SIGNATURE):
+        return "pdf"
+    if not data.startswith(ZIP_SIGNATURE):
         return None
     try:
         with zipfile.ZipFile(BytesIO(data)) as archive:
@@ -101,13 +112,20 @@ def documents_available() -> bool:
 def _converter() -> Any:
     "One docling converter per process, imported lazily: docling takes about half a second to import."
     from docling.datamodel.base_models import InputFormat  # noqa: PLC0415
-    from docling.document_converter import DocumentConverter  # noqa: PLC0415
+    from docling.datamodel.pipeline_options import NativePdfPipelineOptions  # noqa: PLC0415
+    from docling.document_converter import DocumentConverter, PdfFormatOption  # noqa: PLC0415
+    from docling.pipeline.native_pdf_pipeline import NativePdfPipeline  # noqa: PLC0415
 
-    return DocumentConverter(allowed_formats=[InputFormat[name] for name in INPUT_FORMATS.values()])
+    # PDF: text as encoded in the file, no layout, OCR or table models
+    pdf_option = PdfFormatOption(pipeline_cls=NativePdfPipeline, pipeline_options=NativePdfPipelineOptions())
+    return DocumentConverter(
+        allowed_formats=[InputFormat[name] for name in INPUT_FORMATS.values()],
+        format_options={InputFormat.PDF: pdf_option},
+    )
 
 
 def _convert(data: bytes, fmt: str, max_file_size: int | None) -> Any:
-    "Convert the document with docling, None if the conversion failed."
+    "Convert the document with docling, returns the conversion result or None if it failed."
     from docling.datamodel.base_models import ConversionStatus, DocumentStream  # noqa: PLC0415
 
     result = _converter().convert(
@@ -118,7 +136,7 @@ def _convert(data: bytes, fmt: str, max_file_size: int | None) -> Any:
     if result.status not in (ConversionStatus.SUCCESS, ConversionStatus.PARTIAL_SUCCESS):
         LOGGER.warning("document conversion failed: %s %s", result.status, [e.error_message for e in result.errors])
         return None
-    return result.document
+    return result
 
 
 def _label(item: Any) -> str:
@@ -261,6 +279,190 @@ def docling_to_body(doc: Any, options: Extractor) -> _Element:
     return body
 
 
+# PDF lines: share of the page height holding running headers and footers
+PAGE_MARGIN = 0.1
+# a running line repeats on at least this share of the pages, below one half
+# for the alternating headers of odd and even pages
+RUNNING_SHARE = 0.3
+PAGE_NUMBER = re.compile(r"^\W*(?:page\s*)?\d+(?:\s*(?:/|of)\s*\d+)?\W*$", re.IGNORECASE)
+DIGITS = re.compile(r"\d+")
+# bullets and numbered items start a new paragraph
+LIST_START = re.compile(r"^(?:[•▪◦‣●○■□–]|-\s|\(?\d{1,3}[.)]\s|\(?[a-z][.)]\s)")
+SENTENCE_END = tuple(".!?:;")
+# relative to the font size: vertical gap within a paragraph, indentation, short last line
+MAX_LINE_GAP = 0.7
+INDENT = 1.0
+SHORT_LINE = 2.0
+# relative to the body font size: smaller text is figure content, larger text a heading
+MIN_FONT_RATIO = 0.6
+HEADING_RATIO = 1.15
+# relative difference in font size within a paragraph
+FONT_TOLERANCE = 0.1
+# line boxes of one font size differ by their glyphs: smaller without descenders or capitals,
+# larger with tall symbols
+SMALLER_GLYPHS = 1.3
+TALLER_GLYPHS = 1.15
+MAX_HEADING_LENGTH = 200
+MAX_TOKEN_LENGTH = 30
+
+
+class Line(NamedTuple):
+    "A text line of a PDF page, coordinates in points from the top left corner."
+
+    page: int
+    left: float
+    top: float
+    right: float
+    bottom: float
+    page_height: float
+    text: str
+    font: str
+    # font size estimate, see _font_sizes()
+    size: float = 0.0
+
+
+def _pdf_lines(result: Any) -> list[Line]:
+    "The text lines in the order of the parser: line cells of the parsed pages, else the native text items."
+    lines = []
+    for page in result.pages:
+        if page.parsed_page is None or page.size is None:
+            continue
+        for cell in page.parsed_page.textline_cells:
+            if text := trim(cell.text):
+                bbox = cell.rect.to_bounding_box().to_top_left_origin(page.size.height)
+                lines.append(Line(page.page_no, bbox.l, bbox.t, bbox.r, bbox.b, page.size.height, text, cell.font_name))
+    if lines:
+        return lines
+    # the native pipeline gives each text item a provenance, without font names: the line height stands for the font
+    doc = result.document
+    for item in doc.texts:
+        prov = item.prov[0]
+        page_height = doc.pages[prov.page_no].size.height
+        bbox = prov.bbox.to_top_left_origin(page_height)
+        text = trim(item.text)
+        lines.append(Line(prov.page_no, bbox.l, bbox.t, bbox.r, bbox.b, page_height, text, f"{bbox.b - bbox.t:.1f}"))
+    return [line for line in lines if line.text]
+
+
+def _cluster_sizes(heights: Counter[float]) -> dict[float, float]:
+    "Map the line heights of a font to font sizes, anchored at the most frequent heights."
+    anchors: list[float] = []
+    sizes = {}
+    for height, _ in heights.most_common():
+        size = next((a for a in anchors if a / SMALLER_GLYPHS <= height <= a * TALLER_GLYPHS), None)
+        if size is None:
+            anchors.append(height)
+            size = height
+        sizes[height] = size
+    return sizes
+
+
+def _font_sizes(lines: list[Line]) -> tuple[list[Line], float]:
+    """Estimate the font size of the lines: PDF font names do not hold the size, and the box of
+    a line also depends on its glyphs (descenders, tall symbols). The line heights of a font are
+    grouped, a group stands for one size. Returns the lines with their size and the size of the
+    running text, the one with the most characters."""
+    heights: defaultdict[str, Counter[float]] = defaultdict(Counter)
+    for line in lines:
+        heights[line.font][round(line.bottom - line.top, 1)] += len(line.text)
+    sizes = {font: _cluster_sizes(counts) for font, counts in heights.items()}
+    lines = [line._replace(size=sizes[line.font][round(line.bottom - line.top, 1)]) for line in lines]
+    chars: Counter[float] = Counter()
+    for line in lines:
+        chars[line.size] += len(line.text)
+    return lines, chars.most_common(1)[0][0] if chars else 0.0
+
+
+def _in_margin(line: Line) -> bool:
+    return line.bottom < PAGE_MARGIN * line.page_height or line.top > (1 - PAGE_MARGIN) * line.page_height
+
+
+def _remove_running_lines(lines: list[Line]) -> list[Line]:
+    "Drop page numbers and the lines repeated in the top or bottom margin of the pages."
+    pages: defaultdict[str, set[int]] = defaultdict(set)
+    for line in lines:
+        if _in_margin(line):
+            pages[DIGITS.sub("0", line.text.lower())].add(line.page)
+    num_pages = len({line.page for line in lines})
+    threshold = max(2, RUNNING_SHARE * num_pages)
+    return [
+        line
+        for line in lines
+        if not (
+            _in_margin(line) and (PAGE_NUMBER.match(line.text) or len(pages[DIGITS.sub("0", line.text.lower())]) >= threshold)
+        )
+    ]
+
+
+def _continues(paragraph: list[Line], line: Line) -> bool:
+    "Whether the line continues the paragraph."
+    prev = paragraph[-1]
+    # a word hyphenated at the end of the line, the next line may hold taller glyphs
+    if prev.text.endswith("-") and line.text[:1].islower():
+        return True
+    if LIST_START.match(line.text) or abs(line.size - prev.size) > FONT_TOLERANCE * max(line.size, prev.size):
+        return False
+    height = prev.size
+    sentence_end = prev.text.endswith(SENTENCE_END)
+    # another cell on the same line
+    if line.page == prev.page and abs(line.top - prev.top) < 0.3 * height and line.left >= prev.right:
+        return True
+    if line.page == prev.page and -0.3 * height <= line.top - prev.bottom <= MAX_LINE_GAP * height:
+        if not sentence_end or len(paragraph) == 1:
+            return True
+        # after a sentence: indentation of the next line, or a short last line
+        left = min(item.left for item in paragraph)
+        right = max(item.right for item in paragraph)
+        return line.left - left <= INDENT * height and prev.right >= right - SHORT_LINE * height
+    # column or page break in the middle of a sentence
+    return not sentence_end and line.text[:1].islower()
+
+
+def _join(text: str, line: str) -> str:
+    "Join a line to the text of a paragraph, repairing hyphenation."
+    if text.endswith("-") and len(text) > 1 and text[-2].isalnum():
+        # hyphenated word, else a compound such as "20-Minuten-Fans"
+        return text[:-1] + line if line[:1].islower() else text + line
+    return f"{text} {line}"
+
+
+def _is_heading(text: str, size: float, body_size: float) -> bool:
+    "Larger text, short, not ending a sentence: no lowercase start (continued sentence) or long token (code)."
+    return (
+        size >= HEADING_RATIO * body_size
+        and len(text) <= MAX_HEADING_LENGTH
+        and not text.endswith(SENTENCE_END)
+        and not text[0].islower()
+        and max(len(token) for token in text.split()) <= MAX_TOKEN_LENGTH
+    )
+
+
+def pdf_to_body(result: Any) -> _Element:
+    """Rebuild paragraphs and headings from the text lines of docling's native PDF pipeline.
+
+    Args:
+        result: The docling ConversionResult of the NativePdfPipeline.
+    """
+    lines, body_size = _font_sizes(_pdf_lines(result))
+    lines = [line for line in _remove_running_lines(lines) if line.size >= MIN_FONT_RATIO * body_size]
+    paragraphs: list[list[Line]] = []
+    for line in lines:
+        if paragraphs and _continues(paragraphs[-1], line):
+            paragraphs[-1].append(line)
+        else:
+            paragraphs.append([line])
+    body = Element("body")
+    for paragraph in paragraphs:
+        text = paragraph[0].text
+        for line in paragraph[1:]:
+            text = _join(text, line.text)
+        if _is_heading(text, paragraph[0].size, body_size):
+            SubElement(body, "head", rend="h2").text = text
+        else:
+            SubElement(body, "p").text = text
+    return body
+
+
 def _member(archive: zipfile.ZipFile, name: str) -> _Element | None:
     "Parse a small XML member of the archive, None if it is missing, too large or invalid."
     try:
@@ -316,6 +518,9 @@ def extract_document_metadata(data: bytes, fmt: str, url: str | None, options: E
         options: Extraction options (author blacklist, max date).
     """
     document = Document(url=url, hostname=extract_domain(url, fast=True) if url else None)
+    # PDF metadata (XMP) are not part of docling's output
+    if fmt == "pdf":
+        return document
     try:
         with zipfile.ZipFile(BytesIO(data)) as archive:
             part = _metadata_part(archive, fmt)
@@ -358,10 +563,10 @@ def extract_document(data: Any, fmt: str, url: str | None, options: Extractor) -
     if options.max_file_size and len(data) > options.max_file_size:
         LOGGER.error("document too large: %s %s", len(data), options.source)
         raise ValueError
-    doc = _convert(data, fmt, options.max_file_size)
-    if doc is None:
+    result = _convert(data, fmt, options.max_file_size)
+    if result is None:
         raise ValueError
-    body = docling_to_body(doc, options)
+    body = pdf_to_body(result) if fmt == "pdf" else docling_to_body(result.document, options)
     if not options.with_metadata:
         return Document(), body
     document = extract_document_metadata(data, fmt, url, options)

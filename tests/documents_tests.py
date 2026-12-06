@@ -13,7 +13,14 @@ from lxml.etree import tostring
 import trafilatura.core
 from trafilatura import bare_extraction, extract
 from trafilatura.core import _warn_documents_missing
-from trafilatura.documents import docling_to_body, documents_available, extract_document_metadata, sniff_document
+from trafilatura.documents import (
+    _convert,
+    docling_to_body,
+    documents_available,
+    extract_document_metadata,
+    pdf_to_body,
+    sniff_document,
+)
 from trafilatura.downloads import Response
 from trafilatura.settings import Extractor
 
@@ -56,6 +63,71 @@ def make_epub(opf: str = OPF, container: str = CONTAINER) -> bytes:
     )
 
 
+def make_pdf(pages: list[list[tuple[float, float, float, str]]], width: int = 612, height: int = 792) -> bytes:
+    "A PDF in Helvetica, per page a list of lines (x, y from the top, font size, text)."
+    escape = str.maketrans({"\\": "\\\\", "(": "\\(", ")": "\\)"})
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    kids = []
+    for lines in pages:
+        content = "".join(
+            f"BT /F1 {size} Tf {x} {height - y} Td ({text.translate(escape)}) Tj ET\n" for x, y, size, text in lines
+        ).encode("latin-1")
+        objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content))
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>"
+            % (width, height, len(objects))
+        )
+        kids.append(b"%d 0 R" % len(objects))
+    objects[1] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(kids), len(kids))
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for num, obj in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (num, obj)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    return bytes(out)
+
+
+HEADER = (72, 40, 9, "Annual report 2024")
+PDF_PAGES = [
+    [
+        HEADER,
+        (72, 90, 18, "Budget meeting"),
+        # hyphenated word
+        (72, 130, 11, "The committee met on Monday to discuss the bud-"),
+        (72, 144, 11, "get for the coming year and the new (shared) office."),
+        # indented after the end of a sentence, compound across lines
+        (92, 158, 11, "It agreed on a state-of-the-"),
+        (72, 172, 11, "Art approach to planning."),
+        # after a short line ending a sentence
+        (72, 186, 11, "A new paragraph starts here."),
+        (72, 214, 11, "- First item of the list"),
+        (72, 228, 11, "2. Second item"),
+        # figure text
+        (72, 250, 4, "figure label"),
+        # two cells on the same line
+        (72, 280, 11, "Left cell"),
+        (200, 280, 11, "right cell"),
+        # sentence continued on the next page
+        (72, 320, 11, "The vote was postponed because the"),
+        (300, 760, 9, "1"),
+    ],
+    [HEADER, (72, 120, 11, "results were not ready."), (280, 760, 9, "Page 2 of 2")],
+]
+PDF_MARKDOWN = (
+    "## Budget meeting\n\n"
+    "The committee met on Monday to discuss the budget for the coming year and the new (shared) office.\n\n"
+    "It agreed on a state-of-the-Art approach to planning.\n\n"
+    "A new paragraph starts here.\n\n"
+    "\\- First item of the list\n\n"
+    "2\\. Second item\n\n"
+    "Left cell right cell\n\n"
+    "The vote was postponed because the results were not ready."
+)
+
+
 def make_docx(created: datetime = datetime(2024, 3, 5, tzinfo=timezone.utc)) -> bytes:
     docx = pytest.importorskip("docx")
     document = docx.Document()
@@ -92,6 +164,9 @@ def make_docx(created: datetime = datetime(2024, 3, 5, tzinfo=timezone.utc)) -> 
         (b"<html><body><p>PK</p></body></html>", None),
         ("<html></html>", None),
         (None, None),
+        (b"%PDF-1.4\n%...", "pdf"),
+        (b"\r\n  %PDF-1.7", "pdf"),
+        (b"<html><body>%PDF-1.4</body></html>", None),
     ],
 )
 def test_sniff_document(data, expected):
@@ -322,3 +397,33 @@ def test_docling_to_body():
     plain = tostring(docling_to_body(doc, Extractor(output_format="xml", tables=False)), encoding="unicode")
     assert "<p>See the docs.</p>" in plain
     assert "<table>" not in plain
+
+
+@needs_docling
+def test_pdf():
+    data = make_pdf(PDF_PAGES)
+    assert extract(data, output_format="markdown") == PDF_MARKDOWN
+    document = bare_extraction(data, with_metadata=True, url="https://example.org/minutes.pdf")
+    # no metadata from the PDF itself, the title is the first heading
+    assert document.title == "Budget meeting"
+    assert document.author is None
+    assert document.hostname == "example.org"
+    assert "Annual report" not in document.text
+
+
+@needs_docling
+def test_pdf_without_parsed_pages():
+    "Without the parsed pages the native text items are used, their line height stands for the font."
+    result = _convert(make_pdf(PDF_PAGES), "pdf", None)
+    for page in result.pages:
+        page.parsed_page = None
+    text = "\n".join(elem.text for elem in pdf_to_body(result))
+    assert "The committee met on Monday to discuss the budget for the coming year" in text
+    assert "Annual report" not in text
+
+
+@needs_docling
+def test_corrupt_pdf(caplog):
+    with caplog.at_level(logging.WARNING):
+        assert extract(b"%PDF-1.4\nnot a PDF document") is None
+    assert "document conversion failed" in caplog.text

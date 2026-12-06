@@ -111,9 +111,9 @@ all = [
     "backports.zstd >= 1.7.0; python_version < '3.14'",
     "trafilatura[documents]",
 ]
-# office documents and EPUB converted by docling, see trafilatura/documents.py
+# PDF, office documents and EPUB converted by docling, see trafilatura/documents.py
 documents = [
-    "docling-slim[format-office,format-opendocument] >= 2.156.0",
+    "docling-slim[format-pdf-docling,format-office,format-opendocument] >= 2.156.0",
     # EPUB backend
     "defusedxml >= 0.7.1",
 ]
