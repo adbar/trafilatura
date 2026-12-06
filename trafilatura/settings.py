@@ -96,7 +96,7 @@ class Extractor:
         # meta
         "source",
         "url",
-        "with_metadata",
+        "_with_metadata",
         "only_with_metadata",
         "tei_validation",
         "date_params",
@@ -165,13 +165,27 @@ class Extractor:
         self.tei_validation: bool = tei_validation
         self.author_blacklist: set[str] = author_blacklist or set()
         self.url_blacklist: set[str] = url_blacklist or set()
-        self.with_metadata: bool = (
-            with_metadata or only_with_metadata or bool(url_blacklist) or bool(author_blacklist) or output_format == "xmltei"
-        )
+        self._with_metadata: bool = bool(with_metadata)
         self.date_params: dict[str, Any] = {
-            **set_date_params(self.config.getboolean("DEFAULT", "EXTENSIVE_DATE_SEARCH")),
+            "original_date": True,
+            "extensive_search": self.config.getboolean("DEFAULT", "EXTENSIVE_DATE_SEARCH"),
             **(date_params or {}),
         }
+
+    @property
+    def with_metadata(self) -> bool:
+        "Return whether metadata extraction is enabled for the current options."
+        return bool(
+            self._with_metadata
+            or self.only_with_metadata
+            or self.url_blacklist
+            or self.author_blacklist
+            or self.format == "xmltei"
+        )
+
+    @with_metadata.setter
+    def with_metadata(self, value: bool) -> None:
+        self._with_metadata = bool(value)
 
 
 def args_to_extractor(args: argparse.Namespace) -> Extractor:
