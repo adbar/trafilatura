@@ -186,10 +186,14 @@ def define_newelem(processed_elem: _Element | None, orig_elem: _Element, keep_ch
 def handle_lists(element: _Element, options: Extractor) -> _Element | None:
     "Process lists elements including their descendants."
     processed_element = Element(element.tag)
+    start = int(element.get("start", "1"))
 
     if text_chars_test(element.text):
         new_child_elem = SubElement(processed_element, "item")
         new_child_elem.text = element.text
+        # number the real items from the start of the source list
+        if start > 1:
+            start -= 1
 
     for child in element.iterdescendants("item"):
         # items of a nested list are processed by the recursive call and renamed "done",
@@ -213,8 +217,8 @@ def handle_lists(element: _Element, options: Extractor) -> _Element | None:
     element.tag = "done"
     if is_text_element(processed_element):
         update_elem_rendition(element, processed_element)
-        if start := element.get("start"):
-            processed_element.set("start", start)
+        if start != 1:
+            processed_element.set("start", str(start))
         return processed_element
     return None
 

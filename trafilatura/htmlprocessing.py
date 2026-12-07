@@ -376,36 +376,38 @@ def process_node(elem: _Element, options: Extractor) -> _Element | None:
 
 
 def _list_start(elem: _Element) -> str | None:
-    "Return the start number of an ordered list if it is a usable one other than 1."
-    if elem.tag != "ol":
+    "Valid start number of an ordered list, None for the default 1."
+    # reversed lists count down, which the outputs can't render
+    if elem.get("rend") != "ol" or elem.get("reversed") is not None:
         return None
     try:
         start = int(elem.get("start", "").strip())
     except ValueError:
         return None
-    # CommonMark takes 0 to 999999999 as list start
-    return str(start) if start != 1 and 0 <= start < 10**9 else None
+    # CommonMark takes 0 to 999999999 as list numbers
+    last = start + max(len(elem.findall("item")) - 1, 0)
+    return str(start) if start != 1 and start >= 0 and last < 10**9 else None
 
 
 def convert_lists(elem: _Element) -> None:
-    "Convert <ul> and <ol> to <list> and underlying <li> elements to <item>."
-    # validate the start number once here, so both extraction paths can rely on it
+    "Convert <ul>, <ol> and <dl> to <list> and their items to <item>, validate the start number."
+    if elem.tag != "list":
+        elem.set("rend", elem.tag)
+        elem.tag = "list"
+        i = 1
+        for subelem in elem.iter("dd", "dt", "li"):
+            # keep track of dd/dt items
+            if subelem.tag in ("dd", "dt"):
+                subelem.set("rend", f"{subelem.tag!s}-{i}")
+                # increment counter after <dd> in description list
+                if subelem.tag == "dd":
+                    i += 1
+            # convert elem tag (needs to happen after the rest)
+            subelem.tag = "item"
     start = _list_start(elem)
     elem.attrib.pop("start", None)
     if start:
         elem.set("start", start)
-    elem.set("rend", elem.tag)
-    elem.tag = "list"
-    i = 1
-    for subelem in elem.iter("dd", "dt", "li"):
-        # keep track of dd/dt items
-        if subelem.tag in ("dd", "dt"):
-            subelem.set("rend", f"{subelem.tag!s}-{i}")
-            # increment counter after <dd> in description list
-            if subelem.tag == "dd":
-                i += 1
-        # convert elem tag (needs to happen after the rest)
-        subelem.tag = "item"
 
 
 def convert_quotes(elem: _Element) -> None:
@@ -463,7 +465,7 @@ def convert_details(elem: _Element) -> None:
 
 
 CONVERSIONS = {
-    **dict.fromkeys(("dl", "ol", "ul"), convert_lists),
+    **dict.fromkeys(("dl", "list", "ol", "ul"), convert_lists),
     **dict.fromkeys(("h1", "h2", "h3", "h4", "h5", "h6"), convert_headings),
     **dict.fromkeys(("br", "hr"), convert_line_breaks),
     **dict.fromkeys(("blockquote", "pre"), convert_quotes),

@@ -254,7 +254,7 @@ def clean_attributes(tree: _Element) -> _Element:
     """Remove unnecessary attributes."""
     for elem in tree.iter("*"):
         if elem.tag in WITH_ATTRIBUTES:
-            for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS]:
+            for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS and (a, elem.tag) != ("start", "list")]:
                 elem.attrib.pop(attribute)
             continue
         # keep the language hint of code blocks
@@ -353,7 +353,7 @@ def check_tei(xmldoc: _Element, url: str | None) -> _Element:
             elem.set("url", elem.attrib.pop("src"))
         # check attributes
         if elem.tag == "list":
-            # TEI lists have no start attribute, drop it without a warning
+            # no start in TEI, drop it without a warning
             elem.attrib.pop("start", None)
         for attribute in [a for a in elem.attrib if a not in TEI_VALID_ATTRS]:
             LOGGER.warning("not a valid TEI attribute, removing: %s in %s %s", attribute, elem.tag, url)
@@ -560,8 +560,8 @@ def _list_marker(item: _Element, include_formatting: bool = True, list_positions
     if include_formatting and parent is not None and parent.get("rend") == "ol":
         # Cache direct item numbers once per list, including those needed for nested markers.
         if item not in list_positions:
-            # the start number is validated in convert_lists
-            position = int(parent.get("start", "1"))
+            # nested lists restart at 1 to interrupt their item text (CommonMark)
+            position = int(parent.get("start", "1")) if outer is None else 1
             for child in parent.iterchildren():
                 list_positions[child] = position
                 if child.tag == "item":
