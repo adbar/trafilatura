@@ -556,6 +556,11 @@ def sanitize(text: str, preserve_space: bool = False, trailing_space: bool = Fal
         return None
 
 
+def is_preformatted(elem: _Element) -> bool:
+    "Whether the element is a quote made from a <pre> that is not code, its layout matters."
+    return elem.tag == "quote" and elem.get("rend") == "pre"
+
+
 def sanitize_tree(tree: _Element) -> _Element:
     """Trims spaces, removes control characters and normalizes unicode"""
     for elem in tree.iter():
@@ -564,7 +569,12 @@ def sanitize_tree(tree: _Element) -> _Element:
 
         # preserve space if the element or its parent is a specific tag, or if the element has text and children
         # the last part is relevant for item elements with ref inside for example
-        preserve_space = elem.tag in SPACING_PROTECTED or parent_tag in SPACING_PROTECTED
+        preserve_space = (
+            elem.tag in SPACING_PROTECTED
+            or parent_tag in SPACING_PROTECTED
+            or is_preformatted(elem)
+            or (parent is not None and is_preformatted(parent))
+        )
         trailing_space = elem.tag in FORMATTING_PROTECTED or parent_tag in FORMATTING_PROTECTED or preserve_space
 
         # remove invalid attributes (copy: pop() during iteration)
