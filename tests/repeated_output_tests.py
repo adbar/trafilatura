@@ -198,6 +198,25 @@ def test_recovered_container_keeps_text_matching_other_output():
     assert Counter(re.findall(r"\w+", result))["Yes"] == 2
 
 
+@pytest.mark.parametrize("before", [False, True])
+def test_recovered_container_keeps_moved_tail(before):
+    "A tail passed on to a removed sibling during recovery is kept, the emitted text is not repeated."
+    article = "<article><code>x</code><p>Body <b>bold</b>.</p> Tail marker.</article>"
+    content = LOOSE_TEXT + article if before else article + LOOSE_TEXT
+    page = _html(f"<main><div>{content}</div></main>")
+    words = Counter(re.findall(r"\w+", extract(page, fast=True, favor_recall=True, include_formatting=True)))
+    assert words["marker"] == 1
+    assert words["Body"] == 1
+
+
+def test_recovered_container_drops_moved_block_tail():
+    "The tail of a block the main pass moved into the output is not recovered again."
+    article = "<article><p>Short intro.</p><div>Div text that stays as it is.</div>Tail after the block.</article>"
+    page = _html(f"<main><div>{LOOSE_TEXT}{article}</div></main>")
+    words = Counter(re.findall(r"\w+", extract(page, favor_recall=True)))
+    assert words["Tail"] == 1
+
+
 @pytest.mark.parametrize("fast", [False, True])
 def test_recovered_forum_post_kept_once(fast):
     "A quoted post in a thread list, followed by a reply with only a heading, is not recovered twice."

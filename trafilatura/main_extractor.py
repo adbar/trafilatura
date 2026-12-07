@@ -608,10 +608,13 @@ def recover_wild_text(
     # prune; in fast mode (no external comparator to defer to) keep teaser-class blocks, some of
     # which are real content — this is the last-resort path after the confident extractor failed
     pairs = pairs or []
-    # texts the main pass cleared after copying them, before pruning merges tails into them
+    # texts and tails the main pass took after copying them, before pruning merges tails into them
     for source, twin in pairs:
         if twin.text and not source.text:
             twin.text = None
+        moved = source.getroottree().getroot() is result_body
+        if twin.tail and (moved or (source.tag == "done" and source.tail is None)):
+            twin.tail = None
     parents = {twin for _, twin in pairs if len(twin) > 0 and twin.getparent() is not None}
     search_tree = prune_unwanted_sections(tree, potential_tags, options, keep_teasers=options.fast)
     # remove sources marked done or moved into the output, and containers left empty,
@@ -620,11 +623,10 @@ def recover_wild_text(
         moved = source.getroottree().getroot() is result_body
         emptied = twin in parents and len(twin) == 0 and not twin.text
         if source.tag == "done" or moved or emptied:
-            keep_tail = emptied or (not moved and source.tail is not None)
-            # the removed block separated the texts around it
-            if keep_tail and twin.tail and not twin.tail[0].isspace():
+            # emitted tails were cleared above, the removed block separated the texts around it
+            if twin.tail and not twin.tail[0].isspace():
                 twin.tail = " " + twin.tail
-            delete_element(twin, keep_tail=keep_tail)
+            delete_element(twin)
     subelems = search_tree.xpath(search_expr)
     # dedup against the pre-main-pass snapshot: skip what the main pass already took -- exact
     # match (not length-gated, #634; accepted cost: identical-text elements collapse) or a
