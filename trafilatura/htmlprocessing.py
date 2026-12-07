@@ -375,20 +375,39 @@ def process_node(elem: _Element, options: Extractor) -> _Element | None:
     return elem
 
 
+def _list_start(elem: _Element) -> str | None:
+    "Valid start number of an ordered list, None for the default 1."
+    # reversed lists count down, which the outputs can't render
+    if elem.get("rend") != "ol" or elem.get("reversed") is not None:
+        return None
+    try:
+        start = int(elem.get("start", "").strip())
+    except ValueError:
+        return None
+    # CommonMark takes 0 to 999999999 as list numbers, wrapped and nested items can be numbered too
+    last = start + max(sum(1 for _ in elem.iter("item")) - 1, 0)
+    return str(start) if start != 1 and start >= 0 and last < 10**9 else None
+
+
 def convert_lists(elem: _Element) -> None:
-    "Convert <ul> and <ol> to <list> and underlying <li> elements to <item>."
-    elem.set("rend", elem.tag)
-    elem.tag = "list"
-    i = 1
-    for subelem in elem.iter("dd", "dt", "li"):
-        # keep track of dd/dt items
-        if subelem.tag in ("dd", "dt"):
-            subelem.set("rend", f"{subelem.tag!s}-{i}")
-            # increment counter after <dd> in description list
-            if subelem.tag == "dd":
-                i += 1
-        # convert elem tag (needs to happen after the rest)
-        subelem.tag = "item"
+    "Convert <ul>, <ol> and <dl> to <list> and their items to <item>, validate the start number."
+    if elem.tag != "list":
+        elem.set("rend", elem.tag)
+        elem.tag = "list"
+        i = 1
+        for subelem in elem.iter("dd", "dt", "li"):
+            # keep track of dd/dt items
+            if subelem.tag in ("dd", "dt"):
+                subelem.set("rend", f"{subelem.tag!s}-{i}")
+                # increment counter after <dd> in description list
+                if subelem.tag == "dd":
+                    i += 1
+            # convert elem tag (needs to happen after the rest)
+            subelem.tag = "item"
+    start = _list_start(elem)
+    elem.attrib.pop("start", None)
+    if start:
+        elem.set("start", start)
 
 
 def convert_quotes(elem: _Element) -> None:
@@ -446,7 +465,7 @@ def convert_details(elem: _Element) -> None:
 
 
 CONVERSIONS = {
-    **dict.fromkeys(("dl", "ol", "ul"), convert_lists),
+    **dict.fromkeys(("dl", "list", "ol", "ul"), convert_lists),
     **dict.fromkeys(("h1", "h2", "h3", "h4", "h5", "h6"), convert_headings),
     **dict.fromkeys(("br", "hr"), convert_line_breaks),
     **dict.fromkeys(("blockquote", "pre"), convert_quotes),
@@ -583,8 +602,11 @@ def convert_to_html(tree: _Element) -> _Element:
         # handle attributes
         if elem.tag == "a":
             elem.set("href", elem.attrib.pop("target", ""))
-        elif elem.tag != "img":  # keep <img> src/alt/title; drop everything else
+        elif elem.tag != "img":  # keep <img> src/alt/title and <ol> start; drop everything else
+            start = elem.get("start") if elem.tag == "ol" else None
             elem.attrib.clear()
+            if start:
+                elem.set("start", start)
     tree.tag = "body"
     root = Element("html")
     root.append(tree)

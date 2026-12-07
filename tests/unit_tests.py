@@ -4286,6 +4286,27 @@ def test_txt_blockquote_unmarked():
         pytest.param("<ul><li>a<ol><li>b</li></ol></li></ul>", "- a\n  1. b", id="A5-nested-ordered"),
         pytest.param("<ol><li>a<ol><li>b</li></ol></li><li>c</li></ol>", "1. a\n   1. b\n2. c", id="nested-in-ordered"),
         pytest.param("<ol><li>a<ul><li>b</li></ul></li></ol>", "1. a\n   - b", id="bullets-in-ordered"),
+        pytest.param('<ol start="3"><li>c</li><li>d</li></ol>', "3. c\n4. d", id="ordered-start"),
+        pytest.param('<ol start="0"><li>z</li></ol>', "0. z", id="ordered-start-zero"),
+        pytest.param('<ol start="9"><li>a<ul><li>b</li></ul></li></ol>', "9. a\n   - b", id="ordered-start-nested"),
+        pytest.param(
+            '<ol start="4"><li>a<ol start="7"><li>b</li></ol></li></ol>', "4. a\n   1. b", id="ordered-start-sublist"
+        ),
+        pytest.param('<list rend="ol" start="x"><item>a</item></list>', "1. a", id="ordered-start-raw-list"),
+        pytest.param('<ol start="x"><li>a</li></ol>', "1. a", id="ordered-start-invalid"),
+        pytest.param('<ol start="-2"><li>a</li></ol>', "1. a", id="ordered-start-negative"),
+        pytest.param('<ul start="3"><li>a</li></ul>', "- a", id="unordered-start-ignored"),
+        pytest.param('<list rend="ol" start="5"><item>a</item></list>', "5. a", id="ordered-start-raw-list-valid"),
+        pytest.param('<ol reversed start="5"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-reversed"),
+        pytest.param('<ol start="999999999"><li>a</li></ol>', "999999999. a", id="ordered-start-max"),
+        pytest.param('<ol start="999999999"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-too-large"),
+        pytest.param(
+            '<ol start="999999999"><div><li>a</li><li>b</li></div></ol>', "1. a\n2. b", id="ordered-start-too-large-wrapped"
+        ),
+        pytest.param('<ol start="3">Intro<li>a</li><li>b</li></ol>', "2. Intro\n3. a\n4. b", id="ordered-start-loose-text"),
+        pytest.param('<ol start="2">Intro<li>a</li></ol>', "1. Intro\n2. a", id="ordered-start-loose-text-two"),
+        pytest.param('<ol start="0">Intro<li>a</li></ol>', "0. Intro\n1. a", id="ordered-start-loose-text-zero"),
+        pytest.param("<ol>Intro<li>a</li></ol>", "1. Intro\n2. a", id="ordered-loose-text-default"),
         pytest.param(
             "<ol>" + "<li>x</li>" * 9 + "<li>ten<ul><li>b</li></ul></li></ol>",
             "\n".join(f"{i}. x" for i in range(1, 10)) + "\n10. ten\n    - b",
@@ -5590,6 +5611,45 @@ def test_html_conversion():
     doc = "<html><body><article><p>Body text here.</p><ol><li>first</li><li>second</li></ol></article></body></html>"
     out = extract(doc, output_format="html", config=ZERO_CONFIG)
     assert "<ol>\n      <li>first</li>\n      <li>second</li>\n    </ol>" in out
+
+    # the start number of an ordered list is kept in XML and HTML, not in TEI
+    doc = '<html><body><article><p>Body text here.</p><ol start="3"><li>third</li><li>fourth</li></ol></article></body></html>'
+    assert '<list rend="ol" start="3">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="3">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+    assert "3. third\n4. fourth" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
+    tei = extract(doc, output_format="xmltei", config=ZERO_CONFIG)
+    assert '<list rend="ol">' in tei
+    assert "start=" not in tei
+    # a nested start is kept in XML and HTML, markdown restarts at 1
+    doc = '<html><body><article><p>Body text here.</p><ol start="4"><li>a<ol start="7"><li>b</li></ol></li></ol></article></body></html>'
+    assert '<list rend="ol" start="7">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="7">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+    assert "4. a\n   1. b" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
+    # a raw <list> keeps a valid start
+    doc = '<html><body><article><p>Body text here.</p><list rend="ol" start="5"><item>a</item></list></article></body></html>'
+    assert '<list rend="ol" start="5">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="5">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+
+
+def test_ordered_list_start_from_fallback(monkeypatch):
+    "The start number is validated for lists coming from readability too."
+    # an empty main extraction lets the fallback output win
+    monkeypatch.setattr(core, "extract_content", lambda tree, options: (etree.Element("body"), ""))
+    items = "".join(f"<li>Item number {i} with enough words to count as real text.</li>" for i in range(4))
+    for start, marker in (("3", "3. "), ("\u00b2", "1. "), ("x", "1. "), ("-2", "1. ")):
+        doc = f'<html><body><article><ol start="{start}">{items}</ol></article></body></html>'
+        markdown = extract(doc, output_format="markdown", config=ZERO_CONFIG)
+        assert markdown.startswith(marker)
+        html = extract(doc, output_format="html", config=ZERO_CONFIG)
+        assert ('<ol start="3">' in html) == (start == "3")
+        assert f'start="{start}"' not in html or start == "3"
+    # only lists keep a start attribute in XML
+    items = items.replace("<li>", '<li start="9">')
+    cells = "".join(f'<tr><td start="9">Cell number {i} with enough words to count as real text.</td></tr>' for i in range(4))
+    for content in (f'<ol start="3">{items}</ol>', f"<table>{cells}</table>"):
+        xml = extract(f"<html><body><article>{content}</article></body></html>", output_format="xml", config=ZERO_CONFIG)
+        assert ('start="3"' in xml) == content.startswith("<ol")
+        assert 'start="9"' not in xml
 
 
 @pytest.mark.parametrize("with_metadata", [False, True])
