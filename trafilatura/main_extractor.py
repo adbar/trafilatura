@@ -191,7 +191,7 @@ def handle_lists(element: _Element, options: Extractor) -> _Element | None:
     if text_chars_test(element.text):
         new_child_elem = SubElement(processed_element, "item")
         new_child_elem.text = element.text
-        # number the real items from the start of the source list
+        # an explicit start keeps the source numbers of the real items, a default list shifts them
         if start > 1:
             start -= 1
 

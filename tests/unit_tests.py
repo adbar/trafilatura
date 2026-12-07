@@ -4300,6 +4300,9 @@ def test_txt_blockquote_unmarked():
         pytest.param('<ol reversed start="5"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-reversed"),
         pytest.param('<ol start="999999999"><li>a</li></ol>', "999999999. a", id="ordered-start-max"),
         pytest.param('<ol start="999999999"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-too-large"),
+        pytest.param(
+            '<ol start="999999999"><div><li>a</li><li>b</li></div></ol>', "1. a\n2. b", id="ordered-start-too-large-wrapped"
+        ),
         pytest.param('<ol start="3">Intro<li>a</li><li>b</li></ol>', "2. Intro\n3. a\n4. b", id="ordered-start-loose-text"),
         pytest.param('<ol start="2">Intro<li>a</li></ol>', "1. Intro\n2. a", id="ordered-start-loose-text-two"),
         pytest.param('<ol start="0">Intro<li>a</li></ol>', "0. Intro\n1. a", id="ordered-start-loose-text-zero"),

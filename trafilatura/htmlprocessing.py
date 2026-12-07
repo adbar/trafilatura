@@ -384,8 +384,8 @@ def _list_start(elem: _Element) -> str | None:
         start = int(elem.get("start", "").strip())
     except ValueError:
         return None
-    # CommonMark takes 0 to 999999999 as list numbers
-    last = start + max(len(elem.findall("item")) - 1, 0)
+    # CommonMark takes 0 to 999999999 as list numbers, wrapped and nested items can be numbered too
+    last = start + max(sum(1 for _ in elem.iter("item")) - 1, 0)
     return str(start) if start != 1 and start >= 0 and last < 10**9 else None
 
 
