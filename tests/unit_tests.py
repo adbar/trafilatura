@@ -4341,6 +4341,34 @@ def test_markdown_inline_rendering(body, expected):
     assert _md_inline(body, include_links=True, include_images=True) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        pytest.param("<ol><li><h3>Step title</h3><p>Step body.</p></li></ol>", "1. Step title\n   Step body.", id="paragraph"),
+        pytest.param(
+            "<ol><li><h3>2024. Results</h3><p>Step body.</p></li></ol>", "1. 2024\\. Results\n   Step body.", id="escaped"
+        ),
+        pytest.param("<ol><li><h3>Step title</h3># 1 step</li></ol>", "1. Step title\n   \\# 1 step", id="tail"),
+        pytest.param(
+            "<ul><li>Intro<h3>Step title</h3><p>Step body.</p></li></ul>",
+            "- Intro\n  Step title\n  Step body.",
+            id="text-before",
+        ),
+        pytest.param("<dl><dt>Term</dt><dd><h3>Head</h3><p>Body.</p></dd></dl>", "- Term\n  Head\n  Body.", id="definition"),
+        pytest.param(
+            "<ol>" + "<li>x</li>" * 9 + "<li><h3>Tenth</h3><p>Body.</p></li></ol>",
+            "\n".join(f"{i}. x" for i in range(1, 10)) + "\n10. Tenth\n    Body.",
+            id="two-digit-marker",
+        ),
+        pytest.param("<ol><li><h3>Step title</h3><ul><li>sub</li></ul></li></ol>", "1. Step title\n   - sub", id="sublist"),
+        pytest.param("<h3>Outside</h3><p>Body.</p>", "### Outside\n\nBody.", id="outside-list"),
+    ],
+)
+def test_markdown_heading_in_item(body, expected):
+    "A heading in a list item is a line of the item, the rest of the item continues below it (#1208)."
+    assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
+
+
 def test_loose_text_tail_not_squished():
     "regression #661: a block's loose-text tail must not mash onto the next sibling block."
     html_string = """<!DOCTYPE html><html lang="en-us"><body><main><section>
