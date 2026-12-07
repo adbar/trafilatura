@@ -248,6 +248,8 @@ def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: s
             retries=urllib3.util.Retry(
                 total=None,
                 redirect=config.getint("DEFAULT", "MAX_REDIRECTS"),
+                # HEAD: a used-up redirect chain returns its last 3xx
+                raise_on_redirect=method == "GET",
                 connect=0,
                 # SSL errors count as "other": fail at once, the caller handles them
                 other=0,
@@ -542,10 +544,18 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: s
         target = url
     try:
         curl.setopt(pycurl.URL, target.encode("utf-8"))
-        curl.perform()
+        try:
+            curl.perform()
+        except pycurl.error as err:
+            # HEAD: a used-up redirect chain returns its last 3xx, like urllib3
+            if method == "GET" or err.args[0] != pycurl.E_TOO_MANY_REDIRECTS:
+                raise
         status, final = curl.getinfo(pycurl.RESPONSE_CODE), curl.getinfo(pycurl.EFFECTIVE_URL)
-        # without a redirect, keep the caller's spelling of the URL (host case, IDN)
-        resp = Response(bytes(bodybytes), status, url if final == target else final)
+        # without a redirect, keep the caller's spelling of the URL (host case, IDN),
+        # libcurl adds the root path to a bare host
+        if final in (target, target + "/"):
+            final = url + final[len(target) :]
+        resp = Response(bytes(bodybytes), status, final)
     except pycurl.error as err:
         # SSL-related error class, see https://curl.se/libcurl/c/libcurl-errors.html
         # additional error codes: 80, 90, 96, 98

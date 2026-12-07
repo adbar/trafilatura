@@ -462,7 +462,10 @@ def test_live_page_head(use_pycurl, monkeypatch, caplog):
         assert hits[-1] == ("/page", "CustomUA", "a=b")
         assert probe(f"{base}/big", config) is True
         assert probe(f"{base}/chain/2", config) is True
-        assert probe(f"{base}/chain/3", config) is False
+        # a used-up redirect chain counts as live, without further hops
+        hits.clear()
+        assert probe(f"{base}/chain/3", config) is True
+        assert [h[0] for h in hits] == ["/chain/3", "/chain/2", "/chain/1"]
         assert probe(f"{base}/flaky", config) is True
         assert naps == [dl.MAX_BACKOFF]
         naps.clear()
@@ -474,13 +477,14 @@ def test_live_page_head(use_pycurl, monkeypatch, caplog):
             assert is_live_page(f"{base}/stall", config) is False
             assert len(hits) == dl.MAX_STATUS_RETRIES + 1
             hits.clear()
-            assert is_live_page(f"{base}/chain/3", config) is False
-            assert [h[0] for h in hits] == ["/chain/3", "/chain/2", "/chain/1"] * 2
+            assert is_live_page(f"{base}/chain/3", config) is True
+            assert [h[0] for h in hits] == ["/chain/3", "/chain/2", "/chain/1"]
         config.set("DEFAULT", "MAX_REDIRECTS", "0")
         hits.clear()
-        caplog.set_level(logging.DEBUG, logger="trafilatura")
-        assert probe(f"{base}/chain/1", config) is False
+        assert probe(f"{base}/chain/1", config) is True
         assert [h[0] for h in hits] == ["/chain/1"]
+        caplog.set_level(logging.DEBUG, logger="trafilatura")
+        assert probe("http://127.0.0.1:1/", config) is False
         assert "error" in caplog.text
         assert all(record.levelno == logging.DEBUG for record in caplog.records)
         assert probe(f"{base}/chain/0", config) is True
@@ -714,6 +718,8 @@ def test_backends_agree(use_pycurl, monkeypatch):
         assert naps == [15, 15, 15]
         url = f"http://LOCALHOST:{server.server_port}/page"
         assert dl.fetch_response(url, config=config).url == url
+        url = f"http://LOCALHOST:{server.server_port}"
+        assert dl.fetch_response(url, config=config).url == url + "/"
         assert dl.fetch_response(f"{base}/moved", config=config).url == f"{base}/page"
     finally:
         server.shutdown()
