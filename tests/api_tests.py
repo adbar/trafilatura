@@ -19,10 +19,11 @@ HTML = (
 )
 
 
-def call(app, path="/extract", method="POST", body=b""):
+def call(app, path="/extract", method="POST", body=b"", **extra):
     "Call the WSGI app and return the status, headers and decoded JSON body."
     data = body if isinstance(body, bytes) else json.dumps(body).encode()
     environ = {"PATH_INFO": path, "REQUEST_METHOD": method, "CONTENT_LENGTH": str(len(data)), "wsgi.input": io.BytesIO(data)}
+    environ |= {"CONTENT_TYPE": "application/json", **extra}
     setup_testing_defaults(environ)
     response = {}
 
@@ -75,8 +76,11 @@ def test_extract_html():
         ({"htmldata": HTML, "args": {"fast": "yes"}}, "wrong type for argument: fast"),
         ({"htmldata": HTML, "args": {"prune_xpath": ["//p", 1]}}, "wrong type for argument: prune_xpath"),
         ({"htmldata": HTML, "args": {"output_format": "pdf"}}, "output_format must be one of"),
+        ({"htmldata": HTML, "args": {"output_format": "python"}}, "output_format must be one of"),
         ({"htmldata": HTML, "args": {"prune_xpath": "//p["}}, "invalid XPath expression"),
         ({"htmldata": HTML, "args": {"prune_xpath": "//p[foo()]"}}, "invalid XPath expression"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p/text()"}}, "must select elements"),
+        ({"htmldata": HTML, "args": {"prune_xpath": ["//div", "string(//p)"]}}, "must select elements"),
     ],
 )
 def test_bad_requests(body, message):
@@ -87,10 +91,41 @@ def test_bad_requests(body, message):
 
 @pytest.mark.parametrize("length", ["", "abc", "-5", "²"])
 def test_bad_content_length(length):
-    environ = {"PATH_INFO": "/extract", "REQUEST_METHOD": "POST", "CONTENT_LENGTH": length, "wsgi.input": io.BytesIO(b"{}")}
-    setup_testing_defaults(environ)
-    response = json.loads(b"".join(api.create_app()(environ, lambda status, headers: None)))
+    _, _, response = call(api.create_app(), body=b"{}", CONTENT_LENGTH=length)
     assert response["error"].startswith("request body must be")
+
+
+@pytest.mark.parametrize(
+    "content_type,status",
+    [
+        ("application/json", "200 OK"),
+        ("Application/JSON; charset=utf-8", "200 OK"),
+        ("text/plain", "415 Unsupported Media Type"),
+        ("", "415 Unsupported Media Type"),
+    ],
+)
+def test_content_type(content_type, status):
+    assert call(api.create_app(), body={"htmldata": HTML}, CONTENT_TYPE=content_type)[0] == status
+
+
+@pytest.mark.parametrize(
+    "host,status",
+    [
+        ("127.0.0.1:8080", "200 OK"),
+        ("localhost:8080", "200 OK"),
+        ("LOCALHOST", "200 OK"),
+        ("evil.example:8080", "403 Forbidden"),
+        ("127.0.0.1.evil.example", "403 Forbidden"),
+        ("", "403 Forbidden"),
+    ],
+)
+def test_local_only(host, status):
+    assert call(api._local_only(api.create_app()), "/ping", "GET", HTTP_HOST=host)[0] == status
+
+
+def test_unrelated_errors_propagate():
+    with patch("trafilatura.api.extract", side_effect=AttributeError), pytest.raises(AttributeError):
+        call(api.create_app(), body={"htmldata": HTML})
 
 
 def test_request_size(tmp_path):
@@ -105,7 +140,7 @@ def test_extract_url():
     app = api.create_app()
     with (
         patch("trafilatura.api.fetch_url", return_value=HTML) as fetch,
-        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 102.5, 103.0, 105.5]),
+        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 102.5, 102.7, 103.0, 105.5]),
     ):
         status, _, body = call(app, body={"url": "https://example.org/a"})
         assert status == "200 OK"
@@ -113,8 +148,9 @@ def test_extract_url():
         # same host too soon, another host is fine, then the wait is over
         status, headers, _ = call(app, body={"url": "https://example.org/b"})
         assert (status, headers["Retry-After"]) == ("429 Too Many Requests", "3")
-        # case, scheme and port do not make another host
+        # case, scheme, port and a trailing dot do not make another host
         assert call(app, body={"url": "http://EXAMPLE.org:443/b"})[0] == "429 Too Many Requests"
+        assert call(app, body={"url": "https://example.org./b"})[0] == "429 Too Many Requests"
         assert call(app, body={"url": "https://example.com/"})[0] == "200 OK"
         assert call(app, body={"url": "https://example.org/c"})[0] == "200 OK"
         # HTML given with a URL: no download
@@ -125,7 +161,7 @@ def test_extract_url():
 
 
 def test_server_roundtrip(caplog):
-    server = make_server("127.0.0.1", 0, api.create_app(), api._Server, api._Handler)
+    server = make_server("127.0.0.1", 0, api._local_only(api.create_app()), api._Server, api._Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     request = urllib.request.Request(
@@ -140,17 +176,15 @@ def test_server_roundtrip(caplog):
     finally:
         server.shutdown()
         server.server_close()
-    assert '"POST /extract HTTP/1.1" 200' in caplog.text
+    assert '127.0.0.1 - "POST /extract HTTP/1.1" 200' in caplog.text
 
 
-def test_serve(capsys, caplog):
-    with patch.object(api._Server, "serve_forever", side_effect=KeyboardInterrupt) as serve_forever:
+def test_serve(capsys):
+    with (
+        patch.object(api._Server, "serve_forever", side_effect=KeyboardInterrupt) as serve_forever,
+        patch("trafilatura.api._local_only", wraps=api._local_only) as local_only,
+    ):
         api.serve(0)
     serve_forever.assert_called_once()
+    local_only.assert_called_once()
     assert "Serving on http://127.0.0.1:" in capsys.readouterr().err
-    # request lines go to the logger
-    handler = api._Handler.__new__(api._Handler)
-    handler.client_address = ("127.0.0.1", 0)
-    with caplog.at_level("INFO", logger="trafilatura.api"):
-        handler.log_message('"%s" %s', "GET /ping HTTP/1.1", "200")
-    assert caplog.messages == ['127.0.0.1 - "GET /ping HTTP/1.1" 200']

@@ -1360,11 +1360,14 @@ def test_cli_api(tmp_path):
         with pytest.raises(SystemExit) as err:
             cli.process_args(args)
     assert err.value.code == 1
+    # port out of range
+    args.api = 70000
+    with pytest.raises(SystemExit) as err:
+        cli.process_args(args)
+    assert err.value.code == 1
 
 
-@pytest.mark.parametrize(
-    "argv", [["--api", "--json"], ["--api", "--parallel", "99"], ["--api", "0"], ["--api", "-u", "https://example.org"]]
-)
+@pytest.mark.parametrize("argv", [["--api", "--json"], ["--api", "--parallel", "99"], ["--api", "-u", "https://example.org"]])
 def test_cli_api_errors(argv):
     with pytest.raises(SystemExit) as err:
         cli.parse_args(argv)

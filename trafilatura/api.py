@@ -20,7 +20,7 @@ from lxml.etree import XPathError
 
 from .core import extract
 from .downloads import fetch_url
-from .settings import SUPPORTED_FORMATS, use_config
+from .settings import SUPPORTED_FMT_CLI, use_config
 
 if TYPE_CHECKING:
     from _typeshed.wsgi import StartResponse, WSGIApplication, WSGIEnvironment
@@ -84,8 +84,8 @@ def _parse_request(environ: "WSGIEnvironment", max_size: int) -> tuple[dict[str,
             isinstance(value, list) and not all(isinstance(v, str) for v in value)
         ):
             return {}, f"wrong type for argument: {key}"
-    if args.get("output_format", "txt") not in SUPPORTED_FORMATS:
-        return {}, f"output_format must be one of: {', '.join(sorted(SUPPORTED_FORMATS))}"
+    if args.get("output_format", "txt") not in SUPPORTED_FMT_CLI:
+        return {}, f"output_format must be one of: {', '.join(sorted(SUPPORTED_FMT_CLI))}"
     return payload, ""
 
 
@@ -101,10 +101,12 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
         "Register the visit and return 0 if the host was not contacted recently, else the remaining wait."
         now = time.monotonic()
         with lock:
-            remaining = sleep_time - (now - last_visits.get(host, -math.inf))
-            if remaining <= 0:
-                last_visits[host] = now
-            return max(remaining, 0)
+            for key in [key for key, last in last_visits.items() if now - last >= sleep_time]:
+                del last_visits[key]
+            if host in last_visits:
+                return sleep_time - (now - last_visits[host])
+            last_visits[host] = now
+            return 0
 
     def app(environ: "WSGIEnvironment", start_response: "StartResponse") -> Iterable[bytes]:
         path, method = environ.get("PATH_INFO", ""), environ.get("REQUEST_METHOD", "")
@@ -114,6 +116,9 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
             return _respond(start_response, "404 Not Found", {"error": "unknown path"})
         if method != "POST":
             return _respond(start_response, "405 Method Not Allowed", {"error": "use POST"}, ("Allow", "POST"))
+        # other content types let browsers post from any website without a preflight
+        if environ.get("CONTENT_TYPE", "").partition(";")[0].strip().lower() != "application/json":
+            return _respond(start_response, "415 Unsupported Media Type", {"error": "Content-Type must be application/json"})
 
         payload, error = _parse_request(environ, max_size)
         if error:
@@ -122,7 +127,7 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
 
         # without HTML, the URL is set
         if html is None:
-            wait = wait_time(urlsplit(payload["url"]).hostname or "")
+            wait = wait_time((urlsplit(payload["url"]).hostname or "").rstrip("."))
             if wait:
                 retry = ("Retry-After", str(math.ceil(wait)))
                 return _respond(start_response, "429 Too Many Requests", {"error": "host contacted too recently"}, retry)
@@ -132,12 +137,26 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
 
         try:
             result = extract(html, url=payload.get("url"), config=config, **payload["args"])
-        except XPathError:
-            # prune_xpath is the only XPath from the caller, the exception stays out of the response
-            return _respond(start_response, "400 Bad Request", {"error": "invalid XPath expression in prune_xpath"})
+        except (XPathError, AttributeError):
+            # prune_xpath is the only XPath from the caller, text or string results cannot be pruned
+            if "prune_xpath" not in payload["args"]:
+                raise
+            error = "invalid XPath expression in prune_xpath, it must select elements"
+            return _respond(start_response, "400 Bad Request", {"error": error})
         return _respond(start_response, "200 OK", {"result": result})
 
     return app
+
+
+def _local_only(app: "WSGIApplication") -> "WSGIApplication":
+    "Reject requests made for another host name, against DNS rebinding."
+
+    def wrapper(environ: "WSGIEnvironment", start_response: "StartResponse") -> Iterable[bytes]:
+        if environ.get("HTTP_HOST", "").partition(":")[0].lower() not in {"127.0.0.1", "localhost"}:
+            return _respond(start_response, "403 Forbidden", {"error": "host not allowed"})
+        return app(environ, start_response)
+
+    return wrapper
 
 
 class _Server(ThreadingMixIn, WSGIServer):
@@ -154,6 +173,9 @@ class _Handler(WSGIRequestHandler):
 
 def serve(port: int, config_file: str | None = None) -> None:
     "Serve the app on localhost until interrupted."
-    with make_server("127.0.0.1", port, create_app(config_file), _Server, _Handler) as server, suppress(KeyboardInterrupt):
+    with (
+        make_server("127.0.0.1", port, _local_only(create_app(config_file)), _Server, _Handler) as server,
+        suppress(KeyboardInterrupt),
+    ):
         print(f"Serving on http://127.0.0.1:{server.server_port}, press Ctrl+C to stop", file=sys.stderr)  # noqa: T201 (once bound)
         server.serve_forever()

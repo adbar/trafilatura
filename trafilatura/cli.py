@@ -212,11 +212,10 @@ def _changed_options(parser: argparse.ArgumentParser, args: argparse.Namespace) 
 
 def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     "Catch cross-group incompatibilities that argparse cannot express, move a navigation URL to args.URL."
-    if args.api is not None:
-        if other := sorted(flag for dest, flag in _changed_options(parser, args).items() if dest not in _API_OPTS):
-            parser.error(f"--api only accepts --config-file and -v, set extraction options per request: {', '.join(other)}")
-        if not 0 < args.api < 65536:
-            parser.error("--api: the port must be between 1 and 65535")
+    if args.api is not None and (
+        other := sorted(flag for dest, flag in _changed_options(parser, args).items() if dest not in _API_OPTS)
+    ):
+        parser.error(f"--api only accepts --config-file and -v, set extraction options per request: {', '.join(other)}")
     if args.progress and not HAS_TQDM:
         parser.error("--progress requires the tqdm package: pip install tqdm")
     navigation = next((o for o in _NAVIGATION_OPTS if getattr(args, o) is not False), None)
@@ -330,7 +329,7 @@ def process_args(args: argparse.Namespace) -> None:
     if args.api is not None:
         try:
             serve(args.api, args.config_file)
-        except OSError as err:
+        except (OSError, OverflowError) as err:
             print(f"--api: cannot serve on port {args.api}: {err}", file=sys.stderr)
             exit_code = 1
 
