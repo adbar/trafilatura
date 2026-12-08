@@ -13,7 +13,7 @@ from urllib.robotparser import RobotFileParser
 import pytest
 from courlan import UrlStore
 
-from trafilatura import downloads, spider  # for global variables
+from trafilatura import downloads, settings, spider  # for global variables
 from trafilatura.utils import LANGID_FLAG, Response
 
 logging.basicConfig(stream=sys.stdout, level=logging.DEBUG)
@@ -828,3 +828,52 @@ def test_focused_crawler_politeness(robots, todo, expected):
     assert [entry for entry in log if entry != "sleep"] == expected
     requests = "".join("s" if entry == "sleep" else "r" for entry in log)
     assert "rr" not in requests
+
+
+@pytest.mark.parametrize(
+    ("user_agents", "robots", "expected"),
+    [
+        ("mybot/1.0", "User-agent: mybot\nDisallow: /", False),
+        ("mybot/1.0", "User-agent: trafilatura\nDisallow: /", True),
+        ("goodbot/1.0\nmybot/1.0", "User-agent: mybot\nDisallow: /", False),
+    ],
+)
+def test_robots_custom_user_agents(user_agents, robots, expected):
+    "robots.txt checks apply all configured USER_AGENTS (#1204)."
+    config = settings.use_config()
+    config["DEFAULT"]["USER_AGENTS"] = user_agents
+    rules = spider.parse_robots("https://example.org/robots.txt", robots)
+    params = spider.CrawlParameters("https://example.org", rules=rules, config=config)
+    url = "https://example.org/page"
+    assert params.is_valid_link(url) is expected
+    assert spider.is_disallowed_by_robots(rules, "https://example.org", url, config) is (not expected)
+
+    store = UrlStore()
+    store.add_urls([url], visited=False)
+    with patch.object(spider, "URL_STORE", store), patch.object(spider, "fetch_response", return_value=None) as fetch:
+        spider.crawl_page(params)
+    assert fetch.called is expected
+
+
+def test_get_crawl_delay_custom_user_agents():
+    "get_crawl_delay picks the longest Crawl-delay across configured USER_AGENTS and falls back to SLEEP_TIME (#1204)."
+    robots_url = "https://example.org/robots.txt"
+
+    config = settings.use_config()
+    config["DEFAULT"]["SLEEP_TIME"] = "5"
+    config["DEFAULT"]["USER_AGENTS"] = "mybot/1.0\notherbot/1.0"
+    rules = spider.parse_robots(robots_url, "User-agent: mybot\nCrawl-delay: 3\nUser-agent: *\nCrawl-delay: 1")
+    params = spider.CrawlParameters("https://example.org", rules=rules, config=config)
+    assert spider.get_crawl_delay(params) == 3.0
+
+    shorter_rules = spider.parse_robots(robots_url, "User-agent: *\nCrawl-delay: 1")
+    params.rules = shorter_rules
+    assert spider.get_crawl_delay(params) == 1.0
+
+    zero_rules = spider.parse_robots(robots_url, "User-agent: *\nCrawl-delay: 0")
+    params.rules = zero_rules
+    assert spider.get_crawl_delay(params) == 0.0
+
+    no_delay_rules = spider.parse_robots(robots_url, "User-agent: *\nDisallow: /private")
+    params.rules = no_delay_rules
+    assert spider.get_crawl_delay(params) == 5.0
