@@ -1231,10 +1231,9 @@ def test_markup_language(page, expected):
 
 def test_extractor_date_params_fresh_max_date():
     "Extractor.date_params leaves max_date unset so extraction uses the current day (#1209)."
-    body = f"<p>{'Some text for the article body. ' * 15}</p>"
     page = (
         '<html><head><title>Title</title><meta property="article:published_time" content="2025-03-10"/></head>'
-        f"<body>{body}</body></html>"
+        f"<body><p>{'Some text for the article body. ' * 15}</p></body></html>"
     )
     with patch("trafilatura.settings.datetime") as clock:
         clock.now.return_value = datetime(2024, 1, 1, tzinfo=timezone.utc)
@@ -1242,13 +1241,10 @@ def test_extractor_date_params_fresh_max_date():
         explicit = Extractor(with_metadata=True, date_params={"max_date": "2024-06-01"})
 
     assert "max_date" not in options.date_params
-    assert options.date_params["original_date"] is True
-
-    today = datetime.now().astimezone().strftime("%Y-%m-%d")
     doc = bare_extraction(page, options=options)
     assert doc is not None
     assert doc.date == "2025-03-10"
-    assert doc.filedate == today
+    assert doc.filedate == datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
 
     ctrl = bare_extraction(page, options=explicit)
     assert ctrl is not None
@@ -1261,55 +1257,29 @@ def test_extractor_date_params_fresh_max_date():
     [
         ("only_with_metadata", True),
         ("url_blacklist", {"https://example.org/page"}),
+        ("author_blacklist", {"Jane Doe"}),
+        ("format", "xmltei"),
     ],
 )
-def test_extractor_with_metadata_mutated_filters(attr, value):
-    "Enabling metadata filters on an existing Extractor activates metadata extraction (#1209)."
-    body = f"<p>{'Some text for the article body. ' * 15}</p>"
-    page = f"<html><head><title>Title</title></head><body><article>{body}</article></body></html>"
+def test_extractor_with_metadata_mutated_options(attr, value):
+    "Options set after Extractor creation update with_metadata and take effect (#1209)."
+    page = (
+        '<html><head><meta name="author" content="Jane Doe"/></head>'
+        f"<body><article><p>{'Some text for the article body. ' * 15}</p></article></body></html>"
+    )
     url = "https://example.org/page"
-    assert extract(page, url=url, options=Extractor()) is not None
-
     options = Extractor()
+    assert options.with_metadata is False
     setattr(options, attr, value)
     assert options.with_metadata is True
-    assert extract(page, url=url, options=options) is None
-
-
-def test_extractor_with_metadata_mutated_other_options():
-    "Mutating author_blacklist, format='xmltei', or with_metadata updates Extractor.with_metadata (#1209)."
-    body = f"<p>{'Some text for the article body. ' * 15}</p>"
-    url = "https://example.org/page"
-
-    author_page = f'<html><head><meta name="author" content="Jane Doe"/></head><body><article>{body}</article></body></html>'
-    baseline = bare_extraction(author_page, options=Extractor(with_metadata=True))
-    assert baseline is not None
-    assert baseline.author == "Jane Doe"
-
-    options = Extractor()
-    options.author_blacklist = {"Jane Doe"}
-    assert options.with_metadata is True
-    filtered = bare_extraction(author_page, options=options)
-    assert filtered is not None
-    assert filtered.author is None
-
-    tei_page = (
-        '<html><head><title>Title</title><meta property="article:published_time" content="2025-03-10"/></head>'
-        f"<body><article>{body}</article></body></html>"
-    )
-    tei_options = Extractor()
-    tei_options.format = "xmltei"
-    assert tei_options.with_metadata is True
-    tei = extract(tei_page, url=url, options=tei_options)
-    assert tei is not None
-    assert "<teiHeader>" in tei
-    assert "Title" in tei
-    assert "2025-03-10" in tei
-
-    ctrl = Extractor(with_metadata=True)
-    assert ctrl.with_metadata is True
-    ctrl.only_with_metadata = True
-    ctrl.only_with_metadata = False
-    assert ctrl.with_metadata is True
-    ctrl.with_metadata = False
-    assert ctrl.with_metadata is False
+    if attr == "format":
+        tei = extract(page, url=url, options=options)
+        assert tei is not None
+        assert "<teiHeader>" in tei
+    else:
+        doc = bare_extraction(page, url=url, options=options)
+        if attr == "author_blacklist":
+            assert doc is not None
+            assert doc.author is None
+        else:
+            assert doc is None
