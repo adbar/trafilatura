@@ -362,13 +362,15 @@ def fromstring_bytes(htmlobject: str) -> HtmlElement | None:
 # containers a parser may leave there; any other element child of <head> is
 # flow content that belongs in <body>
 HEAD_CONTENT_TAGS = {"base", "link", "meta", "noscript", "script", "style", "template", "title"}
-HEAD_METADATA_TAGS = {"base", "link", "title"}
+HEAD_METADATA_TAGS = {"base", "title"}
 
 
 def _is_head_metadata_element(child: HtmlElement) -> bool:
     """Return whether a direct child of <body> belongs in <head> metadata."""
     if not isinstance(child.tag, str) or "itemprop" in child.attrib:
         return False
+    if child.tag == "link":
+        return child.get("rel") in ("canonical", "alternate")
     return child.tag in HEAD_METADATA_TAGS or (child.tag == "meta" and child.get("content") is not None)
 
 
@@ -376,10 +378,10 @@ def _restore_head_metadata(tree: HtmlElement) -> None:
     """Move head metadata stranded in <body> back into <head>.
 
     Void or flow elements (e.g. an early tracking pixel or <span> inside
-    <head>) close <head> in HTML parsing so subsequent <title>, <link>,
-    <base>, and <meta content=...> tags land as direct children of <body>.
-    Move them back to <head> in document order, leaving any tail text
-    in <body> and skipping microdata elements marked with itemprop.
+    <head>) close <head> in HTML parsing so subsequent <title>, <base>,
+    <meta content=...>, and canonical/alternate <link> tags land as direct
+    children of <body>. Move them back to <head> in document order, leaving
+    any tail text in <body> and skipping microdata elements with itemprop.
     """
     body = tree.find("body")
     if body is None:
