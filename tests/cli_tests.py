@@ -686,6 +686,24 @@ def test_examine_options():
     assert result.endswith("</html>")
 
 
+def test_cli_links_reference():
+    "CLI --links supports 'reference' without breaking boolean --links."
+    assert cli.parse_args([]).links is False
+    assert cli.parse_args(["--links"]).links is True
+    ref_args = cli.parse_args(["--links", "reference"])
+    assert ref_args.links == "reference"
+    assert settings.args_to_extractor(ref_args).links == "reference"
+    html = (
+        '<html><body><article><p>See <a href="https://a.org/x">one</a> and '
+        '<a href="https://a.org/x">again</a>. ' + "word " * 60 + "</p></article></body></html>"
+    )
+    out = cli.examine(html, ref_args)
+    assert out is not None
+    assert "[one][1]" in out
+    assert "[again][1]" in out
+    assert out.endswith("\n\n[1]: https://a.org/x")
+
+
 def test_input_files_with_bom(tmp_path):
     urls = tmp_path / "urls.txt"
     urls.write_bytes(b"\xef\xbb\xbfhttps://example.org/a\nhttps://example.org/b\n")

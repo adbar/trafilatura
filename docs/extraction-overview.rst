@@ -153,7 +153,7 @@ After extraction, the internal tree is serialized to the requested format:
 
 - **TXT**: plain text, paragraphs separated by line breaks
 - **JSON**: text fields plus metadata as a JSON object
-- **Markdown**: headings, bold/italic, lists (formatting is automatically enabled with ``output_format='markdown'``), code blocks fenced with their language if the page declares it (e.g. ``class="language-python"``), links with ``include_links=True``
+- **Markdown**: headings, bold/italic, lists (formatting is automatically enabled with ``output_format='markdown'``), code blocks fenced with their language if the page declares it (e.g. ``class="language-python"``), links with ``include_links=True`` (inline) or ``include_links="reference"`` (numbered references)
 - **XML / XML-TEI**: structured document with paragraph and heading tags
 - **CSV / HTML**: tabular or markup output
 

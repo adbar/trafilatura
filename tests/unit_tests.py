@@ -1785,6 +1785,27 @@ def test_links_javascript_target(href, expected):
         assert ("javascript:" in result.lower()) == ("javascript:x" in href)
 
 
+@pytest.mark.parametrize("output_format", ["markdown", "txt"])
+def test_links_reference_format(output_format):
+    "include_links='reference' emits [text][n] references and appends deduplicated definitions."
+    doc = (
+        '<html><body><article><p>See <a href="https://a.org/x">one</a>, '
+        '<a href="https://b.org/y z">two</a>, <a>plain</a> and '
+        '<a href="https://a.org/x">one again</a>.</p></article></body></html>'
+    )
+    expected = "See [one][1], [two][2], plain and [one again][1].\n\n[1]: https://a.org/x\n[2]: <https://b.org/y z>"
+    assert extract(doc, output_format=output_format, include_links="reference", config=ZERO_CONFIG) == expected
+
+
+def test_links_reference_preserves_inline_and_validates():
+    "include_links=True stays inline and invalid link values raise ValueError."
+    doc = '<html><body><article><p>Read <a href="https://a.org/x">one</a>.</p></article></body></html>'
+    assert extract(doc, output_format="markdown", include_links=True, config=ZERO_CONFIG) == "Read [one](https://a.org/x)."
+    for bad in ("invalid", 1):
+        with pytest.raises(ValueError):
+            extract(doc, include_links=bad, config=ZERO_CONFIG)
+
+
 def test_empty_anchor_keeps_heading_text():
     """An empty permalink anchor must not drop the heading text after it (#1024)."""
     paragraph = "Lorem ipsum dolor sit amet consectetur adipiscing elit. " * 5

@@ -10,7 +10,7 @@ from configparser import ConfigParser
 from datetime import datetime
 from html import unescape
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from lxml.etree import Element, XPath, _Element
 
@@ -114,7 +114,7 @@ class Extractor:
         recall: bool = False,
         comments: bool = True,
         formatting: bool | None = None,
-        links: bool = False,
+        links: bool | Literal["reference"] = False,
         images: bool = False,
         tables: bool = True,
         dedup: "bool | LRUCache" = False,
@@ -132,6 +132,8 @@ class Extractor:
             LOGGER.warning("'precision' and 'recall' are mutually exclusive, 'recall' takes precedence")
         if output_format not in SUPPORTED_FORMATS:
             raise ValueError(f"Cannot set format, must be one of: {', '.join(sorted(SUPPORTED_FORMATS))}")
+        if not isinstance(links, bool) and links != "reference":
+            raise ValueError(f"Cannot set links, must be True, False, or 'reference' (got {links!r})")
         self.format = output_format
         self.source = sanitize_source(url or source)
         if tei_validation and self.format != "xmltei":
@@ -153,7 +155,7 @@ class Extractor:
         self.comments: bool = comments
         # markdown implies formatting by default, but an explicit formatting=False is honored
         self.formatting: bool = (self.format == "markdown") if formatting is None else formatting
-        self.links: bool = links
+        self.links: bool | Literal["reference"] = links
         self.images: bool = images
         self.tables: bool = tables
         self.dedup: bool | LRUCache = dedup
