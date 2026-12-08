@@ -1452,3 +1452,44 @@ def test_cli_api_errors(argv):
     with pytest.raises(SystemExit) as err:
         cli.parse_args(argv)
     assert err.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("robots", "user_agents", "expected_delay"),
+    [
+        ("User-agent: *\nCrawl-delay: 2", "", 2.0),
+        ("User-agent: mybot\nCrawl-delay: 4\nUser-agent: *\nCrawl-delay: 1", "mybot/1.0", 4.0),
+        ("User-agent: *\nDisallow: /private", "", 5.0),
+    ],
+)
+def test_cli_crawler_crawl_delay(robots, user_agents, expected_delay):
+    "cli_crawler passes the longest Crawl-delay across configured USER_AGENTS to load_download_buffer (#1204)."
+    config = settings.use_config()
+    config["DEFAULT"]["SLEEP_TIME"] = "5"
+    config["DEFAULT"]["USER_AGENTS"] = user_agents
+    rules = spider.parse_robots("https://example.org/robots.txt", robots)
+    recorded = []
+    store = UrlStore()
+    store.add_urls(["https://example.org/"], visited=False)
+
+    def fake_load_download_buffer(url_store, sleep_time):
+        recorded.append(sleep_time)
+        url_store.done = True
+        return [], url_store
+
+    with (
+        patch.object(spider, "URL_STORE", store),
+        patch.object(spider, "get_rules", return_value=rules),
+        patch.object(
+            spider,
+            "fetch_response",
+            return_value=Response(b'<html><body><a href="/p1">link</a></body></html>', 200, "https://example.org/"),
+        ),
+        patch.object(spider, "sleep"),
+        patch.object(cli_utils, "load_download_buffer", side_effect=fake_load_download_buffer),
+        patch.object(cli_utils, "buffered_response_downloads", return_value=[]),
+    ):
+        args = cli.parse_args(["--crawl", "https://example.org/", "--parallel", "1"])
+        cli_utils.cli_crawler(args, url_store=store, options=settings.Extractor(config=config))
+
+    assert recorded == [expected_delay]
