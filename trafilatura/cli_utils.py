@@ -419,6 +419,9 @@ def cli_crawler(
             param_dict.setdefault(get_base_url(startpage), params)
             starts.append(params)
 
+    if starts:
+        sleep_time = max(spider.get_crawl_delay(p) for p in starts)
+
     # iterate until the threshold is reached
     while not spider.URL_STORE.done:
         bufferlist, spider.URL_STORE = load_download_buffer(spider.URL_STORE, sleep_time)
