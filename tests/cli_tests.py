@@ -1403,18 +1403,18 @@ def test_discovery_falls_back_to_a_search_for_the_url(tmp_path, monkeypatch):
 
 
 def test_discovery_waits_after_a_sitemap_url(tmp_path, monkeypatch):
-    "A page searched after a sitemap URL of the same website is not searched without waiting."
+    "Pages searched after a sitemap URL of the same website are not searched without waiting."
     log = []
     pages = {
         ROBOTS: f"Sitemap: {MAIN}",
-        MAIN: SITEMAP.format("<url><loc>https://example.org/de/b</loc></url>"),
+        MAIN: SITEMAP.format("<url><loc>https://example.org/de/b</loc></url><url><loc>https://example.org/en/a</loc></url>"),
         OTHER: SITEMAP.format("<url><loc>https://example.org/other</loc></url>"),
     }
     monkeypatch.setattr(sitemaps, "fetch_url", lambda url, **kwargs: log.append(url) or pages.get(url))
     monkeypatch.setattr(sitemaps, "is_live_page", lambda url, config: True)
     monkeypatch.setattr(sitemaps, "sleep", lambda seconds: log.append("sleep"))
     monkeypatch.setattr(cli_utils, "sleep", lambda seconds: log.append("sleep"))
-    (tmp_path / "seeds.txt").write_text(f"{OTHER}\nhttps://example.org/de/", encoding="utf-8")
+    (tmp_path / "seeds.txt").write_text(f"{OTHER}\nhttps://example.org/de/\nhttps://example.org/en/", encoding="utf-8")
     with patch.object(cli_utils, "url_processing_pipeline", lambda args, store: 0):
         cli_utils.cli_discovery(cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "1"]))
     assert log == [OTHER, "sleep", ROBOTS, MAIN]
