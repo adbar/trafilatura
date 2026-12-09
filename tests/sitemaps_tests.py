@@ -963,3 +963,88 @@ def test_sitemap_search_since(monkeypatch, start, maps, fetched, expected):
         assert sitemaps.sitemap_search(f"{base}{start}", since="2026-11-01") == [f"{base}/{page}" for page in expected]
 
     assert [args[0] for args, _ in request.call_args_list] == [f"{base}/{path}" for path in fetched]
+
+
+URLSET = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.org/a</loc></url></urlset>'
+RSS_FEED = (
+    '<rss version="2.0"><channel><title>Example</title><link>https://example.org/</link>'
+    "<item><title>Post</title><link>https://example.org/b</link>"
+    "<description>https://example.org/ignore</description></item></channel></rss>"
+)
+ATOM_FEED = (
+    '<feed xmlns="http://www.w3.org/2005/Atom"><title>Example</title>'
+    '<link href="https://example.org/feed/atom" rel="self"/>'
+    "<entry><title>Post</title>"
+    '<link href="https://example.org/b" rel="alternate"/>'
+    '<link rel="replies" href="https://example.org/b/comments"/>'
+    "</entry></feed>"
+)
+RDF_FEED = (
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">'
+    '<channel rdf:about="https://example.org/feed.rdf"><title>Example</title><link>https://example.org/</link>'
+    "<description>https://example.org/ignore</description>"
+    '<items><rdf:Seq><rdf:li rdf:resource="https://example.org/skip"/></rdf:Seq></items></channel>'
+    '<item rdf:about="https://example.org/b"><title>Post</title><link>https://example.org/b</link></item>'
+    "</rdf:RDF>"
+)
+PREFIXES = ["\ufeff", "<!-- generator -->", "\ufeff<!-- generator -->"]
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+def test_leading_comment_before_sitemap(prefix):
+    "A comment or a BOM before the root element does not make an XML sitemap implausible."
+    assert sitemaps.parse_sitemap(prefix + URLSET, "https://example.org/sitemap.xml") == ["https://example.org/a"]
+    index = "<sitemapindex><sitemap><loc>https://example.org/part.xml</loc></sitemap></sitemapindex>"
+    assert sitemaps.parse_sitemap(prefix + index, "https://example.org/sitemap.xml") == ["https://example.org/part.xml"]
+
+
+@pytest.mark.parametrize("body", [RSS_FEED, ATOM_FEED, RDF_FEED], ids=["rss", "atom", "rdf"])
+@pytest.mark.parametrize("prefix", PREFIXES)
+def test_feed_listed_as_sitemap(body, prefix):
+    "RSS, Atom and RDF documents listed as sitemaps yield their page links."
+    assert sitemaps.parse_sitemap(prefix + body, "https://example.org/feed.xml") == ["https://example.org/b"]
+
+
+def test_html_page_after_long_comment_is_not_a_sitemap():
+    "An HTML page stays rejected when a long comment hides the <html> tag from the first 150 characters."
+    page = "<!-- " + "x" * 200 + " --><html><body><a href='https://example.org/a'>x</a></body></html>"
+    assert sitemaps.parse_sitemap(page, "https://example.org/sitemap") == []
+
+
+@pytest.mark.parametrize(
+    "robots",
+    [
+        "\ufeffSitemap: https://example.org/s.xml",
+        "\ufeffsitemap: /s.xml",
+        "\ufeffSitemap: https://example.org/s.xml # note\r\n",
+    ],
+)
+def test_robots_leading_bom(robots):
+    "A leading BOM does not hide a Sitemap line."
+    assert sitemaps.extract_robots_sitemaps(robots, "https://example.org") == ["https://example.org/s.xml"]
+
+
+def test_downloaded_sitemap_with_leading_comment(monkeypatch):
+    "sitemap_search keeps a sitemap whose download starts with a comment."
+    url = "https://example.org/sitemap.xml"
+    content = "<!-- generator -->" + URLSET
+
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda fetched, **kwargs: content if fetched == url else None)
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda fetched, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
+    assert sitemaps.sitemap_search(url) == ["https://example.org/a"]
+
+
+@pytest.mark.parametrize("body", [RSS_FEED, ATOM_FEED, RDF_FEED], ids=["rss", "atom", "rdf"])
+def test_robots_feed_is_read(monkeypatch, body):
+    "A feed URL published in robots.txt is parsed as a feed, not as an empty sitemap."
+    feed_url = "https://example.org/feed/rss"
+    pages = {
+        "https://example.org/robots.txt": f"\ufeffSitemap: {feed_url}\n",
+        feed_url: "<!-- generator -->" + body,
+    }
+
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda fetched, **kwargs: pages.get(fetched))
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda fetched, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
+    assert sitemaps.sitemap_search("https://example.org/") == ["https://example.org/b"]
