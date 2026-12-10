@@ -746,6 +746,7 @@ def test_backends_agree(use_pycurl, monkeypatch):
         ("http://bücher.localhost:{}?", "http://bücher.localhost:{}/?"),
         ("http://LOCALHOST:{}?a=1", "http://LOCALHOST:{}/?a=1"),
         ("http://LOCALHOST:{}/sp ace?q=é", "http://LOCALHOST:{}/sp%20ace?q=%C3%A9"),
+        ("127.0.0.1:{}/a", "http://127.0.0.1:{}/a"),
     ],
 )
 def test_pycurl_keeps_host(url, expected, monkeypatch):
