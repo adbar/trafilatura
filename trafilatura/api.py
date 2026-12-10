@@ -79,12 +79,11 @@ def _parse_request(environ: "WSGIEnvironment", max_size: int) -> tuple[dict[str,
     if not isinstance(args, dict):
         return {}, "args must be a JSON object"
     for key, value in args.items():
-        if key not in _ALLOWED_ARGS:
-            return {}, f"unsupported argument: {key}"
-        if not isinstance(value, _ALLOWED_ARGS[key]) or (
+        # unknown keys match no type
+        if not isinstance(value, _ALLOWED_ARGS.get(key, ())) or (
             isinstance(value, list) and not all(isinstance(v, str) for v in value)
         ):
-            return {}, f"wrong type for argument: {key}"
+            return {}, f"invalid argument: {key}"
     if args.get("output_format", "txt") not in SUPPORTED_FMT_CLI:
         return {}, f"output_format must be one of: {', '.join(sorted(SUPPORTED_FMT_CLI))}"
     return payload, ""
@@ -138,12 +137,11 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
 
         try:
             result = extract(html, url=payload.get("url"), config=config, **payload["args"])
-        except (XPathError, AttributeError):
-            # prune_xpath is the only XPath from the caller, text or string results cannot be pruned
-            if "prune_xpath" not in payload["args"]:
+        except (XPathError, AttributeError, ValueError):
+            # prune_xpath and record_id are the only caller inputs lxml can refuse
+            if not payload["args"].keys() & {"prune_xpath", "record_id"}:
                 raise
-            error = "invalid XPath expression in prune_xpath, it must select elements"
-            return _respond(start_response, "400 Bad Request", {"error": error})
+            return _respond(start_response, "400 Bad Request", {"error": "invalid prune_xpath or record_id"})
         return _respond(start_response, "200 OK", {"result": result})
 
     return app

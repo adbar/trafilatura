@@ -55,6 +55,8 @@ def test_extract_html():
         app, body={"htmldata": HTML, "url": "https://example.org/a", "args": {"output_format": "json", "with_metadata": True}}
     )
     assert json.loads(body["result"])["source"] == "https://example.org/a"
+    _, _, body = call(app, body={"htmldata": HTML, "args": {"output_format": "xml", "record_id": "a1"}})
+    assert 'id="a1"' in body["result"]
     # nothing to extract
     assert call(app, body={"htmldata": "<p>x</p>"})[2] == {"result": None}
 
@@ -71,17 +73,19 @@ def test_extract_html():
         ({"url": "not a url"}, "invalid URL"),
         ({"url": "http://example.org/\ud800"}, "invalid URL"),
         ({"htmldata": HTML, "args": []}, "args must be"),
-        ({"htmldata": HTML, "args": {"settingsfile": "/etc/passwd"}}, "unsupported argument: settingsfile"),
-        ({"htmldata": HTML, "args": {"deduplicate": True}}, "unsupported argument: deduplicate"),
-        ({"htmldata": HTML, "args": {"\ud800": True}}, "unsupported argument: \ud800"),
-        ({"htmldata": HTML, "args": {"fast": "yes"}}, "wrong type for argument: fast"),
-        ({"htmldata": HTML, "args": {"prune_xpath": ["//p", 1]}}, "wrong type for argument: prune_xpath"),
+        ({"htmldata": HTML, "args": {"settingsfile": "/etc/passwd"}}, "invalid argument: settingsfile"),
+        ({"htmldata": HTML, "args": {"deduplicate": True}}, "invalid argument: deduplicate"),
+        ({"htmldata": HTML, "args": {"\ud800": True}}, "invalid argument: \ud800"),
+        ({"htmldata": HTML, "args": {"fast": "yes"}}, "invalid argument: fast"),
+        ({"htmldata": HTML, "args": {"prune_xpath": ["//p", 1]}}, "invalid argument: prune_xpath"),
         ({"htmldata": HTML, "args": {"output_format": "pdf"}}, "output_format must be one of"),
         ({"htmldata": HTML, "args": {"output_format": "python"}}, "output_format must be one of"),
-        ({"htmldata": HTML, "args": {"prune_xpath": "//p["}}, "invalid XPath expression"),
-        ({"htmldata": HTML, "args": {"prune_xpath": "//p[foo()]"}}, "invalid XPath expression"),
-        ({"htmldata": HTML, "args": {"prune_xpath": "//p/text()"}}, "must select elements"),
-        ({"htmldata": HTML, "args": {"prune_xpath": ["//div", "string(//p)"]}}, "must select elements"),
+        ({"htmldata": HTML, "args": {"output_format": "xml", "record_id": "\x00"}}, "invalid prune_xpath or record_id"),
+        ({"htmldata": HTML, "args": {"output_format": "xml", "record_id": "\ud800"}}, "invalid prune_xpath or record_id"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p["}}, "invalid prune_xpath or record_id"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p[foo()]"}}, "invalid prune_xpath or record_id"),
+        ({"htmldata": HTML, "args": {"prune_xpath": "//p/text()"}}, "invalid prune_xpath or record_id"),
+        ({"htmldata": HTML, "args": {"prune_xpath": ["//div", "string(//p)"]}}, "invalid prune_xpath or record_id"),
     ],
 )
 def test_bad_requests(body, message):
@@ -101,6 +105,7 @@ def test_bad_content_length(length):
     [
         ("application/json", "200 OK"),
         ("Application/JSON; charset=utf-8", "200 OK"),
+        ("application/json ; charset=utf-8", "200 OK"),
         ("text/plain", "415 Unsupported Media Type"),
         ("", "415 Unsupported Media Type"),
     ],
@@ -135,6 +140,25 @@ def test_request_size(tmp_path):
     app = api.create_app(str(config_file))
     assert call(app, body={"htmldata": HTML})[0] == "400 Bad Request"
     assert call(app, body={"htmldata": "<p>x</p>"})[0] == "200 OK"
+    # the limit is inclusive, JSON allows trailing whitespace
+    body = b'{"htmldata": "<p>x</p>"}'
+    assert call(app, body=body.ljust(100))[0] == "200 OK"
+    assert call(app, body=body.ljust(101))[0] == "400 Bad Request"
+
+
+def test_config(tmp_path):
+    config_file = tmp_path / "api.cfg"
+    config_file.write_text("[DEFAULT]\nSLEEP_TIME = 10\nMIN_OUTPUT_SIZE = 10000\nMIN_EXTRACTED_SIZE = 10000\n")
+    app = api.create_app(str(config_file))
+    assert call(app, body={"htmldata": HTML})[2] == {"result": None}
+    with (
+        patch("trafilatura.api.fetch_url", return_value=HTML) as fetch,
+        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 101.5]),
+    ):
+        assert call(app, body={"url": "https://example.org/a"})[2] == {"result": None}
+        status, headers, _ = call(app, body={"url": "https://example.org/b"})
+    assert (status, headers["Retry-After"]) == ("429 Too Many Requests", "9")
+    assert fetch.call_args.kwargs["config"].getint("DEFAULT", "MIN_OUTPUT_SIZE") == 10000
 
 
 def test_extract_url():
