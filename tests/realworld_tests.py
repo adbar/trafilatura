@@ -153,6 +153,7 @@ MOCK_PAGES = {
     "https://www.mirror.co.uk/news/world-news/mum-toddler-2-migrant-camp-35001555": "mirror.co.uk.migrant-camp.html",
     "https://www.organicgardener.com.au/grow-your-own-pepitas/": "organicgardener.com.au.pepitas.html",
     "https://www.aol.com/lifestyle/pamela-anderson-finally-found-freedom-160000320.html": "aol.com.pamela-anderson.html",
+    "https://alakoweyoruba.blogspot.com/2019/08/odun-tuntun-wole.html": "alakoweyoruba.blogspot.com.odun-tuntun.html",
 }
 # '': '', \
 
@@ -993,6 +994,13 @@ def test_extract_links_formatting():
     assert "In [Skyrim](https://www.pcgamer.com/best-skyrim-mods/), a mage" in result
     # the source has a trailing space inside the em tag; it must stay outside the markers (valid CommonMark)
     assert "*Legends* don't destroy *houses*," in result
+
+
+@pytest.mark.xfail(strict=True, reason="fallback prefers a longer popular-posts snippet over the short post")
+def test_short_post_against_sidebar():
+    result = load_mock_page("https://alakoweyoruba.blogspot.com/2019/08/odun-tuntun-wole.html")
+    assert "A jẹ́ pé àsìkò kò dúró de ẹnìkan." in result
+    assert "ọ̀bìrìkìtì ni ilé-aiyé nṣe" not in result
 
 
 def test_pages():

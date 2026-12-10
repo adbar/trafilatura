@@ -109,6 +109,10 @@ The gate also checks metadata: for title, author, date, tags and categories,
 the share of annotated values found by the metadata extraction must not fall
 below its pinned floor.
 
+The gate then prints the F1-scores per language, from the ``lang`` code of
+each annotated page. Languages with fewer than 10 pages are pooled as
+``other``. These scores are a report only, they have no floor.
+
 Editing the annotations or an HTML input requires a re-pin with
 ``python tests/eval_gate.py --update``. A
 re-pin never lowers the baseline on its own: a measured F1 below a pinned floor
