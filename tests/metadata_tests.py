@@ -10,7 +10,7 @@ import pytest
 from lxml import html
 from lxml.etree import XPath
 
-from trafilatura import extract
+from trafilatura import extract, html2txt
 from trafilatura.metadata import (
     METANAME_AUTHOR,
     METANAME_DESCRIPTION,
@@ -1225,3 +1225,58 @@ LANG_LD = (
 def test_markup_language(page, expected):
     "The language declared in the markup fills the metadata, the text is not analyzed here (#1183)."
     assert extract_metadata(page).language == expected
+
+
+@pytest.mark.parametrize("early", ["", '<img src="/pixel.gif">', "<span>x</span>"])
+def test_early_head_closure_metadata(early):
+    "Head metadata after elements that close <head> early is still recovered without promoting body microdata (#1205)."
+    doc = (
+        f"<html><head>{early}"
+        "<title>Article title</title>"
+        '<meta name="description" content="Article description">'
+        '<link rel="canonical" href="https://example.org/article">'
+        "</head><body><p>Body text</p></body></html>"
+    )
+    meta = extract_metadata(doc)
+    assert meta.title == "Article title"
+    assert meta.description == "Article description"
+    assert meta.url == "https://example.org/article"
+
+    alt_doc = (
+        f"<html><head>{early}"
+        '<meta property="og:title" content="OG title">'
+        '<link rel="alternate" hreflang="x-default" href="https://example.org/alt">'
+        "</head><body>"
+        '<meta itemprop="author" content="Fake Author">'
+        '<link rel="canonical" itemprop="url" href="https://example.org/itemprop">'
+        '<a class="author">Jenny Smith</a>'
+        "</body></html>"
+    )
+    alt_meta = extract_metadata(alt_doc)
+    assert alt_meta.title == "OG title"
+    assert alt_meta.url == "https://example.org/alt"
+    assert alt_meta.author == "Jenny Smith"
+
+
+def test_early_head_closure_body_text():
+    "Restoring stranded metadata preserves tail text and leaves non-metadata links in <body> (#1205)."
+    doc = (
+        "<html><body><title>First title</title>Lead sentence in body."
+        "<p>First paragraph.</p>"
+        '<meta name="description" content="Article description">Second sentence after meta.'
+        '<base href="https://example.org/base/">Third sentence after base.'
+        '<link rel="stylesheet" href="https://example.org/style.css">Fourth sentence after stylesheet.'
+        "</body></html>"
+    )
+    meta = extract_metadata(doc)
+    assert meta.title == "First title"
+    assert meta.description == "Article description"
+    assert meta.url == "https://example.org/base/"
+
+    text = html2txt(doc)
+    assert "First title" not in text
+    assert "Lead sentence in body." in text
+    assert "First paragraph." in text
+    assert "Second sentence after meta." in text
+    assert "Third sentence after base." in text
+    assert "Fourth sentence after stylesheet." in text
