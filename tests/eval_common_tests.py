@@ -25,7 +25,7 @@ from eval_common import (
 
 def test_real_corpus_is_well_formed():
     "A malformed evaldata.json edit must fail the default suite, not just the CI gate leg."
-    validate(load_evaldata(os.path.dirname(os.path.abspath(__file__))))
+    validate(load_evaldata(os.path.dirname(os.path.abspath(__file__))), require_lang=True)
 
 
 def test_validate_rejects_empty_or_non_dict_corpus():
@@ -73,11 +73,22 @@ def test_validate_rejects_missing_file():
         {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-29-11"},  # month out of range
         {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-11-1"},  # not zero-padded
         {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-01.26"},  # wrong separator
+        {"file": "a.html", "with": ["x"], "without": ["y"], "lang": "de-DE"},  # region subtag
+        {"file": "a.html", "with": ["x"], "without": ["y"], "lang": "DE"},  # upper case
+        {"file": "a.html", "with": ["x"], "without": ["y"], "lang": ""},  # empty
     ],
 )
 def test_validate_rejects_malformed_item(item):
     with pytest.raises(ValueError):
         validate({"url": item})
+
+
+def test_validate_requires_lang_on_request():
+    item = {"file": "a.html", "with": ["x"], "without": ["y"]}
+    validate({"url": item})  # external annotation files may omit it
+    with pytest.raises(ValueError, match="lang"):
+        validate({"url": item}, require_lang=True)
+    validate({"url": {**item, "lang": "pap"}}, require_lang=True)
 
 
 def test_validate_names_the_invisible_character():

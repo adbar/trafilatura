@@ -111,6 +111,17 @@ def test_repin_writes_new_runner_floor_only_on_accepted_update(tmp_path, monkeyp
     assert json.loads(target.read_text())["floors"] == {"fast": 0.75, "fallback": 0.8}
 
 
+def test_language_report_pools_small_languages(monkeypatch):
+    monkeypatch.setattr(eval_gate, "MIN_LANG_PAGES", 2)
+    evaldata = {"u1": {"lang": "de"}, "u2": {"lang": "de"}, "u3": {"lang": "fr"}, "u4": {"lang": "pl"}}
+    assert eval_gate.language_groups(evaldata) == {"u1": "de", "u2": "de", "u3": "other", "u4": "other"}
+    by_lang = {"other": _fake_matrices(), "de": _fake_matrices()}
+    assert eval_gate.language_report(evaldata, by_lang)[1:] == [
+        "       de: 0.7500 / 0.8000 (2 pages)",
+        "    other: 0.7500 / 0.8000 (2 pages)",
+    ]
+
+
 def test_real_meta_baseline_matches_fields():
     assert set(eval_gate.load_baseline(eval_gate.META_BASELINE_PATH)["floors"]) == set(eval_gate.META_FIELDS)
 

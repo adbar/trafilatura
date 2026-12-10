@@ -58,13 +58,16 @@ def canonical(text: str) -> str:
 MAX_CHUNKS = 6
 
 
-def validate(evaldata: Any) -> None:
-    "Fail loudly on a malformed corpus edit."
+def validate(evaldata: Any, require_lang: bool = False) -> None:
+    "Fail loudly on a malformed corpus edit, require_lang for the own corpus."
     if not isinstance(evaldata, dict) or not evaldata:
         raise ValueError("unrecognized corpus format: expected a non-empty dict of annotations")
     for url, item in evaldata.items():
         if not item.get("file"):
             raise ValueError(f"{url}: missing or empty 'file'")
+        lang = item.get("lang")
+        if (lang is not None or require_lang) and not (isinstance(lang, str) and re.fullmatch(r"[a-z]{2,3}", lang)):
+            raise ValueError(f"{url}: 'lang' must be an ISO 639 code such as 'de', found {lang!r}")
         for key in ("with", "without"):
             chunks = item.get(key)
             if not isinstance(chunks, list) or not all(isinstance(c, str) and c.strip() for c in chunks):
