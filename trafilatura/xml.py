@@ -18,7 +18,7 @@ from pathlib import Path
 from lxml.etree import DTD, Element, SubElement, XMLParser, _Element, fromstring, tostring
 
 from .settings import INLINE_CARRIED, INLINE_CONSUMING, INLINE_FORMATTABLE, Document, Extractor
-from .utils import INVALID_XML_CHARS, sanitize, sanitize_tree, text_chars_test
+from .utils import INVALID_XML_CHARS, is_preformatted, sanitize, sanitize_tree, text_chars_test
 
 LOGGER = logging.getLogger(__name__)
 PKG_VERSION = version("trafilatura")
@@ -257,11 +257,13 @@ def clean_attributes(tree: _Element) -> _Element:
             for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS and (a, elem.tag) != ("start", "list")]:
                 elem.attrib.pop(attribute)
             continue
-        # keep the language hint of code blocks
-        language = elem.get("rend") if elem.tag == "code" else None
+        # keep the language hint of code blocks and the origin of preformatted text,
+        # except in list items whose text is flattened during extraction
+        keep = elem.tag == "code" or (is_preformatted(elem) and next(elem.iterancestors("item"), None) is None)
+        rend = elem.get("rend") if keep else None
         elem.attrib.clear()
-        if language:
-            elem.set("rend", language)
+        if rend:
+            elem.set("rend", rend)
     return tree
 
 

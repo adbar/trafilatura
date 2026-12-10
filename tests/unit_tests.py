@@ -4255,6 +4255,37 @@ def test_markdown_preformatted_not_quoted(body, expected):
     assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize("fmt", ["xml", "xmltei"])
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        pytest.param(
+            "<pre>Roses are red,\n  violets are blue.</pre>",
+            '<quote rend="pre">Roses are red,\n  violets are blue.</quote>',
+            id="pre-text",
+        ),
+        pytest.param(
+            "<pre>Roses are <b>red</b>,\n  violets are blue.</pre>",
+            '<quote rend="pre">Roses are <hi rend="#b">red</hi>,\n  violets are blue.</quote>',
+            id="pre-with-child",
+        ),
+        pytest.param(
+            "<ul><li><pre>Roses are red,\n  violets are blue.</pre></li></ul>",
+            "<quote>Roses are red, violets are blue.</quote>",
+            id="pre-in-item",
+        ),
+        pytest.param(
+            "<blockquote>Roses are red,\n  violets are blue.</blockquote>",
+            "<quote>Roses are red, violets are blue.</quote>",
+            id="blockquote",
+        ),
+    ],
+)
+def test_xml_preformatted_keeps_layout(fmt, body, expected):
+    "A <pre> that is not code keeps its line breaks and indentation in the XML and TEI outputs (#1206)."
+    assert expected in _extract_doc(body, output_format=fmt, include_formatting=True)
+
+
 def test_markdown_blockquote_nested():
     assert _md("<doc><quote><p>outer</p><quote><p>inner</p></quote></quote></doc>") == "> outer\n>\n> > inner"
 
