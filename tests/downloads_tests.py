@@ -434,6 +434,9 @@ def test_live_page_head(use_pycurl, monkeypatch, caplog):
             if self.path.startswith("/chain/") and self.path != "/chain/0":
                 self.send_response(301)
                 self.send_header("Location", f"/chain/{int(self.path[7:]) - 1}")
+            elif self.path == "/see":
+                self.send_response(303)
+                self.send_header("Location", "/big")
             elif (self.path == "/flaky" and [h[0] for h in hits].count("/flaky") == 1) or self.path == "/stall":
                 self.send_response(503)
                 self.send_header("Retry-After", "86400")
@@ -441,6 +444,13 @@ def test_live_page_head(use_pycurl, monkeypatch, caplog):
                 self.send_response(200)
             self.send_header("Content-Length", "1000000000" if self.path == "/big" else "0")
             self.end_headers()
+
+        def do_GET(self):
+            # urllib3 follows a 303 with GET
+            self.send_response(200)
+            self.send_header("Content-Length", "2000")
+            self.end_headers()
+            self.wfile.write(b"x" * 2000)
 
         def log_message(self, *_args):
             pass
@@ -461,6 +471,7 @@ def test_live_page_head(use_pycurl, monkeypatch, caplog):
         assert probe(f"{base}/page", config) is True
         assert hits[-1] == ("/page", "CustomUA", "a=b")
         assert probe(f"{base}/big", config) is True
+        assert probe(f"{base}/see", config) is True
         assert probe(f"{base}/chain/2", config) is True
         # a used-up redirect chain counts as live, without further hops
         hits.clear()
@@ -727,6 +738,44 @@ def test_backends_agree(use_pycurl, monkeypatch):
 
 
 @pytest.mark.skipif(not HAS_PYCURL, reason="libcurl resolves *.localhost itself")
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        ("http://bücher.localhost:{}?a=1", "http://bücher.localhost:{}/?a=1"),
+        ("http://bücher.localhost:{}#x", "http://bücher.localhost:{}/#x"),
+        ("http://bücher.localhost:{}?", "http://bücher.localhost:{}/?"),
+        ("http://LOCALHOST:{}?a=1", "http://LOCALHOST:{}/?a=1"),
+        ("http://LOCALHOST:{}/sp ace?q=é", "http://LOCALHOST:{}/sp%20ace?q=%C3%A9"),
+    ],
+)
+def test_pycurl_keeps_host(url, expected, monkeypatch):
+    "Without a redirect, pycurl keeps the caller's host and returns the encoded path."
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    config = use_config()
+    config.set("DEFAULT", "SSRF_PROTECTION", "off")
+    monkeypatch.setattr(dl, "HAS_PYCURL", True)
+    try:
+        response = dl.fetch_response(url.format(server.server_port), config=config)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert response.url == expected.format(server.server_port)
+
+
+@pytest.mark.skipif(not HAS_PYCURL, reason="libcurl resolves *.localhost itself")
 def test_pycurl_idn_crawl(monkeypatch):
     "A non-redirected IDN homepage keeps its Unicode host, so its links count as same site."
     import threading
@@ -860,7 +909,7 @@ def test_pycurl_ssl_retry(monkeypatch):
 
     curl.setopt.side_effect = record_setopt
     curl.perform.side_effect = perform
-    curl.getinfo.side_effect = [200, "https://ssl.example/"]  # consumed only by the retry's Response()
+    curl.getinfo.side_effect = [200, "https://ssl.example/", 0]  # consumed only by the retry's Response()
     monkeypatch.setattr(pycurl, "Curl", lambda: curl)
 
     resp = dl.fetch_response("https://ssl.example/")
@@ -908,7 +957,7 @@ def test_pycurl_proxy_skips_ssrf_hook(monkeypatch):
     opts = {}
     curl = MagicMock()
     curl.setopt.side_effect = opts.__setitem__
-    curl.getinfo.side_effect = [200, "https://example.org/"]
+    curl.getinfo.side_effect = [200, "https://example.org/", 0]
     monkeypatch.setattr(pycurl, "Curl", lambda: curl)
     monkeypatch.setattr(dl, "PROXY_URL", "socks5://localhost:1080")
 

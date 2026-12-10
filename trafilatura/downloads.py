@@ -22,7 +22,7 @@ from urllib.request import Request
 
 import certifi
 import urllib3
-from courlan import UrlStore
+from courlan import UrlStore, get_base_url
 
 from .settings import DEFAULT_CONFIG, Extractor
 from .utils import (
@@ -262,9 +262,14 @@ def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: s
             preload_content=False,
         )
         try:
+            # HEAD: no body to read, a 303 turns it into a GET
             # decoded chunks, the cap applies to decompressed bytes: read_chunked()
             # leaves them compressed unless decode_content is explicitly set
-            data = _capped(response.stream(2**17, decode_content=True), config.getint("DEFAULT", "MAX_FILE_SIZE"))
+            data = (
+                b""
+                if method == "HEAD"
+                else _capped(response.stream(2**17, decode_content=True), config.getint("DEFAULT", "MAX_FILE_SIZE"))
+            )
         finally:
             response.close()
             response.release_conn()
@@ -551,10 +556,9 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: s
             if method == "GET" or err.args[0] != pycurl.E_TOO_MANY_REDIRECTS:
                 raise
         status, final = curl.getinfo(pycurl.RESPONSE_CODE), curl.getinfo(pycurl.EFFECTIVE_URL)
-        # without a redirect, keep the caller's spelling of the URL (host case, IDN),
-        # libcurl adds the root path to a bare host
-        if final in (target, target + "/"):
-            final = url + final[len(target) :]
+        # without a redirect, keep the caller's spelling of the host (case, IDN)
+        if not curl.getinfo(pycurl.REDIRECT_COUNT):
+            final = get_base_url(url) + final[len(get_base_url(final)) :]
         resp = Response(bytes(bodybytes), status, final)
     except pycurl.error as err:
         # SSL-related error class, see https://curl.se/libcurl/c/libcurl-errors.html
