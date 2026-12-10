@@ -484,6 +484,12 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
     if tree is not None and check_flag is True and len(tree) < 2:
         LOGGER.error("parsed tree length: %s, wrong data type or not valid HTML", len(tree))
         tree = None
+    # content before <html> (e.g. PHP warnings) parses as a fragment: restore the page
+    if tree is not None:
+        parent = tree.getparent()
+        if parent is not None and parent.tag == "html":
+            tree.tag = "body"
+            tree = parent
     # repair a mis-nested implied head (flow content parsed into <head>)
     # and restore head metadata stranded in <body> after an early head closure
     if tree is not None:
