@@ -588,3 +588,23 @@ def test_baseline_discourse_invalid_posts_keeps_other_topics():
     doc = f'<html><body><div id="data-preloaded" data-preloaded="{preloaded}"></div></body></html>'
     _, result, _ = baseline(doc)
     assert post in result
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "<br />\n<b>Warning</b>: Undefined variable $x<br />\n",
+        "<div>x</div>",
+        "x <b>y</b>",
+    ],
+)
+def test_html2txt_content_before_html(prefix):
+    "Content before the <html> tag, e.g. PHP warnings, must not hide the page (#1211)."
+    page = "<html><head><title>Title</title></head><body><p>Body text</p></body></html>"
+    assert html2txt(prefix + page).endswith("Body text")
+    # controls: a regular page and an Atom feed are unchanged
+    assert html2txt(page).endswith("Body text")
+    feed = (
+        '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>t</title><entry><title>e</title></entry></feed>'
+    )
+    assert html2txt(feed) == ""

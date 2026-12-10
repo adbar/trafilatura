@@ -18,7 +18,7 @@ from pathlib import Path
 from lxml.etree import DTD, Element, SubElement, XMLParser, _Element, fromstring, tostring
 
 from .settings import INLINE_CARRIED, INLINE_CONSUMING, INLINE_FORMATTABLE, Document, Extractor
-from .utils import sanitize, sanitize_tree, text_chars_test
+from .utils import INVALID_XML_CHARS, is_preformatted, sanitize, sanitize_tree, text_chars_test
 
 LOGGER = logging.getLogger(__name__)
 PKG_VERSION = version("trafilatura")
@@ -254,14 +254,16 @@ def clean_attributes(tree: _Element) -> _Element:
     """Remove unnecessary attributes."""
     for elem in tree.iter("*"):
         if elem.tag in WITH_ATTRIBUTES:
-            for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS]:
+            for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS and (a, elem.tag) != ("start", "list")]:
                 elem.attrib.pop(attribute)
             continue
-        # keep the language hint of code blocks
-        language = elem.get("rend") if elem.tag == "code" else None
+        # keep the language hint of code blocks and the origin of preformatted text,
+        # except in list items whose text is flattened during extraction
+        keep = elem.tag == "code" or (is_preformatted(elem) and next(elem.iterancestors("item"), None) is None)
+        rend = elem.get("rend") if keep else None
         elem.attrib.clear()
-        if language:
-            elem.set("rend", language)
+        if rend:
+            elem.set("rend", rend)
     return tree
 
 
@@ -352,6 +354,9 @@ def check_tei(xmldoc: _Element, url: str | None) -> _Element:
             # TEI points to the image with url, src would be dropped below
             elem.set("url", elem.attrib.pop("src"))
         # check attributes
+        if elem.tag == "list":
+            # no start in TEI, drop it without a warning
+            elem.attrib.pop("start", None)
         for attribute in [a for a in elem.attrib if a not in TEI_VALID_ATTRS]:
             LOGGER.warning("not a valid TEI attribute, removing: %s in %s %s", attribute, elem.tag, url)
             elem.attrib.pop(attribute)
@@ -557,7 +562,8 @@ def _list_marker(item: _Element, include_formatting: bool = True, list_positions
     if include_formatting and parent is not None and parent.get("rend") == "ol":
         # Cache direct item numbers once per list, including those needed for nested markers.
         if item not in list_positions:
-            position = 1
+            # nested lists restart at 1 to interrupt their item text (CommonMark)
+            position = int(parent.get("start", "1")) if outer is None else 1
             for child in parent.iterchildren():
                 list_positions[child] = position
                 if child.tag == "item":
@@ -906,7 +912,10 @@ def _unescape_text(text: str) -> str:
     if "&" not in text:
         return text
     return _HTML_ENTITY_RE.sub(
-        lambda match: unescape(match[0]) if match[1].startswith("#") else html5.get(match[1], match[0]), text
+        lambda match: (
+            INVALID_XML_CHARS.sub("", unescape(match[0])) if match[1].startswith("#") else html5.get(match[1], match[0])
+        ),
+        text,
     )
 
 

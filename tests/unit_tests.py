@@ -1763,6 +1763,28 @@ def test_links_relative_to_base_without_page_url(head, expected):
     assert f"[Test link text.]({expected}) This part of the text has to be long enough." in result
 
 
+@pytest.mark.parametrize(
+    "href,expected",
+    [
+        ("javascript:void(0)", "Click [this] now."),
+        ("javascript:;", "Click [this] now."),
+        (" JavaScript:openWindow('x')", "Click [this] now."),
+        ("/page", "Click [this](https://example.org/page) now."),
+        ("mailto:info@example.org", "Click [this](mailto:info@example.org) now."),
+        ("https://example.org/javascript:x", "Click [this](https://example.org/javascript:x) now."),
+    ],
+)
+def test_links_javascript_target(href, expected):
+    "javascript: targets are dropped, the link text stays (#1203)."
+    text = "Some text for the article body. " * 10
+    htmlstring = f'<html><body><article><p>{text}</p><p>Click <a href="{href}">this</a> now.</p></article></body></html>'
+    result = extract(htmlstring, url="https://example.org/a", output_format="markdown", include_links=True)
+    assert result.splitlines()[-1] == expected
+    for fmt in ("xml", "html"):
+        result = extract(htmlstring, url="https://example.org/a", output_format=fmt, include_links=True)
+        assert ("javascript:" in result.lower()) == ("javascript:x" in href)
+
+
 def test_empty_anchor_keeps_heading_text():
     """An empty permalink anchor must not drop the heading text after it (#1024)."""
     paragraph = "Lorem ipsum dolor sit amet consectetur adipiscing elit. " * 5
@@ -4233,6 +4255,37 @@ def test_markdown_preformatted_not_quoted(body, expected):
     assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize("fmt", ["xml", "xmltei"])
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        pytest.param(
+            "<pre>Roses are red,\n  violets are blue.</pre>",
+            '<quote rend="pre">Roses are red,\n  violets are blue.</quote>',
+            id="pre-text",
+        ),
+        pytest.param(
+            "<pre>Roses are <b>red</b>,\n  violets are blue.</pre>",
+            '<quote rend="pre">Roses are <hi rend="#b">red</hi>,\n  violets are blue.</quote>',
+            id="pre-with-child",
+        ),
+        pytest.param(
+            "<ul><li><pre>Roses are red,\n  violets are blue.</pre></li></ul>",
+            "<quote>Roses are red, violets are blue.</quote>",
+            id="pre-in-item",
+        ),
+        pytest.param(
+            "<blockquote>Roses are red,\n  violets are blue.</blockquote>",
+            "<quote>Roses are red, violets are blue.</quote>",
+            id="blockquote",
+        ),
+    ],
+)
+def test_xml_preformatted_keeps_layout(fmt, body, expected):
+    "A <pre> that is not code keeps its line breaks and indentation in the XML and TEI outputs (#1206)."
+    assert expected in _extract_doc(body, output_format=fmt, include_formatting=True)
+
+
 def test_markdown_blockquote_nested():
     assert _md("<doc><quote><p>outer</p><quote><p>inner</p></quote></quote></doc>") == "> outer\n>\n> > inner"
 
@@ -4264,6 +4317,27 @@ def test_txt_blockquote_unmarked():
         pytest.param("<ul><li>a<ol><li>b</li></ol></li></ul>", "- a\n  1. b", id="A5-nested-ordered"),
         pytest.param("<ol><li>a<ol><li>b</li></ol></li><li>c</li></ol>", "1. a\n   1. b\n2. c", id="nested-in-ordered"),
         pytest.param("<ol><li>a<ul><li>b</li></ul></li></ol>", "1. a\n   - b", id="bullets-in-ordered"),
+        pytest.param('<ol start="3"><li>c</li><li>d</li></ol>', "3. c\n4. d", id="ordered-start"),
+        pytest.param('<ol start="0"><li>z</li></ol>', "0. z", id="ordered-start-zero"),
+        pytest.param('<ol start="9"><li>a<ul><li>b</li></ul></li></ol>', "9. a\n   - b", id="ordered-start-nested"),
+        pytest.param(
+            '<ol start="4"><li>a<ol start="7"><li>b</li></ol></li></ol>', "4. a\n   1. b", id="ordered-start-sublist"
+        ),
+        pytest.param('<list rend="ol" start="x"><item>a</item></list>', "1. a", id="ordered-start-raw-list"),
+        pytest.param('<ol start="x"><li>a</li></ol>', "1. a", id="ordered-start-invalid"),
+        pytest.param('<ol start="-2"><li>a</li></ol>', "1. a", id="ordered-start-negative"),
+        pytest.param('<ul start="3"><li>a</li></ul>', "- a", id="unordered-start-ignored"),
+        pytest.param('<list rend="ol" start="5"><item>a</item></list>', "5. a", id="ordered-start-raw-list-valid"),
+        pytest.param('<ol reversed start="5"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-reversed"),
+        pytest.param('<ol start="999999999"><li>a</li></ol>', "999999999. a", id="ordered-start-max"),
+        pytest.param('<ol start="999999999"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-too-large"),
+        pytest.param(
+            '<ol start="999999999"><div><li>a</li><li>b</li></div></ol>', "1. a\n2. b", id="ordered-start-too-large-wrapped"
+        ),
+        pytest.param('<ol start="3">Intro<li>a</li><li>b</li></ol>', "2. Intro\n3. a\n4. b", id="ordered-start-loose-text"),
+        pytest.param('<ol start="2">Intro<li>a</li></ol>', "1. Intro\n2. a", id="ordered-start-loose-text-two"),
+        pytest.param('<ol start="0">Intro<li>a</li></ol>', "0. Intro\n1. a", id="ordered-start-loose-text-zero"),
+        pytest.param("<ol>Intro<li>a</li></ol>", "1. Intro\n2. a", id="ordered-loose-text-default"),
         pytest.param(
             "<ol>" + "<li>x</li>" * 9 + "<li>ten<ul><li>b</li></ul></li></ol>",
             "\n".join(f"{i}. x" for i in range(1, 10)) + "\n10. ten\n    - b",
@@ -4309,6 +4383,7 @@ def test_txt_blockquote_unmarked():
             "> text\n>\n> ![img](x.jpg)",
             id="blockquote-image",
         ),
+        pytest.param("<blockquote><img src='x.jpg' alt='img'/></blockquote>", "> ![img](x.jpg)", id="blockquote-image-only"),
         pytest.param(
             "<ul><li><img src='/i.jpg' alt='a'></li><li>plain</li></ul>", "- ![a](/i.jpg)\n- plain", id="item-image-bullet"
         ),
@@ -5568,6 +5643,45 @@ def test_html_conversion():
     out = extract(doc, output_format="html", config=ZERO_CONFIG)
     assert "<ol>\n      <li>first</li>\n      <li>second</li>\n    </ol>" in out
 
+    # the start number of an ordered list is kept in XML and HTML, not in TEI
+    doc = '<html><body><article><p>Body text here.</p><ol start="3"><li>third</li><li>fourth</li></ol></article></body></html>'
+    assert '<list rend="ol" start="3">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="3">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+    assert "3. third\n4. fourth" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
+    tei = extract(doc, output_format="xmltei", config=ZERO_CONFIG)
+    assert '<list rend="ol">' in tei
+    assert "start=" not in tei
+    # a nested start is kept in XML and HTML, markdown restarts at 1
+    doc = '<html><body><article><p>Body text here.</p><ol start="4"><li>a<ol start="7"><li>b</li></ol></li></ol></article></body></html>'
+    assert '<list rend="ol" start="7">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="7">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+    assert "4. a\n   1. b" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
+    # a raw <list> keeps a valid start
+    doc = '<html><body><article><p>Body text here.</p><list rend="ol" start="5"><item>a</item></list></article></body></html>'
+    assert '<list rend="ol" start="5">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="5">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+
+
+def test_ordered_list_start_from_fallback(monkeypatch):
+    "The start number is validated for lists coming from readability too."
+    # an empty main extraction lets the fallback output win
+    monkeypatch.setattr(core, "extract_content", lambda tree, options: (etree.Element("body"), ""))
+    items = "".join(f"<li>Item number {i} with enough words to count as real text.</li>" for i in range(4))
+    for start, marker in (("3", "3. "), ("\u00b2", "1. "), ("x", "1. "), ("-2", "1. ")):
+        doc = f'<html><body><article><ol start="{start}">{items}</ol></article></body></html>'
+        markdown = extract(doc, output_format="markdown", config=ZERO_CONFIG)
+        assert markdown.startswith(marker)
+        html = extract(doc, output_format="html", config=ZERO_CONFIG)
+        assert ('<ol start="3">' in html) == (start == "3")
+        assert f'start="{start}"' not in html or start == "3"
+    # only lists keep a start attribute in XML
+    items = items.replace("<li>", '<li start="9">')
+    cells = "".join(f'<tr><td start="9">Cell number {i} with enough words to count as real text.</td></tr>' for i in range(4))
+    for content in (f'<ol start="3">{items}</ol>', f"<table>{cells}</table>"):
+        xml = extract(f"<html><body><article>{content}</article></body></html>", output_format="xml", config=ZERO_CONFIG)
+        assert ('start="3"' in xml) == content.startswith("<ol")
+        assert 'start="9"' not in xml
+
 
 @pytest.mark.parametrize("with_metadata", [False, True])
 def test_html_output_preserves_document(with_metadata):
@@ -5764,6 +5878,19 @@ def test_invalid_charref_pattern():
         INVALID_XML_CHARREFS.sub("", "&#9;&#10;&#13;&#32;&#039;&#x1F600;&#123;&#x10000;&#xFFFF0;&#1x")
         == "&#9;&#10;&#13;&#32;&#039;&#x1F600;&#123;&#x10000;&#xFFFF0;x"
     )
+
+
+def test_double_encoded_form_feed_does_not_crash_xmltotxt_or_extract():
+    body = etree.Element("body")
+    p = etree.SubElement(body, "p")
+    p.text = "Page 1 &#12; Page 2"
+    assert xml.xmltotxt(body, False) == "Page 1  Page 2"
+    text = "Some article text. " * 25
+    page = f"<html><body><article><p>{text}&amp;#12; more text.</p></article></body></html>"
+    for output_format in ("txt", "markdown", "json", "csv"):
+        result = extract(page, output_format=output_format)
+        assert result is not None
+        assert "more text." in result
 
 
 _TREE_FILLER = "Filler text. " * 30

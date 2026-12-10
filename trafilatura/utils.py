@@ -362,6 +362,46 @@ def fromstring_bytes(htmlobject: str) -> HtmlElement | None:
 # containers a parser may leave there; any other element child of <head> is
 # flow content that belongs in <body>
 HEAD_CONTENT_TAGS = {"base", "link", "meta", "noscript", "script", "style", "template", "title"}
+HEAD_METADATA_TAGS = {"base", "title"}
+
+
+def _is_head_metadata_element(child: HtmlElement) -> bool:
+    """Return whether a direct child of <body> belongs in <head> metadata."""
+    if not isinstance(child.tag, str) or "itemprop" in child.attrib:
+        return False
+    if child.tag == "link":
+        return child.get("rel") in ("canonical", "alternate")
+    return child.tag in HEAD_METADATA_TAGS or (child.tag == "meta" and child.get("content") is not None)
+
+
+def _restore_head_metadata(tree: HtmlElement) -> None:
+    """Move head metadata stranded in <body> back into <head>.
+
+    Void or flow elements (e.g. an early tracking pixel or <span> inside
+    <head>) close <head> in HTML parsing so subsequent <title>, <base>,
+    <meta content=...>, and canonical/alternate <link> tags land as direct
+    children of <body>. Move them back to <head> in document order, leaving
+    any tail text in <body> and skipping microdata elements with itemprop.
+    """
+    body = tree.find("body")
+    if body is None:
+        return
+    moved = [child for child in body if _is_head_metadata_element(child)]
+    if not moved:
+        return
+    head = tree.find("head")
+    if head is None:
+        head = tree.makeelement("head")
+        tree.insert(0, head)
+    for child in moved:
+        if child.tail:
+            prev = child.getprevious()
+            if prev is not None:
+                prev.tail = (prev.tail or "") + child.tail
+            else:
+                body.text = (body.text or "") + child.tail
+            child.tail = None
+        head.append(child)
 
 
 def _relocate_head_content(tree: HtmlElement) -> None:
@@ -444,9 +484,17 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
     if tree is not None and check_flag is True and len(tree) < 2:
         LOGGER.error("parsed tree length: %s, wrong data type or not valid HTML", len(tree))
         tree = None
+    # content before <html> (e.g. PHP warnings) parses as a fragment: restore the page
+    if tree is not None:
+        parent = tree.getparent()
+        if parent is not None and parent.tag == "html":
+            tree.tag = "body"
+            tree = parent
     # repair a mis-nested implied head (flow content parsed into <head>)
+    # and restore head metadata stranded in <body> after an early head closure
     if tree is not None:
         _relocate_head_content(tree)
+        _restore_head_metadata(tree)
     return tree
 
 
@@ -556,6 +604,11 @@ def sanitize(text: str, preserve_space: bool = False, trailing_space: bool = Fal
         return None
 
 
+def is_preformatted(elem: _Element) -> bool:
+    "Whether the element is a quote made from a <pre> that is not code, its layout matters."
+    return elem.tag == "quote" and elem.get("rend") == "pre"
+
+
 def sanitize_tree(tree: _Element) -> _Element:
     """Trims spaces, removes control characters and normalizes unicode"""
     for elem in tree.iter():
@@ -564,7 +617,12 @@ def sanitize_tree(tree: _Element) -> _Element:
 
         # preserve space if the element or its parent is a specific tag, or if the element has text and children
         # the last part is relevant for item elements with ref inside for example
-        preserve_space = elem.tag in SPACING_PROTECTED or parent_tag in SPACING_PROTECTED
+        preserve_space = (
+            elem.tag in SPACING_PROTECTED
+            or parent_tag in SPACING_PROTECTED
+            or is_preformatted(elem)
+            or (parent is not None and is_preformatted(parent))
+        )
         trailing_space = elem.tag in FORMATTING_PROTECTED or parent_tag in FORMATTING_PROTECTED or preserve_space
 
         # remove invalid attributes (copy: pop() during iteration)
