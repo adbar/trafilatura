@@ -558,7 +558,8 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: s
         status, final = curl.getinfo(pycurl.RESPONSE_CODE), curl.getinfo(pycurl.EFFECTIVE_URL)
         # without a redirect, keep the caller's spelling of the host (case, IDN)
         base = get_base_url(url)
-        if base and not curl.getinfo(pycurl.REDIRECT_COUNT):
+        # without a scheme, "host:port/path" can parse as scheme "host"
+        if base.startswith(("http://", "https://")) and not curl.getinfo(pycurl.REDIRECT_COUNT):
             final = base + final[len(get_base_url(final)) :]
         resp = Response(bytes(bodybytes), status, final)
     except pycurl.error as err:

@@ -675,7 +675,7 @@ def test_urllib_request_cert_error_not_retried(fallback, attempts, monkeypatch):
 
 @pytest.mark.parametrize("use_pycurl", BACKENDS)
 def test_backends_agree(use_pycurl, monkeypatch):
-    "GET percent-encodes URLs, honors Retry-After, returns the last 5xx and the caller's URL if not redirected."
+    "GET percent-encodes URLs, honors Retry-After, returns the last 5xx, keeps the caller's URL if not redirected and fails on too many redirects."
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -698,7 +698,11 @@ def test_backends_agree(use_pycurl, monkeypatch):
                 self.send_header("Retry-After", bad_retry_after[self.path])
             elif self.path == "/moved":
                 self.send_response(301)
-                self.send_header("Location", "/page")
+                # another spelling of the host
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/page")
+            elif self.path == "/loop":
+                self.send_response(301)
+                self.send_header("Location", "/loop")
             else:
                 self.send_response(200)
             self.send_header("Content-Length", "0")
@@ -731,7 +735,10 @@ def test_backends_agree(use_pycurl, monkeypatch):
         assert dl.fetch_response(url, config=config).url == url
         url = f"http://LOCALHOST:{server.server_port}"
         assert dl.fetch_response(url, config=config).url == url + "/"
-        assert dl.fetch_response(f"{base}/moved", config=config).url == f"{base}/page"
+        url = f"http://LOCALHOST:{server.server_port}/moved"
+        assert dl.fetch_response(url, config=config).url == f"{base}/page"
+        # a used-up redirect chain fails a GET
+        assert dl.fetch_response(f"{base}/loop", config=config) is None
     finally:
         server.shutdown()
         server.server_close()
@@ -746,7 +753,8 @@ def test_backends_agree(use_pycurl, monkeypatch):
         ("http://bücher.localhost:{}?", "http://bücher.localhost:{}/?"),
         ("http://LOCALHOST:{}?a=1", "http://LOCALHOST:{}/?a=1"),
         ("http://LOCALHOST:{}/sp ace?q=é", "http://LOCALHOST:{}/sp%20ace?q=%C3%A9"),
-        ("127.0.0.1:{}/a", "http://127.0.0.1:{}/a"),
+        # without a scheme, get_base_url returns "x.localhost://" (127.0.0.1 only on Python 3.10)
+        ("x.localhost:{}/a", "http://x.localhost:{}/a"),
     ],
 )
 def test_pycurl_keeps_host(url, expected, monkeypatch):
@@ -925,6 +933,21 @@ def test_pycurl_ssl_retry(monkeypatch):
     curl.perform.reset_mock()
     assert dl.fetch_response("https://ssl.example/", config=config) is None
     assert curl.perform.call_count == 1
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_ssl_fallback_keeps_method(method):
+    "The unverified retry sends the same method."
+    sent = []
+
+    def send(url, no_ssl, _config, sent_method):
+        sent.append((no_ssl, sent_method))
+        if not no_ssl:
+            raise dl._SSLRetryError("bad cert")
+        return Response(b"", 200, url)
+
+    assert dl._send_request(send, "https://ssl.example/", False, DEFAULT_CONFIG, method).status == 200
+    assert sent == [(False, method), (True, method)]
 
 
 @pytest.mark.parametrize("method, backoff", [("GET", [15, 30]), ("HEAD", [1, 2])])
