@@ -5,12 +5,14 @@ Unit tests for the metadata parts.
 import json
 import logging
 import sys
+from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 from lxml import html
 from lxml.etree import XPath
 
-from trafilatura import extract
+from trafilatura import bare_extraction, extract
 from trafilatura.metadata import (
     METANAME_AUTHOR,
     METANAME_DESCRIPTION,
@@ -1225,3 +1227,59 @@ LANG_LD = (
 def test_markup_language(page, expected):
     "The language declared in the markup fills the metadata, the text is not analyzed here (#1183)."
     assert extract_metadata(page).language == expected
+
+
+def test_extractor_date_params_fresh_max_date():
+    "Extractor.date_params leaves max_date unset so extraction uses the current day (#1209)."
+    page = (
+        '<html><head><title>Title</title><meta property="article:published_time" content="2025-03-10"/></head>'
+        f"<body><p>{'Some text for the article body. ' * 15}</p></body></html>"
+    )
+    with patch("trafilatura.settings.datetime") as clock:
+        clock.now.return_value = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        options = Extractor(with_metadata=True)
+        explicit = Extractor(with_metadata=True, date_params={"max_date": "2024-06-01"})
+
+    assert "max_date" not in options.date_params
+    doc = bare_extraction(page, options=options)
+    assert doc is not None
+    assert doc.date == "2025-03-10"
+    assert doc.filedate == datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+
+    ctrl = bare_extraction(page, options=explicit)
+    assert ctrl is not None
+    assert ctrl.date is None
+    assert ctrl.filedate == "2024-06-01"
+
+
+@pytest.mark.parametrize(
+    ("attr", "value"),
+    [
+        ("only_with_metadata", True),
+        ("url_blacklist", {"https://example.org/page"}),
+        ("author_blacklist", {"Jane Doe"}),
+        ("format", "xmltei"),
+    ],
+)
+def test_extractor_with_metadata_mutated_options(attr, value):
+    "Options set after Extractor creation update with_metadata and take effect (#1209)."
+    page = (
+        '<html><head><meta name="author" content="Jane Doe"/></head>'
+        f"<body><article><p>{'Some text for the article body. ' * 15}</p></article></body></html>"
+    )
+    url = "https://example.org/page"
+    options = Extractor()
+    assert options.with_metadata is False
+    setattr(options, attr, value)
+    assert options.with_metadata is True
+    if attr == "format":
+        tei = extract(page, url=url, options=options)
+        assert tei is not None
+        assert "<teiHeader>" in tei
+    else:
+        doc = bare_extraction(page, url=url, options=options)
+        if attr == "author_blacklist":
+            assert doc is not None
+            assert doc.author is None
+        else:
+            assert doc is None
