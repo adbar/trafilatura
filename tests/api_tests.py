@@ -5,9 +5,9 @@ Tests for the web API.
 import io
 import json
 import threading
+import urllib.error
 import urllib.request
 from unittest.mock import patch
-from wsgiref.simple_server import make_server
 from wsgiref.util import setup_testing_defaults
 
 import pytest
@@ -69,6 +69,7 @@ def test_extract_html():
         ({}, "url or htmldata required"),
         ({"htmldata": 1}, "must be strings"),
         ({"url": "not a url"}, "invalid URL"),
+        ({"url": "http://example.org/\ud800"}, "invalid URL"),
         ({"htmldata": HTML, "args": []}, "args must be"),
         ({"htmldata": HTML, "args": {"settingsfile": "/etc/passwd"}}, "unsupported argument: settingsfile"),
         ({"htmldata": HTML, "args": {"deduplicate": True}}, "unsupported argument: deduplicate"),
@@ -89,7 +90,7 @@ def test_bad_requests(body, message):
     assert message in response["error"]
 
 
-@pytest.mark.parametrize("length", ["", "abc", "-5", "²"])
+@pytest.mark.parametrize("length", ["", "abc", "-5", "²", "9" * 5000])
 def test_bad_content_length(length):
     _, _, response = call(api.create_app(), body=b"{}", CONTENT_LENGTH=length)
     assert response["error"].startswith("request body must be")
@@ -140,7 +141,7 @@ def test_extract_url():
     app = api.create_app()
     with (
         patch("trafilatura.api.fetch_url", return_value=HTML) as fetch,
-        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 102.5, 102.7, 103.0, 105.5]),
+        patch("trafilatura.api.time.monotonic", side_effect=[100.0, 102.0, 102.5, 102.7, 102.8, 103.0, 105.5]),
     ):
         status, _, body = call(app, body={"url": "https://example.org/a"})
         assert status == "200 OK"
@@ -148,9 +149,10 @@ def test_extract_url():
         # same host too soon, another host is fine, then the wait is over
         status, headers, _ = call(app, body={"url": "https://example.org/b"})
         assert (status, headers["Retry-After"]) == ("429 Too Many Requests", "3")
-        # case, scheme, port and a trailing dot do not make another host
+        # case, scheme, port, a trailing dot and subdomains do not make another host
         assert call(app, body={"url": "http://EXAMPLE.org:443/b"})[0] == "429 Too Many Requests"
         assert call(app, body={"url": "https://example.org./b"})[0] == "429 Too Many Requests"
+        assert call(app, body={"url": "https://www.example.org/b"})[0] == "429 Too Many Requests"
         assert call(app, body={"url": "https://example.com/"})[0] == "200 OK"
         assert call(app, body={"url": "https://example.org/c"})[0] == "200 OK"
         # HTML given with a URL: no download
@@ -161,18 +163,21 @@ def test_extract_url():
 
 
 def test_server_roundtrip(caplog):
-    server = make_server("127.0.0.1", 0, api._local_only(api.create_app()), api._Server, api._Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{server.server_port}/extract",
-        data=json.dumps({"htmldata": HTML}).encode(),
-        headers={"Content-Type": "application/json"},
-    )
+    server = api._make_server(0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url, data = f"http://127.0.0.1:{server.server_port}/extract", json.dumps({"htmldata": HTML}).encode()
+    headers = {"Content-Type": "application/json"}
     try:
+        request = urllib.request.Request(url, data, headers)
         with caplog.at_level("INFO", logger="trafilatura.api"), urllib.request.urlopen(request, timeout=10) as response:
             assert response.headers["Content-Type"] == "application/json"
             assert json.loads(response.read())["result"].startswith("A sentence long enough")
+        # the served app checks the Host header
+        request = urllib.request.Request(url, data, headers | {"Host": "evil.example"})
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(request, timeout=10)
+        assert err.value.code == 403
+        err.value.close()
     finally:
         server.shutdown()
         server.server_close()
@@ -180,11 +185,7 @@ def test_server_roundtrip(caplog):
 
 
 def test_serve(capsys):
-    with (
-        patch.object(api._Server, "serve_forever", side_effect=KeyboardInterrupt) as serve_forever,
-        patch("trafilatura.api._local_only", wraps=api._local_only) as local_only,
-    ):
+    with patch.object(api._Server, "serve_forever", side_effect=KeyboardInterrupt) as serve_forever:
         api.serve(0)
     serve_forever.assert_called_once()
-    local_only.assert_called_once()
     assert "Serving on http://127.0.0.1:" in capsys.readouterr().err

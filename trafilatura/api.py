@@ -12,10 +12,9 @@ from collections.abc import Iterable
 from contextlib import suppress
 from socketserver import ThreadingMixIn
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
-from courlan import get_base_url
+from courlan import extract_domain, get_base_url
 from lxml.etree import XPathError
 
 from .core import extract
@@ -59,7 +58,8 @@ def _respond(start_response: "StartResponse", status: str, body: dict[str, Any],
 def _parse_request(environ: "WSGIEnvironment", max_size: int) -> tuple[dict[str, Any], str]:
     "Return the request payload and an error message for the caller, empty if the request is valid."
     header = environ.get("CONTENT_LENGTH", "")
-    length = int(header) if header.isdecimal() else 0
+    # int() refuses more than 4300 digits
+    length = int(header) if header.isdecimal() and len(header) <= 20 else 0
     if not 0 < length <= max_size:
         return {}, f"request body must be between 1 and {max_size} bytes"
     try:
@@ -73,7 +73,8 @@ def _parse_request(environ: "WSGIEnvironment", max_size: int) -> tuple[dict[str,
         return {}, "url or htmldata required"
     if not all(isinstance(value, str | None) for value in (url, html)):
         return {}, "url and htmldata must be strings"
-    if url is not None and not get_base_url(url):
+    # lone surrogates cannot be encoded for the download
+    if url is not None and (not get_base_url(url) or any("\ud800" <= c <= "\udfff" for c in url)):
         return {}, f"invalid URL: {url}"
     if not isinstance(args, dict):
         return {}, "args must be a JSON object"
@@ -127,7 +128,7 @@ def create_app(config_file: str | None = None) -> "WSGIApplication":
 
         # without HTML, the URL is set
         if html is None:
-            wait = wait_time((urlsplit(payload["url"]).hostname or "").rstrip("."))
+            wait = wait_time(extract_domain(payload["url"], fast=True) or "")
             if wait:
                 retry = ("Retry-After", str(math.ceil(wait)))
                 return _respond(start_response, "429 Too Many Requests", {"error": "host contacted too recently"}, retry)
@@ -171,11 +172,12 @@ class _Handler(WSGIRequestHandler):
         LOGGER.info("%s - %s", self.address_string(), format % args)
 
 
+def _make_server(port: int, config_file: str | None = None) -> _Server:
+    return make_server("127.0.0.1", port, _local_only(create_app(config_file)), _Server, _Handler)
+
+
 def serve(port: int, config_file: str | None = None) -> None:
     "Serve the app on localhost until interrupted."
-    with (
-        make_server("127.0.0.1", port, _local_only(create_app(config_file)), _Server, _Handler) as server,
-        suppress(KeyboardInterrupt),
-    ):
+    with _make_server(port, config_file) as server, suppress(KeyboardInterrupt):
         print(f"Serving on http://127.0.0.1:{server.server_port}, press Ctrl+C to stop", file=sys.stderr)  # noqa: T201 (once bound)
         server.serve_forever()
