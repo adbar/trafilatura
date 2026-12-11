@@ -254,7 +254,7 @@ def test_lrucache_threads():
     interval = sys.getswitchinterval()
     sys.setswitchinterval(1e-6)  # switch threads often so that a missing lock shows
     try:
-        threads = [threading.Thread(target=work) for _ in range(threads_count)]
+        threads = [threading.Thread(target=work, daemon=True) for _ in range(threads_count)]
         for thread in threads:
             thread.start()
         for thread in threads:
