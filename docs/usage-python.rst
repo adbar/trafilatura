@@ -153,7 +153,7 @@ Customize the extraction process by including or excluding specific HTML element
    ``include_formatting=True``
         Keep structural elements related to formatting (``<b>``/``<strong>``, ``<i>``/``<emph>`` etc.)
    ``include_links=True``
-        Keep link targets (in ``href="..."``)
+        Keep link targets (in ``href="..."``; pass ``include_links="reference"`` for numbered links)
    ``include_images=True``
         Keep track of images along with their targets (``<img>`` attributes: alt, src, title), also from lazy-loading attributes, ``srcset``, ``<picture>`` and ``<noscript>``
 
