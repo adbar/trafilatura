@@ -109,6 +109,13 @@ all = [
     "urllib3[socks] >= 2.8.0",
     # stdlib compression.zstd backport, same detection as urllib3, self-retires with 3.14
     "backports.zstd >= 1.7.0; python_version < '3.14'",
+    "trafilatura[documents]",
+]
+# PDF, office documents and EPUB converted by docling, see trafilatura/documents.py
+documents = [
+    "docling-slim[format-pdf-docling,format-office,format-opendocument] >= 2.156.0",
+    # EPUB backend
+    "defusedxml >= 0.7.1",
 ]
 # Benchmark deps for tests/evaluate.py, which skips the competitors it cannot import.
 eval = [
