@@ -157,7 +157,8 @@ URL_BLACKLIST_REGEX = re.compile(r"^https?://|/+$")
 # Regex to check image file extensions
 IMAGE_EXTENSION = re.compile(r"\S\.(avif|bmp|gif|hei[cf]|jpe?g|png|webp)(\b|$)", re.IGNORECASE)
 
-FORMATTING_PROTECTED = {"cell", "head", "hi", "item", "p", "quote", "ref", "td"}
+# "ab" is a heading in TEI output
+FORMATTING_PROTECTED = {"ab", "cell", "head", "hi", "item", "p", "quote", "ref", "td"}
 SPACING_PROTECTED = {"code", "pre"}
 
 # https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Language

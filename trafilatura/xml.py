@@ -1137,7 +1137,9 @@ def _handle_unwanted_tails(element: _Element) -> None:
 def _tei_handle_complex_head(element: _Element) -> _Element:
     "Convert certain child elements to <ab> and <lb>."
     new_element = Element("ab", attrib=element.attrib)
-    new_element.text = element.text.strip() if element.text else None
+    # a <p> child starts a new line below, the space before an inline child separates two words
+    text = element.text or ""
+    new_element.text = (text.strip() if element[0].tag == "p" else text.lstrip()) or None
     for child in element.iterchildren():
         if child.tag == "p":
             if len(new_element) > 0 or new_element.text:
