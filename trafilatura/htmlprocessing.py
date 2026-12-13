@@ -419,7 +419,7 @@ def convert_line_numbered_code(table: _Element) -> None:
     numbers, code_cell = cells
     # the first cell only holds consecutive line numbers, one per code line
     nums = " ".join(numbers.itertext()).split()
-    if not nums or not all(n.isdigit() for n in nums) or nums != [str(int(nums[0]) + i) for i in range(len(nums))]:
+    if not nums or not nums[0].isdecimal() or nums != [str(int(nums[0]) + i) for i in range(len(nums))]:
         return
     pre = code_cell.find(".//pre")
     if pre is not None:

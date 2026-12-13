@@ -4821,6 +4821,8 @@ print(os.getcwd())</code></code></pre></div>"""
         # data tables stay tables
         ("<table><tr><td>1</td><td><p>Step one</p><p>Step two</p></td></tr></table>", "| 1 |"),
         ("<table><tr><td>1</td><td>Alice</td></tr><tr><td>2</td><td>Bob</td></tr></table>", "| 2 | Bob |"),
+        # superscript digits are not line numbers and must not break the extraction
+        ("<table><tr><td>²</td><td><p>Note</p></td></tr></table>", "| ² | Note |"),
     ],
 )
 def test_line_numbered_code_tables(table, expected):
