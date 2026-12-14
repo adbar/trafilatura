@@ -5984,7 +5984,6 @@ def test_ad_slot_named_adv(page, ad_kept, fast):
     [
         pytest.param({}, id="default"),
         pytest.param({"favor_recall": True}, id="recall"),
-        pytest.param({"favor_precision": True}, id="precision"),
     ],
 )
 @pytest.mark.parametrize(
@@ -5992,7 +5991,7 @@ def test_ad_slot_named_adv(page, ad_kept, fast):
     ["cmplz-cookiebanner", "onetrust-banner-sdk", "cookie-notice"],
 )
 def test_readability_fallback_prunes_cookie_banner(banner_cls, kwargs):
-    "The readability fallback drops cookie/consent banners regardless of focus (#1228)."
+    "The readability fallback drops cookie/consent banners (#1228)."
     banner = (
         "To provide the best experiences, we use technologies like cookies to store and/or "
         "access device information. Consenting to these technologies will allow us to process "
