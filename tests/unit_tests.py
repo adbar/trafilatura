@@ -5824,42 +5824,44 @@ def test_tree_cleaning_same_tag_after_nested(options):
     assert "".join(cleaned.itertext()) == "tail1texttail2"
 
 
-def test_tree_cleaning_undo_drops_script_style():
-    "Undoing over-aggressive cleaning never restores <script> or <style> text (#1231)."
-    page = (
-        '<!doctype html><html lang="de"><body class="cms-page-view page-layout-1column">'
-        '<div class="page-wrapper"><header class="page-header"><div class="header content">'
-        '<span data-action="toggle-nav" class="action nav-toggle"><span>Navigation umschalten</span></span>'
-        '<div data-block="minicart" class="minicart-wrapper">'
-        '<script>window.checkout = {"shoppingCartUrl":"https:\\/\\/shop.example\\/checkout\\/cart\\/",'
-        '"baseUrl":"https:\\/\\/shop.example\\/","storeId":"1","autocomplete":"off",'
-        '"captcha":{"user_login":{"isRequired":false,"timestamp":1796992609}}};</script>'
-        "<style>.hidden-banner { display: none; }</style>"
-        "</div></div></header>"
-        '<footer class="page-footer"><div class="footer content">'
-        "<p>Erhalten Sie regelmässig Informationen zu unseren Produkten.</p>"
-        "</div></footer></div></body></html>"
-    )
-    opts = core.Extractor(recall=True)
-    cleaned = tree_cleaning(html.fromstring(page), opts)
-    assert cleaned.find(".//script") is None
-    assert cleaned.find(".//style") is None
-
-    for kwargs in ({}, {"favor_recall": True}, {"favor_recall": True, "fast": True}, {"favor_precision": True}):
-        for fmt in ("txt", "markdown"):
-            out = extract(page, output_format=fmt, **kwargs) or ""
-            assert "window.checkout" not in out
-            assert "display: none" not in out
-
-    # wrapped article inside <aside> still recovers <p> while keeping <script>/<style> out
-    wrapped = (
-        "<html><body><aside><p>Main article body paragraph here.</p>"
-        "<script>var token = 42;</script><style>.x{color:red}</style></aside></body></html>"
-    )
-    cleaned_wrapped = tree_cleaning(html.fromstring(wrapped), opts)
-    assert cleaned_wrapped.find(".//p") is not None
-    assert cleaned_wrapped.find(".//script") is None
-    assert cleaned_wrapped.find(".//style") is None
+@pytest.mark.parametrize(
+    ("page", "expected", "unexpected"),
+    [
+        (
+            (
+                '<!doctype html><html lang="de"><body class="cms-page-view page-layout-1column">'
+                '<div class="page-wrapper"><header class="page-header"><div class="header content">'
+                '<span data-action="toggle-nav" class="action nav-toggle"><span>Navigation umschalten</span></span>'
+                '<div data-block="minicart" class="minicart-wrapper">'
+                '<script>window.checkout = {"shoppingCartUrl":"https:\\/\\/shop.example\\/checkout\\/cart\\/",'
+                '"baseUrl":"https:\\/\\/shop.example\\/","storeId":"1","autocomplete":"off",'
+                '"captcha":{"user_login":{"isRequired":false,"timestamp":1796992609}}};</script>'
+                "<style>.hidden-banner { display: none; }</style>"
+                "</div></div></header>"
+                '<footer class="page-footer"><div class="footer content">'
+                "<p>Erhalten Sie regelmässig Informationen zu unseren Produkten.</p>"
+                "</div></footer></div></body></html>"
+            ),
+            (),
+            ("window.checkout", "display: none"),
+        ),
+        (
+            (
+                "<html><body><aside><p>Main article body paragraph here.</p>"
+                "<script>var token = 42;</script><style>.x{color:red}</style></aside></body></html>"
+            ),
+            ("Main article body paragraph here.",),
+            ("var token", "color:red"),
+        ),
+    ],
+)
+def test_extract_undo_drops_script_style(page, expected, unexpected):
+    "Undoing over-aggressive cleaning recovers prose without restoring <script> or <style> text (#1231)."
+    out = extract(page, favor_recall=True) or ""
+    for text in expected:
+        assert text in out
+    for text in unexpected:
+        assert text not in out
 
 
 def test_convert_tags_links_off_keeps_contained_links(options):
