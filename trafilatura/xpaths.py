@@ -301,45 +301,54 @@ _DISCARD_TAGS = ("div", "item", "list", "p", "section", "span")
 _DISCARD_COOKIE_RE = re.compile(_alt(_CONSENT_ID_CLASS_TOKENS))
 _DISCARD_ID_RE = re.compile(_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_ID_TOKENS))
 _DISCARD_CLASS_RE = re.compile(_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_CLASS_TOKENS))
-_HIDDEN_ID_STYLE_RE = re.compile("hidden")
-_HIDDEN_ID_RE = re.compile("reader-comments|akismet")
 _HIDDEN_CLASS_RE = re.compile(
     "^hide-|comments-title|nocomments|-reply-|message|akismet|suggest-links|-hide-|hide-print| hidden| hide|noprint|notloaded"
 )
 
 
-def _first_value(attrib: Any, first: str, second: str) -> str | None:
+def _first_of(elem: HtmlElement, first: str, first_value: str | None, second: str, second_value: str | None) -> str | None:
     "The value XPath gives to @first|@second: that of whichever attribute comes first in the source."
-    for name, value in attrib.items():
-        if name in (first, second):
-            return str(value)
-    return None
+    if first_value is None or second_value is None:
+        return first_value if second_value is None else second_value
+    for name in elem.keys():
+        if name == first:
+            return first_value
+        if name == second:
+            return second_value
+    return None  # unreachable: both attributes are present
 
 
 # The two expressions below run on every element of every page. Written as XPath, each re:test()
 # is a Python callback per element; testing the attributes in Python selects the same elements in
-# about half the time. Same rules as the former XPath, noted next to each condition.
+# a fraction of the time. Class values repeat within a page, so their verdicts are cached per call.
 def _discard_boilerplate(tree: HtmlElement) -> list[HtmlElement]:
     "Navigation, ads, share bars, footers and the like: .//*[self::div or ... or self::span][...]"
     found = []
+    class_verdicts: dict[str, bool] = {}
     for elem in tree.iterdescendants(_DISCARD_TAGS):
-        attrib = elem.attrib
-        if not attrib:
+        elem_id, elem_class = elem.get("id"), elem.get("class")
+        if elem_class is not None:
+            verdict = class_verdicts.get(elem_class)
+            if verdict is None:
+                verdict = class_verdicts[elem_class] = bool(_DISCARD_CLASS_RE.search(elem_class))
+            if verdict:
+                found.append(elem)
+                continue
+        if elem_id is not None and _DISCARD_ID_RE.search(elem_id):
+            found.append(elem)
             continue
-        elem_id, elem_class = attrib.get("id"), attrib.get("class")
-        role, component = attrib.get("role"), attrib.get("data-component")
+        role = elem.get("role")
+        component = elem.get("data-component")
         if (
-            "data-lp-replacement-content" in attrib
+            elem.get("data-lp-replacement-content") is not None
             # contains(translate(@role, 'N', 'n'), 'nav')
             or (role is not None and "nav" in role.replace("N", "n"))
             or (component is not None and "MostPopularStories" in component)
-            # re:test(@id|@class, ...): only the attribute written first, see the note above
+            # re:test(@id|@class, 'cookie'): only the attribute written first, see the note above
             or (
                 (elem_id is not None or elem_class is not None)
-                and bool(_DISCARD_COOKIE_RE.search(_first_value(attrib, "id", "class") or ""))
+                and _DISCARD_COOKIE_RE.search(_first_of(elem, "id", elem_id, "class", elem_class) or "")
             )
-            or (elem_id is not None and bool(_DISCARD_ID_RE.search(elem_id)))
-            or (elem_class is not None and bool(_DISCARD_CLASS_RE.search(elem_class)))
         ):
             found.append(elem)
     return found
@@ -348,26 +357,25 @@ def _discard_boilerplate(tree: HtmlElement) -> list[HtmlElement]:
 def _discard_hidden(tree: HtmlElement) -> list[HtmlElement]:
     "Hidden elements and comment leftovers: .//*[...] on any element"
     found = []
-    for elem in tree.iterdescendants():
-        if not isinstance(elem.tag, str):  # comments and processing instructions
-            continue
-        attrib = elem.attrib
-        if not attrib:
-            continue
-        elem_id, elem_class, style = attrib.get("id"), attrib.get("class"), attrib.get("style")
+    class_verdicts: dict[str, bool] = {}
+    for elem in tree.iterdescendants("*"):
+        elem_class = elem.get("class")
+        if elem_class is not None:
+            verdict = class_verdicts.get(elem_class)
+            if verdict is None:
+                verdict = class_verdicts[elem_class] = bool(_HIDDEN_CLASS_RE.search(elem_class))
+            if verdict:
+                found.append(elem)
+                continue
+        elem_id, style = elem.get("id"), elem.get("style")
         if (
-            elem_class == "comments-title"
             # starts-with(@id|@class, 'reply-')
-            or (_first_value(attrib, "id", "class") or "").startswith("reply-")
+            (_first_of(elem, "id", elem_id, "class", elem_class) or "").startswith("reply-")
             # re:test(@id|@style, 'hidden')
-            or (
-                (elem_id is not None or style is not None)
-                and bool(_HIDDEN_ID_STYLE_RE.search(_first_value(attrib, "id", "style") or ""))
-            )
+            or "hidden" in (_first_of(elem, "id", elem_id, "style", style) or "")
             or (style is not None and ("display:none" in style or "display: none" in style))
-            or (elem_id is not None and bool(_HIDDEN_ID_RE.search(elem_id)))
-            or (elem_class is not None and bool(_HIDDEN_CLASS_RE.search(elem_class)))
-            or attrib.get("aria-hidden") == "true"
+            or (elem_id is not None and ("reader-comments" in elem_id or "akismet" in elem_id))
+            or elem.get("aria-hidden") == "true"
         ):
             found.append(elem)
     return found
