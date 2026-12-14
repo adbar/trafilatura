@@ -599,12 +599,6 @@ def _md_link(text: str, url: str | None, image: bool = False) -> str:
     return f"{prefix}[{esc}]({_md_dest(url)})"
 
 
-def _md_ref_link(text: str, number: int) -> str:
-    "Format a numbered Markdown reference link `[text][n]` with escaped brackets."
-    esc = _UNESCAPED_BRACKET_RE.sub(lambda m: m[1] or f"\\{m[3]}", text)
-    return f"[{esc}][{number}]"
-
-
 def _consumes_inline_children(element: _Element) -> bool:
     "Whether replace_element_text emits this element's children inline (vs. process_element recursion)."
     return element.tag in INLINE_CONSUMING and len(element) > 0
@@ -739,7 +733,9 @@ def replace_element_text(
             if not target:
                 LOGGER.warning("missing link attribute: %s %s'", elem_text, element.attrib)
             if references is not None:
-                link_text = _md_ref_link(stripped, references[target]) if target and target in references else stripped
+                link_text = (
+                    f"{_md_link(stripped, None)}[{references.setdefault(target, len(references) + 1)}]" if target else stripped
+                )
             else:
                 link_text = _md_link(stripped, target or None)
             elem_text = elem_text.replace(stripped, link_text, 1)
@@ -950,7 +946,7 @@ def xmltotxt(xmloutput: _Element | None, include_formatting: bool, references: d
     Args:
         xmloutput: Internal XML tree of an extraction.
         include_formatting: Render headings and text formatting as Markdown.
-        references: Optional URL-to-number map populated before rendering to emit reference links.
+        references: Optional URL-to-number map populated during rendering to emit reference links.
     """
     if xmloutput is None:
         return ""
@@ -974,18 +970,14 @@ def xmltotxt(xmloutput: _Element | None, include_formatting: bool, references: d
         _collapse_emphasis(xmloutput)
         _merge_adjacent_hi(xmloutput)
         _strip_block_whitespace(xmloutput)
-    if references is not None:
-        for element in xmloutput.iter("ref"):
-            target = element.get("target")
-            if (
-                target
-                and target not in references
-                and ("".join(element.itertext()).strip() or element.find(".//graphic") is not None)
-            ):
-                references[target] = len(references) + 1
     process_element(xmloutput, returnlist, include_formatting, references=references)
 
     return sanitize("".join(returnlist), True) or ""
+
+
+def format_references(references: dict[str, int]) -> str:
+    "Format numbered Markdown reference link definitions."
+    return "\n".join(f"[{num}]: {_md_dest(url)}" for url, num in references.items())
 
 
 def xmltocsv(document: Document, include_formatting: bool, *, delim: str = "\t", null: str = "null") -> str:

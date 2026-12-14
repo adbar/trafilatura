@@ -40,10 +40,10 @@ from .utils import (
 )
 from .xml import (
     META_ATTRIBUTES,
-    _md_dest,
     build_json_output,
     control_xml_output,
     delete_element,
+    format_references,
     keeps_empty,
     xmltocsv,
     xmltotxt,
@@ -130,7 +130,7 @@ def determine_returnstring(document: Document, options: Extractor) -> str:
                 f"{returnstring}\n{xmltotxt(document.commentsbody, options.formatting, references=references)}".strip()
             )
         if references:
-            defs = "\n".join(f"[{num}]: {_md_dest(url)}" for url, num in references.items())
+            defs = format_references(references)
             returnstring = f"{returnstring}\n\n{defs}" if returnstring else defs
     # normalize Unicode format (defaults to NFC)
     return normalize_unicode(returnstring)

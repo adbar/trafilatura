@@ -1806,6 +1806,21 @@ def test_links_reference_preserves_inline_and_validates():
             extract(doc, include_links=bad, config=ZERO_CONFIG)
 
 
+def test_links_reference_block_wrapper():
+    "Block-wrapping links that do not render are skipped without consuming reference numbers."
+    doc = (
+        "<html><body><article>"
+        '<p>Read the <a href="https://a.org/">first link</a> here.</p>'
+        '<a href="https://b.org/"><p><b>Book a demo</b> to see the platform.</p></a>'
+        '<p>Read the <a href="https://c.org/">third link</a> here.</p>'
+        "</article></body></html>"
+    )
+    result = extract(doc, output_format="markdown", include_links="reference", config=ZERO_CONFIG)
+    assert result == (
+        "Read the [first link][1] here.\n\n\nRead the [third link][2] here.\n\n[1]: https://a.org/\n[2]: https://c.org/"
+    )
+
+
 def test_empty_anchor_keeps_heading_text():
     """An empty permalink anchor must not drop the heading text after it (#1024)."""
     paragraph = "Lorem ipsum dolor sit amet consectetur adipiscing elit. " * 5
