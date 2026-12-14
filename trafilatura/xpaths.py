@@ -310,12 +310,8 @@ def _first_of(elem: HtmlElement, first: str, first_value: str | None, second: st
     "The value XPath gives to @first|@second: that of whichever attribute comes first in the source."
     if first_value is None or second_value is None:
         return first_value if second_value is None else second_value
-    for name in elem.keys():
-        if name == first:
-            return first_value
-        if name == second:
-            return second_value
-    return None  # unreachable: both attributes are present
+    names = elem.keys()
+    return first_value if names.index(first) < names.index(second) else second_value
 
 
 # The two expressions below run on every element of every page. Written as XPath, each re:test()
