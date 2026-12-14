@@ -107,9 +107,10 @@ def determine_returnstring(document: Document, options: Extractor) -> str:
     else:
         header = ""
         if options.with_metadata:
-            # categories/tags are lists, their repr is a valid flow sequence
+            # categories/tags are lists: a JSON array is a valid flow sequence, their repr is not
+            # if a value holds a backslash or both kinds of quotes
             fields = "".join(
-                f"{attr}: {_yaml_scalar(value) if isinstance(value, str) else value}\n"
+                f"{attr}: {_yaml_scalar(value) if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}\n"
                 for attr in META_ATTRIBUTES
                 if (value := getattr(document, attr))
             )

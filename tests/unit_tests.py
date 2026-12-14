@@ -1005,6 +1005,26 @@ def test_markdown_metadata_yaml_safe():
     assert 'title: "COP30: a beginner’s guide"' in result
 
 
+@pytest.mark.parametrize(
+    "content,category",
+    [
+        ("Women's &quot;health&quot;", 'Women\'s "health"'),
+        ("C:\\Temp", "C:\\Temp"),
+        ("Editor's picks", "Editor's picks"),
+    ],
+)
+def test_markdown_metadata_yaml_lists(content, category):
+    "Categories in the Markdown header form a flow sequence that keeps their values."
+    my_html = (
+        f'<html><head><title>T</title><meta property="article:section" content="{content}"/></head>'
+        "<body><article><p>Some body text with enough words to be extracted.</p></article></body></html>"
+    )
+    result = extract(my_html, output_format="markdown", config=ZERO_CONFIG, with_metadata=True)
+    line = next(line for line in result.splitlines() if line.startswith("categories: "))
+    # JSON is valid YAML: the double-quoted scalars parse the same way in both
+    assert json.loads(line.removeprefix("categories: ")) == [category]
+
+
 def test_yoast_faq_block():
     "Yoast FAQ block questions are bold but act as headers and must be kept (issue #471)."
     # a long lead paragraph keeps <div> out of the potential tags, as on the reported page
