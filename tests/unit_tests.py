@@ -2751,6 +2751,25 @@ def test_overall_discard_matches_both_attributes():
     assert not discarded('class="hidden-x" id="cookieBanner"')  # cookie exception: class-first protects
 
 
+def test_overall_discard_attribute_rules():
+    "regression: the discard rules keep their former XPath semantics (written in Python for speed): \
+    @id|@class and @id|@style test only the attribute written first, @role is matched after \
+    translate(@role, 'N', 'n'), and the boilerplate rule only applies to div, p, section, span etc."
+    discarded = partial(_xpath_hits, xp.OVERALL_DISCARD_XPATH)
+    assert discarded('class="reply-box" id="x"')  # starts-with(@id|@class, 'reply-')
+    assert not discarded('id="x" class="reply-box"')
+    assert discarded('id="hidden-box" style="color:red"')  # re:test(@id|@style, 'hidden')
+    assert not discarded('style="color:red" id="hidden-box"')
+    assert discarded('style="display: none"')
+    assert discarded('aria-hidden="true"')
+    assert discarded('role="mainNav"')
+    assert not discarded('role="mainNav"', tag="article")
+    assert discarded('class="sidebar"', tag="section")
+    assert not discarded('class="sidebar"', tag="article")
+    root = etree.fromstring("<html><body><!-- c --><?pi x?><div class='footer'><p>t</p></div></body></html>")
+    assert [e.get("class") for f in xp.OVERALL_DISCARD_XPATH for e in f(root)] == ["footer"]
+
+
 def test_xpath_alt_rejects_empty_group():
     "regression: the concept-token composer _alt() must refuse an empty group -- '' would make \
     re:test(@id|@class, '') match every element (a sole-token removal would silently over-discard). \
