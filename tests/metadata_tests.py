@@ -1310,6 +1310,7 @@ def test_extractor_date_params_fresh_max_date():
 @pytest.mark.parametrize(
     ("attr", "value"),
     [
+        ("with_metadata", True),
         ("only_with_metadata", True),
         ("url_blacklist", {"https://example.org/page"}),
         ("author_blacklist", {"Jane Doe"}),
@@ -1336,5 +1337,8 @@ def test_extractor_with_metadata_mutated_options(attr, value):
         if attr == "author_blacklist":
             assert doc is not None
             assert doc.author is None
+        elif attr == "with_metadata":
+            assert doc is not None
+            assert doc.author == "Jane Doe"
         else:
             assert doc is None
