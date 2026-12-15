@@ -4133,6 +4133,39 @@ _ARTICLE_PARAGRAPHS = "".join(
 
 
 @pytest.mark.parametrize("fast", [False, True], ids=["full", "fast"])
+@pytest.mark.parametrize(
+    ("cls", "boilerplate"),
+    [
+        ("c-article-detail-card js-adchecker-screen is-hidden", "<h2>Ads are disabled</h2><p>Please allow ads.</p>"),
+        ("c-article-detail-card js-adchecker-screen", "<h2>Ads are disabled</h2><p>Please allow ads.</p>"),
+        ("adblock-notice", "<p>Please allow ads.</p>"),
+        (
+            "siu-preferred-source",
+            (
+                '<p>Follow this publication on Google.</p><a href="https://google.com/preferences/source?q=example.org">'
+                "Add as preferred source</a>"
+            ),
+        ),
+    ],
+    ids=["hidden-adchecker", "adchecker", "adblock", "preferred-source"],
+)
+def test_adblock_notices_and_preferred_source_discarded(cls, boilerplate, fast):
+    first = (
+        "The report describes how residents prepared for the opening of a new public park. "
+        "Volunteers from three nearby schools spent the spring planting trees along the paths."
+    )
+    second = (
+        "The park will open on Saturday and will include walking paths and a playground. "
+        "The town council will ask visitors for feedback before starting work on the next section."
+    )
+    doc = (
+        f'<html><body><article><p class="reading is-hidden-print adblock-analysis preferred-source-analysis">{first}</p>'
+        f'<div class="{cls}">{boilerplate}</div><p>{second}</p></article></body></html>'
+    )
+    assert extract(doc, fast=fast) == f"{first}\n{second}"
+
+
+@pytest.mark.parametrize("fast", [False, True], ids=["full", "fast"])
 def test_div_text_comments_captured(fast):
     "comments written straight into divs (no p/list markup inside the comment) went to the main \
     text: extract_comments found no candidate and left the whole thread in the body. User, date \

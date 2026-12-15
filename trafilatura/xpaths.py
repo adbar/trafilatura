@@ -231,6 +231,7 @@ _AD_CLASS_TOKENS = (
     "dfp[Aa]d",
     # the class "adv" alone: "advert-placement" wrappers hold the story between their slots
     "(?:^| )adv(?:$| )",
+    r"(?:^|\s)(?:js-)?(?:ad-?block|adchecker)(?:-notice|-screen)?(?:\s|$)",
     "outbrain",
     "taboola",
     "criteo",
@@ -257,7 +258,7 @@ _UI_META_CLASS_TOKENS = (
     "viewport",
     "overlay",
 )
-_MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred")
+_MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred", r"(?:^|\s)(?:siu-)?preferred-source(?:\s|$)")
 _MEDIA_CLASS_TOKENS = ("video-js", "[Nn]ow[-_][Pp]laying|NowPlaying")
 _LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", r"\byin", "zlylin", "nfoline", "[_-]dayin")
 
