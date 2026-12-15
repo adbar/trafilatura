@@ -738,7 +738,7 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
         potential_tags.update(["table", "td", "th", "tr"])
     if options.images is True:
         potential_tags.add("graphic")
-    if options.links is True:
+    if options.links:
         potential_tags.add("ref")
     result_body = Element("body")
     # iterate
