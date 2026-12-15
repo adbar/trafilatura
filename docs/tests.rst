@@ -146,8 +146,8 @@ External benchmarks
 
 Each benchmark comes with its own scorer. Run it on master and on your branch
 in the same environment and report both scores. Install Trafilatura from your
-checkout with ``pip install -e``, otherwise the scores come from the PyPI
-release.
+checkout with ``pip install -e /path/to/trafilatura``, otherwise the scores
+come from the PyPI release.
 
 **AEB**, the `article extraction benchmark
 <https://github.com/scrapinghub/article-extraction-benchmark>`_, holds 181 news
@@ -197,7 +197,8 @@ for a breakdown by page type.
 **WMB**, `WebMainBench <https://github.com/opendatalab/WebMainBench>`_, scores
 Markdown output on a 545-page subset with edit distances on text, code,
 formulas and tables. Its package imports every extractor it supports, so
-install it from source with its requirements:
+install it from source with its requirements, preferably on Python 3.12 or
+earlier as it pins NumPy below 2.0:
 
 .. code-block:: bash
 
