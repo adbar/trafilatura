@@ -4,6 +4,7 @@ Needs trafilatura but no competitor library, so eval_gate can import it
 without evaluate.py's heavy deps.
 """
 
+import gzip
 import json
 import os
 import re
@@ -111,10 +112,14 @@ def resolve(here: str, filename: str) -> str | None:
 def read_document(here: str, filename: str) -> bytes | None:
     "Read the binary content of a corpus file; None if it can't be found."
     path = resolve(here, filename)
-    if path is None:
-        return None
+    return None if path is None else _read(path)
+
+
+def _read(path: str) -> bytes:
+    "Read a corpus file, gunzipped if its name ends in .gz."
     with open(path, "rb") as f:
-        return f.read()
+        data = f.read()
+    return gzip.decompress(data) if path.endswith(".gz") else data
 
 
 def read_corpus(here: str, evaldata: dict[str, dict[str, Any]]) -> dict[str, tuple[str, bytes]]:
@@ -126,8 +131,7 @@ def read_corpus(here: str, evaldata: dict[str, dict[str, Any]]) -> dict[str, tup
             raise ValueError(f"{url}: HTML file not found: {evaldata[url]['file']}")
         # records which copy won the cache/eval lookup; posix, so the pin isn't OS-dependent
         relpath = os.path.relpath(path, here).replace(os.sep, "/")
-        with open(path, "rb") as f:
-            docs[url] = (relpath, f.read())
+        docs[url] = (relpath, _read(path))
     return docs
 
 

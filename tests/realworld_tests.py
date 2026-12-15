@@ -14,26 +14,17 @@ from collections import Counter
 import pytest
 from lxml import etree
 
-# https://docs.pytest.org/en/latest/
-
-
-try:
-    from cchardet import detect
-except ImportError:
-    from charset_normalizer import detect
-
 from trafilatura import extract
 from trafilatura.metadata import extract_metadata
 from trafilatura.utils import load_html, normalize_unicode, trim
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from eval_common import canonical, load_evaldata, norm
+from eval_common import RUNNERS, canonical, load_evaldata, norm, read_document
 
 logging.basicConfig(stream=sys.stdout, level=logging.DEBUG)
 
 
 TEST_DIR = os.path.abspath(os.path.dirname(__file__))
-SAMPLE_META = dict.fromkeys(["title", "author", "url", "description", "sitename", "date", "categories", "tags", "id"])
 
 
 MOCK_PAGES = {
@@ -156,63 +147,23 @@ MOCK_PAGES = {
     "https://www.aol.com/lifestyle/pamela-anderson-finally-found-freedom-160000320.html": "aol.com.pamela-anderson.html",
     "https://alakoweyoruba.blogspot.com/2019/08/odun-tuntun-wole.html": "alakoweyoruba.blogspot.com.odun-tuntun.html",
 }
-# '': '', \
-
-
-def load_mock_page(url, xml_flag=False, langcheck=None, tei_output=False, formatting=False, links=False):
-    """load mock page from samples"""
-    try:
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), encoding="utf-8") as inputf:
-            htmlstring = inputf.read()
-    # encoding/windows fix for the tests
-    except UnicodeDecodeError:
-        # read as binary
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), "rb") as inputf:
-            htmlbinary = inputf.read()
-        guessed_encoding = detect(htmlbinary)["encoding"]
-        if guessed_encoding is not None:
-            try:
-                htmlstring = htmlbinary.decode(guessed_encoding)
-            except UnicodeDecodeError:
-                htmlstring = htmlbinary
-        else:
-            print("Encoding error")
-    output_format = "txt"
-    if xml_flag is True:
-        output_format = "xml"
-    if tei_output is True:
-        output_format = "tei"
-    return extract(
-        htmlstring,
-        url,
-        record_id="0000",
-        fast=False,
-        output_format=output_format,
-        target_language=langcheck,
-        include_formatting=formatting,
-        include_links=links,
-    )
 
 
 def load_mock_page_meta(url):
-    """Load mock page from samples"""
-    try:
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), encoding="utf-8") as inputf:
-            htmlstring = inputf.read()
-    # encoding/windows fix for the tests
-    except UnicodeDecodeError:
-        # read as binary
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), "rb") as inputf:
-            htmlbinary = inputf.read()
-        guessed_encoding = detect(htmlbinary)["encoding"]
-        if guessed_encoding is not None:
-            try:
-                htmlstring = htmlbinary.decode(guessed_encoding)
-            except UnicodeDecodeError:
-                htmlstring = htmlbinary
-        else:
-            print("Encoding error")
-    return htmlstring
+    "Raw bytes of a mock page, trafilatura detects the encoding."
+    return read_document(TEST_DIR, MOCK_PAGES[url])
+
+
+def load_mock_page(url, xml_flag=False, formatting=False, links=False):
+    return extract(
+        load_mock_page_meta(url),
+        url,
+        record_id="0000",
+        fast=False,
+        output_format="xml" if xml_flag else "txt",
+        include_formatting=formatting,
+        include_links=links,
+    )
 
 
 def _ngrams(text, n=10):
@@ -237,36 +188,28 @@ def _repeated(output, source):
     return [" ".join(g) for g, c in _ngrams(output).items() if 0 < source[g] < c][:3]
 
 
-@pytest.mark.parametrize("url", MOCK_PAGES)
-def test_no_repeated_segments(url):
-    "Text segments must not be output more often than they appear in the source (GH#951)."
-    htmlstring = load_mock_page_meta(url)
-    source = _ngrams(_source_text(htmlstring))
-    for options in ({}, {"output_format": "markdown", "include_formatting": True, "include_links": True}):
-        assert not (repeated := _repeated(extract(htmlstring, url, **options) or "", source)), (options, repeated)
-
-
-EVAL_DIR = os.path.join(TEST_DIR, "eval")
-EVAL_FILES = sorted(f for f in os.listdir(EVAL_DIR) if f.endswith(".html"))
 EVAL_CHUNKS = {item["file"]: item["with"] for item in load_evaldata(TEST_DIR).values()}
+EVAL_PAGES = sorted(EVAL_CHUNKS.keys() | set(MOCK_PAGES.values()))
+# markdown keeps the extract() defaults, its comments cause the known failures below
+EVAL_MODES = {
+    "markdown": functools.partial(extract, output_format="markdown", include_formatting=True, include_links=True),
+    **RUNNERS,
+}
 KNOWN_REPEATED_EVAL = {
-    "chefkoch.de.mandarinen.html",
-    "critical.com.pa-amador.html",
-    "piratenpartei-hessen.de.nachbarschaftshilfe.html",
+    "chefkoch.de.mandarinen.html.gz",
+    "piratenpartei-hessen.de.nachbarschaftshilfe.html.gz",
 }
-KNOWN_INVERTED_EVAL = {
-    "0a12df42d1764095989ab078ee0f940b.html",
-    "Ile jest warta godzina pracy_ W tych krajach praca popłaca - Forsal.pl.html",
-    "houzz.de-Projekte.html",
-}
+KNOWN_INVERTED_EVAL = {"houzz.de-Projekte.html.gz"}
 
 
 @functools.cache
-def _eval_page(filename):
-    "Source text and default extract() output of a tests/eval page, shared by the checks below."
-    with open(os.path.join(EVAL_DIR, filename), "rb") as f:
-        htmlstring = f.read()
-    return _source_text(htmlstring), extract(htmlstring) or ""
+def _eval_source(filename):
+    return _source_text(read_document(TEST_DIR, filename))
+
+
+@functools.cache
+def _eval_output(filename, mode):
+    return EVAL_MODES[mode](read_document(TEST_DIR, filename)) or ""
 
 
 def _inverted(chunks, source, output):
@@ -278,26 +221,27 @@ def _inverted(chunks, source, output):
 
 
 def test_known_eval_failures_exist():
-    assert KNOWN_REPEATED_EVAL <= set(EVAL_FILES)
-    assert KNOWN_INVERTED_EVAL <= set(EVAL_FILES) & EVAL_CHUNKS.keys()
+    assert KNOWN_REPEATED_EVAL | KNOWN_INVERTED_EVAL <= EVAL_CHUNKS.keys()
 
 
-@pytest.mark.parametrize("filename", EVAL_FILES)
-def test_no_repeated_segments_eval(filename, request):
-    "Same check over the pages in tests/eval, text output only."
-    if filename in KNOWN_REPEATED_EVAL:
+@pytest.mark.parametrize("mode", EVAL_MODES)
+@pytest.mark.parametrize("filename", EVAL_PAGES)
+def test_no_repeated_segments_eval(filename, mode, request):
+    "Text segments must not be output more often than they appear in the source (GH#951)."
+    if mode == "markdown" and filename in KNOWN_REPEATED_EVAL:
         request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason="known repeated segments"))
-    source, output = _eval_page(filename)
-    assert not (repeated := _repeated(output, _ngrams(source))), repeated
+    output = _eval_output(filename, mode)
+    assert not (repeated := _repeated(output, _ngrams(_eval_source(filename)))), repeated
 
 
-@pytest.mark.parametrize("filename", [f for f in EVAL_FILES if f in EVAL_CHUNKS])
-def test_chunk_order_eval(filename, request):
+@pytest.mark.parametrize("mode", EVAL_MODES)
+@pytest.mark.parametrize("filename", sorted(EVAL_CHUNKS))
+def test_chunk_order_eval(filename, mode, request):
     "Annotated main-content chunks keep their page order in the output."
-    if filename in KNOWN_INVERTED_EVAL:
+    if mode == "markdown" and filename in KNOWN_INVERTED_EVAL:
         request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason="known moved blocks"))
-    source, output = _eval_page(filename)
-    assert not (inverted := _inverted(EVAL_CHUNKS[filename], source, output)), inverted
+    output = _eval_output(filename, mode)
+    assert not (inverted := _inverted(EVAL_CHUNKS[filename], _eval_source(filename), output)), inverted
 
 
 @pytest.mark.parametrize("xmloutput,formatting", [(True, False), (False, False), (False, True)])

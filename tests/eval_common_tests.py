@@ -2,6 +2,7 @@
 Unit tests for the shared eval scorer (tests/eval_common.py).
 """
 
+import gzip
 import os
 import sys
 
@@ -22,17 +23,26 @@ from eval_common import (
     validate,
 )
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+ITEM = {"file": "a.html", "with": ["x"], "without": ["y"]}
+
 
 def test_real_corpus_is_well_formed():
     "A malformed evaldata.json edit must fail the default suite, not just the CI gate leg."
-    validate(load_evaldata(os.path.dirname(os.path.abspath(__file__))), require_lang=True)
+    validate(load_evaldata(HERE), require_lang=True)
+
+
+def test_eval_dir_holds_only_annotated_gz_pages():
+    "A page added as plain .html, or left without annotation, would escape the checks."
+    files = {item["file"] for item in load_evaldata(HERE).values()}
+    assert {f for f in os.listdir(os.path.join(HERE, "eval")) if not f.endswith(".html.gz") or f not in files} == set()
 
 
 def test_validate_rejects_empty_or_non_dict_corpus():
     with pytest.raises(ValueError):
         validate({})
     with pytest.raises(ValueError):
-        validate([{"file": "a.html", "with": ["x"], "without": ["y"]}])
+        validate([ITEM])
 
 
 def test_load_evaldata_reports_a_missing_file_as_such(tmp_path):
@@ -42,9 +52,9 @@ def test_load_evaldata_reports_a_missing_file_as_such(tmp_path):
 
 
 def test_validate_accepts_well_formed_corpus():
-    validate({"url": {"file": "a.html", "with": ["x"], "without": ["y"]}})
-    validate({"url": {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-11-29"}})
-    validate({"url": {"file": "a.html", "with": ["\u0915\u094d\u200d\u0937"], "without": ["y"]}})  # zero-width joiner kept
+    validate({"url": ITEM})
+    validate({"url": {**ITEM, "date": "2022-11-29"}})
+    validate({"url": {**ITEM, "with": ["\u0915\u094d\u200d\u0937"]}})  # zero-width joiner kept
 
 
 def test_validate_rejects_missing_file():
@@ -55,27 +65,27 @@ def test_validate_rejects_missing_file():
 @pytest.mark.parametrize(
     "item",
     [
-        {"file": "a.html", "with": [None], "without": []},  # non-string chunk
+        {**ITEM, "with": [None]},  # non-string chunk
         {"file": "a.html", "with": ["x"]},  # missing 'without'
-        {"file": "a.html", "with": "x", "without": []},  # string instead of list
-        {"file": "a.html", "with": [" "], "without": ["y"]},  # blank chunk always matches
-        {"file": "a.html", "with": [], "without": ["y"]},  # nothing to score
-        {"file": "a.html", "with": [str(n) for n in range(MAX_CHUNKS + 1)], "without": ["y"]},  # over the annotation bound
-        {"file": "a.html", "with": ["x", " x "], "without": []},  # duplicate double-counts
-        {"file": "a.html", "with": ["hello world"], "without": ["world"]},  # unsatisfiable
-        {"file": "a.html", "with": ["soft\u00adhyphen"], "without": ["y"]},  # format character never in output
-        {"file": "a.html", "with": ["cafe\u0301"], "without": ["y"]},  # not NFC
-        {"file": "a.html", "with": ["icon\ue001glyph"], "without": ["y"]},  # private-use character never in output
-        {"file": "a.html", "with": ["x"], "without": ["y"], "title": "soft\u00adhyphen"},  # title never matched
-        {"file": "a.html", "with": ["x"], "without": ["y"], "author": ["A", "cafe\u0301"]},  # author list not NFC
-        {"file": "a.html", "with": ["x"], "without": ["y"], "tags": ["Klima\u00adwandel"]},  # tag never matched
-        {"file": "a.html", "with": ["x"], "without": ["y"], "categories": ["cafe\u0301"]},  # category not NFC
-        {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-29-11"},  # month out of range
-        {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-11-1"},  # not zero-padded
-        {"file": "a.html", "with": ["x"], "without": ["y"], "date": "2022-01.26"},  # wrong separator
-        {"file": "a.html", "with": ["x"], "without": ["y"], "lang": "de-DE"},  # region subtag
-        {"file": "a.html", "with": ["x"], "without": ["y"], "lang": "DE"},  # upper case
-        {"file": "a.html", "with": ["x"], "without": ["y"], "lang": ""},  # empty
+        {**ITEM, "with": "x"},  # string instead of list
+        {**ITEM, "with": [" "]},  # blank chunk always matches
+        {**ITEM, "with": []},  # nothing to score
+        {**ITEM, "with": [str(n) for n in range(MAX_CHUNKS + 1)]},  # over the annotation bound
+        {**ITEM, "with": ["x", " x "]},  # duplicate double-counts
+        {**ITEM, "with": ["hello world"], "without": ["world"]},  # unsatisfiable
+        {**ITEM, "with": ["soft\u00adhyphen"]},  # format character never in output
+        {**ITEM, "with": ["cafe\u0301"]},  # not NFC
+        {**ITEM, "with": ["icon\ue001glyph"]},  # private-use character never in output
+        {**ITEM, "title": "soft\u00adhyphen"},  # title never matched
+        {**ITEM, "author": ["A", "cafe\u0301"]},  # author list not NFC
+        {**ITEM, "tags": ["Klima\u00adwandel"]},  # tag never matched
+        {**ITEM, "categories": ["cafe\u0301"]},  # category not NFC
+        {**ITEM, "date": "2022-29-11"},  # month out of range
+        {**ITEM, "date": "2022-11-1"},  # not zero-padded
+        {**ITEM, "date": "2022-01.26"},  # wrong separator
+        {**ITEM, "lang": "de-DE"},  # region subtag
+        {**ITEM, "lang": "DE"},  # upper case
+        {**ITEM, "lang": ""},  # empty
     ],
 )
 def test_validate_rejects_malformed_item(item):
@@ -84,16 +94,15 @@ def test_validate_rejects_malformed_item(item):
 
 
 def test_validate_requires_lang_on_request():
-    item = {"file": "a.html", "with": ["x"], "without": ["y"]}
-    validate({"url": item})  # external annotation files may omit it
+    validate({"url": ITEM})  # external annotation files may omit it
     with pytest.raises(ValueError, match="lang"):
-        validate({"url": item}, require_lang=True)
-    validate({"url": {**item, "lang": "pap"}}, require_lang=True)
+        validate({"url": ITEM}, require_lang=True)
+    validate({"url": {**ITEM, "lang": "pap"}}, require_lang=True)
 
 
 def test_validate_names_the_invisible_character():
     with pytest.raises(ValueError, match=r"soft\\xadhyphen"):
-        validate({"url": {"file": "a.html", "with": ["x", "soft\u00adhyphen"], "without": ["y"]}})
+        validate({"url": {**ITEM, "with": ["x", "soft\u00adhyphen"]}})
 
 
 def test_norm_collapses_whitespace():
@@ -129,6 +138,13 @@ def test_resolve_prefers_cache_over_eval(tmp_path):
     assert read_document(str(tmp_path), "a.html") == b"<html>cache</html>"
     assert resolve(str(tmp_path), "missing.html") is None
     assert read_document(str(tmp_path), "missing.html") is None
+
+
+def test_read_gunzips_gz_files(tmp_path):
+    (tmp_path / "eval").mkdir()
+    (tmp_path / "eval" / "a.html.gz").write_bytes(gzip.compress(b"<html>a</html>"))
+    assert read_document(str(tmp_path), "a.html.gz") == b"<html>a</html>"
+    assert read_corpus(str(tmp_path), {"url": {"file": "a.html.gz"}}) == {"url": ("eval/a.html.gz", b"<html>a</html>")}
 
 
 def test_count_item_counts_a_false_positive():

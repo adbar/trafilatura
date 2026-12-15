@@ -66,7 +66,7 @@ Options:
 
 ``python tests/evaluate.py --help``: Display all algorithms and further options.
 
-More comprehensive evaluations are available, mostly focusing on English and/or a particular text type. The evaluation only supports the handcrafted with/without segment format described above; an external annotation file can be passed with ``--testfile`` as long as its HTML documents live in ``tests/cache`` or ``tests/eval``.
+More comprehensive evaluations are available, mostly focusing on English and/or a particular text type. The evaluation only supports the handcrafted with/without segment format described above; an external annotation file can be passed with ``--testfile`` as long as its HTML documents live in ``tests/cache`` or ``tests/eval``. The pages in ``tests/eval`` are gzipped. Files ending in ``.gz`` are decompressed when read.
 
 
 Sources
