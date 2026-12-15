@@ -1305,3 +1305,160 @@ def test_queue():
     results = download_queue_processing(url_store, args, -1, options)
     assert len(results[0]) == 5
     assert results[1] == -1
+
+
+@pytest.mark.parametrize("use_pycurl", BACKENDS)
+def test_redirect_preserves_cookies(use_pycurl, monkeypatch, tmp_path):
+    "Redirect chains preserve Set-Cookie headers across hops, parse Expires commas, isolate hosts, and block non-HTTP redirects."
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    hits = []
+    other_hits = []
+
+    class _Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            cookies = self.headers.get("Cookie")
+            hits.append((self.path, cookies))
+            if self.path == "/gate":
+                if cookies and "tok=pass" in cookies:
+                    body = b"<html><body><p>unlocked</p></body></html>"
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self.send_response(302)
+                    self.send_header("Set-Cookie", "tok=pass; Path=/")
+                    self.send_header("Location", "/gate")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+            elif self.path == "/multi":
+                self.send_response(302)
+                self.send_header("Set-Cookie", "a=1; Expires=Tue, 30 Jan 2035 07:01:00 GMT; Path=/")
+                self.send_header("Set-Cookie", "b=2; Path=/")
+                self.send_header("Location", "/multi-end")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif self.path == "/cross-host":
+                self.send_response(302)
+                self.send_header("Set-Cookie", "secret=hostonly; Path=/")
+                self.send_header("Location", f"{other_base}/check")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif self.path == "/add-cookie":
+                self.send_response(302)
+                self.send_header("Set-Cookie", "hop=extra; Path=/")
+                self.send_header("Location", "/echo-cookie")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            elif self.path == "/bad-scheme":
+                self.send_response(302)
+                self.send_header("Location", "file:///etc/passwd")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                body = (cookies or "").encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    class _OtherHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            cookies = self.headers.get("Cookie")
+            other_hits.append((self.path, cookies))
+            body = (cookies or "").encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    other_server = ThreadingHTTPServer(("127.0.0.1", 0), _OtherHandler)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    threading.Thread(target=other_server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    other_base = f"http://localhost:{other_server.server_port}"
+    config = use_config()
+    config.set("DEFAULT", "SSRF_PROTECTION", "off")
+    monkeypatch.setattr(dl, "HAS_PYCURL", use_pycurl)
+
+    def _cookie_dict(raw: bytes | str) -> dict[str, str]:
+        text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+        return {k.strip(): v.strip() for k, v in (item.split("=", 1) for item in text.split(";") if "=" in item)}
+
+    try:
+        # issue #478: self-redirect gate that sets a cookie and redirects back to the same URL
+        resp = dl.fetch_response(f"{base}/gate", config=config)
+        assert resp is not None
+        assert resp.status == 200
+        assert b"unlocked" in resp.data
+        assert hits == [("/gate", None), ("/gate", "tok=pass")]
+
+        # multiple Set-Cookie headers with commas inside Expires dates
+        resp = dl.fetch_response(f"{base}/multi", config=config)
+        assert resp is not None
+        assert resp.status == 200
+        assert _cookie_dict(resp.data) == {"a": "1", "b": "2"}
+
+        # host-only cookies must not leak across hosts on redirect
+        resp = dl.fetch_response(f"{base}/cross-host", config=config)
+        assert resp is not None
+        assert resp.status == 200
+        assert other_hits[-1] == ("/check", None)
+
+        # non-HTTP(S) redirect target is blocked cleanly
+        assert dl.fetch_response(f"{base}/bad-scheme", config=config) is None
+
+        # COOKIE_FILE + redirect Set-Cookie combined without polluting cached file jar
+        cookiefile = tmp_path / "cookies.txt"
+        cookiefile.write_text("# Netscape HTTP Cookie File\n127.0.0.1\tFALSE\t/\tFALSE\t0\tsession\tabc\n", encoding="utf-8")
+        file_config = use_config()
+        file_config.set("DEFAULT", "SSRF_PROTECTION", "off")
+        file_config.set("DEFAULT", "COOKIE_FILE", str(cookiefile))
+        resp1 = dl.fetch_response(f"{base}/add-cookie", config=file_config)
+        assert resp1 is not None
+        assert resp1.status == 200
+        assert _cookie_dict(resp1.data) == {"session": "abc", "hop": "extra"}
+        resp2 = dl.fetch_response(f"{base}/echo-cookie", config=file_config)
+        assert resp2 is not None
+        assert resp2.status == 200
+        assert _cookie_dict(resp2.data) == {"session": "abc"}
+    finally:
+        server.shutdown()
+        server.server_close()
+        other_server.shutdown()
+        other_server.server_close()
+
+
+def test_redirect_cookie_helpers_and_final_url():
+    "Cover header fallback adapters, malformed URL error guards, and retry history _final_url."
+    from email.message import Message
+    from http.cookiejar import CookieJar
+    from types import SimpleNamespace
+
+    import urllib3
+
+    jar = CookieJar()
+    msg = Message()
+    msg.add_header("Set-Cookie", "m=1; Path=/")
+    dl._extract_response_cookies(jar, "https://example.com/a", msg)
+    assert {c.name: c.value for c in jar} == {"m": "1"}
+
+    dl._extract_response_cookies(jar, "https://example.com/a", {"set-cookie": "d=2; Path=/"})
+    assert {c.name: c.value for c in jar} == {"m": "1", "d": "2"}
+
+    # Malformed URLs trigger ValueError in Request(url), which both helpers ignore safely.
+    dl._extract_response_cookies(jar, "not-a-url", {"set-cookie": "x=3; Path=/"})
+    assert dl._apply_jar_cookies(jar, "not-a-url", {"X-Test": "1"}) == {"X-Test": "1"}
+
+    history = (urllib3.util.retry.RequestHistory("GET", "https://hop.example/start", None, 302, "/target"),)
+    resp = SimpleNamespace(retries=SimpleNamespace(history=history), geturl=lambda: "")
+    assert dl._final_url(resp, "https://orig.example/") == "https://hop.example/target"

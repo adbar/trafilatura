@@ -11,13 +11,15 @@ import socket
 from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from configparser import ConfigParser
+from copy import copy
+from email.message import Message
 from functools import partial
-from http.cookiejar import LoadError, MozillaCookieJar
+from http.cookiejar import CookieJar, LoadError, MozillaCookieJar
 from importlib.metadata import version
 from io import BytesIO
 from time import sleep
-from typing import Any
-from urllib.parse import urljoin
+from typing import Any, cast
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request
 
 import certifi
@@ -81,6 +83,8 @@ DEFAULT_HEADERS["User-Agent"] = USER_AGENT
 
 # includes unofficial codes: https://en.wikipedia.org/wiki/List_of_HTTP_status_codes#Unofficial_codes
 FORCE_STATUS = frozenset({429, 499, 500, 502, 503, 504, 509, 520, 521, 522, 523, 524, 525, 526, 527, 530, 598})
+
+REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 CURL_SSL_ERRORS = {35, 54, 58, 59, 60, 64, 66, 77, 82, 83, 91}
 
@@ -187,6 +191,64 @@ def _load_cookie_file(filename: str) -> MozillaCookieJar:
     return jar
 
 
+class _CookieResponse:
+    "Minimal adapter exposing headers as an email Message for CookieJar.extract_cookies()."
+
+    def __init__(self, msg: Message) -> None:
+        self._msg = msg
+
+    def info(self) -> Message:
+        return self._msg
+
+
+def _init_cookie_jar(config: ConfigParser) -> CookieJar:
+    "Return a fresh per-request CookieJar seeded from COOKIE_FILE if configured."
+    jar = CookieJar()
+    if cookiefile := config.get("DEFAULT", "COOKIE_FILE", fallback="").strip():
+        # copy entries so redirect Set-Cookie updates never mutate the cached file jar
+        for cookie in _load_cookie_file(cookiefile):
+            jar.set_cookie(copy(cookie))
+    return jar
+
+
+def _extract_response_cookies(jar: CookieJar, url: str, headers: Any) -> None:
+    "Extract Set-Cookie headers from a response hop into the per-request CookieJar."
+    raw_cookies: list[str] = []
+    if hasattr(headers, "getlist"):
+        raw_cookies = headers.getlist("set-cookie")
+    elif hasattr(headers, "get_all"):
+        raw_cookies = headers.get_all("set-cookie") or []
+    elif hasattr(headers, "get"):
+        single = headers.get("set-cookie")
+        if isinstance(single, str):
+            raw_cookies = [single]
+    if not raw_cookies:
+        return
+    msg = Message()
+    for cookie_hdr in raw_cookies:
+        msg.add_header("Set-Cookie", cookie_hdr)
+    try:
+        jar.extract_cookies(cast("Any", _CookieResponse(msg)), Request(url))
+    except ValueError:
+        pass
+
+
+def _apply_jar_cookies(jar: CookieJar, url: str, headers: dict[str, str]) -> dict[str, str]:
+    "Return hop headers enriched with domain/path-matching cookies from jar."
+    hop_headers = dict(headers)
+    if len(jar):
+        try:
+            req = Request(url)
+            jar.add_cookie_header(req)
+        except ValueError:
+            pass
+        else:
+            if jar_cookie := req.get_header("Cookie"):
+                existing = hop_headers.get("Cookie")
+                hop_headers["Cookie"] = f"{existing}; {jar_cookie}" if existing else jar_cookie
+    return hop_headers
+
+
 def _determine_headers(config: ConfigParser, url: str | None = None) -> dict[str, str]:
     "Overlay user-agent and cookies from the config file on the default headers."
     headers = dict(DEFAULT_HEADERS)
@@ -240,27 +302,66 @@ def _final_url(response: urllib3.BaseHTTPResponse, url: str) -> str:
 def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: str = "GET") -> Response | None:
     "Send a single request with urllib3 (SSL or not) and return its result."
     try:
-        # execute request, stop downloading as soon as MAX_FILE_SIZE is reached
-        response = _initiate_pool(config, no_ssl=no_ssl).request(
-            method,
-            url,
-            headers=_determine_headers(config, url),
-            retries=urllib3.util.Retry(
-                total=None,
-                redirect=config.getint("DEFAULT", "MAX_REDIRECTS"),
-                # HEAD: a used-up redirect chain returns its last 3xx
-                raise_on_redirect=method == "GET",
-                connect=0,
-                # SSL errors count as "other": fail at once, the caller handles them
-                other=0,
-                # one immediate read retry, for a dropped keep-alive connection
-                read=1,
-                # statuses are retried in _send_request
-                respect_retry_after_header=False,
-            ),
-            timeout=config.getint("DEFAULT", "DOWNLOAD_TIMEOUT"),
-            preload_content=False,
+        pool_manager = _initiate_pool(config, no_ssl=no_ssl)
+        base_headers = _determine_headers(config)
+        jar = _init_cookie_jar(config)
+        max_redirects = config.getint("DEFAULT", "MAX_REDIRECTS")
+        timeout = config.getint("DEFAULT", "DOWNLOAD_TIMEOUT")
+        current_url = url
+        req_method = method
+        redirects = 0
+        # follow redirects manually so cookies from Set-Cookie are carried to subsequent hops
+        per_hop_retry = urllib3.util.Retry(
+            total=None,
+            redirect=False,
+            connect=0,
+            # SSL errors count as "other": fail at once, the caller handles them
+            other=0,
+            # one immediate read retry, for a dropped keep-alive connection
+            read=1,
+            # statuses are retried in _send_request
+            respect_retry_after_header=False,
         )
+
+        while True:
+            response = pool_manager.request(
+                req_method,
+                current_url,
+                headers=_apply_jar_cookies(jar, current_url, base_headers),
+                retries=per_hop_retry,
+                timeout=timeout,
+                preload_content=False,
+            )
+            location = (
+                response.headers.get("location")
+                if response.status in REDIRECT_STATUSES and hasattr(response.headers, "get")
+                else None
+            )
+            if isinstance(location, str) and location:
+                if redirects >= max_redirects:
+                    if method == "HEAD":
+                        # HEAD: a used-up redirect chain returns its last 3xx
+                        break
+                    response.close()
+                    response.release_conn()
+                    LOGGER.log(_level(method, logging.ERROR), "download error: %s too many redirects", url)
+                    return None
+                next_url = urljoin(current_url, location)
+                if urlsplit(next_url).scheme.lower() not in ("http", "https"):
+                    response.close()
+                    response.release_conn()
+                    LOGGER.log(_level(method, logging.ERROR), "download error: %s unsupported redirect scheme", url)
+                    return None
+                _extract_response_cookies(jar, current_url, response.headers)
+                response.close()
+                response.release_conn()
+                if response.status == 303:
+                    req_method = "GET"
+                current_url = next_url
+                redirects += 1
+                continue
+            break
+
         try:
             # HEAD: no body to read, a 303 turns it into a GET
             # decoded chunks, the cap applies to decompressed bytes: read_chunked()
@@ -275,7 +376,7 @@ def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: s
             response.release_conn()
 
         # necessary for standardization
-        resp = Response(data, response.status, _final_url(response, url))
+        resp = Response(data, response.status, _final_url(response, current_url))
         resp.store_headers(response.headers)
         return resp
 
@@ -490,10 +591,10 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: s
     # https://github.com/pycurl/pycurl/blob/master/examples/retriever-multi.py
 
     # init, let libcurl advertise and decompress the encodings it supports
+    determined_headers = _determine_headers(config, url)
+    cookie_header = determined_headers.pop("Cookie", None)
     headerlist = [
-        f"{header}: {content}"
-        for header, content in _determine_headers(config, url).items()
-        if header.lower() != "accept-encoding"
+        f"{header}: {content}" for header, content in determined_headers.items() if header.lower() != "accept-encoding"
     ]
 
     # prepare curl request
@@ -503,6 +604,10 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: s
     curl.setopt(pycurl.SHARE, CURL_SHARE)
     curl.setopt(pycurl.HTTPHEADER, headerlist)
     curl.setopt(pycurl.ACCEPT_ENCODING, "")
+    # enable libcurl's per-handle cookie engine without setting Cookie in HTTPHEADER
+    curl.setopt(pycurl.COOKIEFILE, "")
+    if cookie_header:
+        curl.setopt(pycurl.COOKIE, cookie_header)
     curl.setopt(pycurl.FOLLOWLOCATION, 1)
     curl.setopt(pycurl.MAXREDIRS, config.getint("DEFAULT", "MAX_REDIRECTS"))
     curl.setopt(pycurl.TIMEOUT, config.getint("DEFAULT", "DOWNLOAD_TIMEOUT"))
