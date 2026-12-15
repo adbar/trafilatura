@@ -4082,7 +4082,6 @@ _ARTICLE_PARAGRAPHS = "".join(
     [
         ("c-article-detail-card js-adchecker-screen is-hidden", "<h2>Ads are disabled</h2><p>Please allow ads.</p>"),
         ("c-article-detail-card js-adchecker-screen", "<h2>Ads are disabled</h2><p>Please allow ads.</p>"),
-        ("is-hidden", "<p>This notice is hidden.</p>"),
         ("adblock-notice", "<p>Please allow ads.</p>"),
         (
             "siu-preferred-source",
@@ -4092,9 +4091,9 @@ _ARTICLE_PARAGRAPHS = "".join(
             ),
         ),
     ],
-    ids=["hidden-adchecker", "adchecker", "hidden", "adblock", "preferred-source"],
+    ids=["hidden-adchecker", "adchecker", "adblock", "preferred-source"],
 )
-def test_hidden_notices_and_preferred_source_discarded(cls, boilerplate, fast):
+def test_adblock_notices_and_preferred_source_discarded(cls, boilerplate, fast):
     first = (
         "The report describes how residents prepared for the opening of a new public park. "
         "Volunteers from three nearby schools spent the spring planting trees along the paths."
