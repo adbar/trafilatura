@@ -4681,6 +4681,12 @@ def test_list_processing():
     assert expected_dl_render in my_result
     my_result = extract(htmlstring, fast=True, output_format="txt", config=ZERO_CONFIG)
     assert expected_dl_render in my_result
+    # html output keeps dl, dt and dd (GH #720)
+    my_result = extract(htmlstring, fast=True, output_format="html", config=ZERO_CONFIG)
+    assert (
+        "<dl>\n      <dt>Coffee</dt>\n      <dd>Black hot drink</dd>\n"
+        "      <dt>Milk</dt>\n      <dd>White cold drink</dd>\n    </dl>"
+    ) in my_result
     # list items whose only content is a link must be kept (GH #788)
     htmlstring = """<html><body><article>
 <p>If your eye is twitching and you do not have other symptoms, here are some common everyday causes worth knowing about.</p>
@@ -5778,6 +5784,35 @@ def test_html_output_comments_option():
         assert bool(tree.xpath("body/section[@class='comments']")) is include_comments
         if include_comments:
             assert tree.xpath("body/section/p/text()") == ["A reader comment."]
+
+
+_PYTHON_DL = '<dl><dt><strong>Python</strong></dt><dd>A <a href="https://python.org">language</a></dd><dd>A snake</dd></dl>'
+_NESTED_DL = "<dl><dt>Drinks</dt><dd>Hot<ul><li>Tea</li></ul>and<dl><dt>Cold</dt><dd>Milk</dd></dl>end</dd></dl>"
+_DL_IN_UL = "<ul><li>Outer<dl><dt>Term</dt><dd>Text</dd></dl>tail</li></ul>"
+
+
+@pytest.mark.parametrize(
+    ("fragment", "expected"),
+    [
+        # several descriptions for one term, with inline formatting and links
+        (_PYTHON_DL, _PYTHON_DL),
+        # nested lists keep their type, text and tails
+        (_NESTED_DL, _NESTED_DL),
+        (_DL_IN_UL, _DL_IN_UL),
+        # malformed lists: dt and dd outside of a description list become list items
+        ("<ul><li>a</li><dd>b</dd></ul>", "<ul><li>a</li><li>b</li></ul>"),
+        ("<ol><dt>a</dt><li>b</li></ol>", "<ol><li>a</li><li>b</li></ol>"),
+    ],
+    ids=["descriptions-inline", "nested-in-dl", "dl-in-ul", "dd-in-ul", "dt-in-ol"],
+)
+def test_html_output_description_lists(fragment, expected):
+    "HTML output keeps description lists and only uses dt and dd inside them."
+    doc = f"<html><body><article><p>Lead paragraph.</p>{fragment}<p>Trailing paragraph.</p></article></body></html>"
+    result = extract(doc, output_format="html", include_formatting=True, include_links=True, config=ZERO_CONFIG)
+    body = etree.fromstring(result, etree.XMLParser(remove_blank_text=True)).find("body")
+    assert (
+        etree.tostring(body, encoding="unicode") == f"<body><p>Lead paragraph.</p>{expected}<p>Trailing paragraph.</p></body>"
+    )
 
 
 def test_deprecations():
