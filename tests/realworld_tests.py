@@ -40,6 +40,7 @@ MOCK_PAGES = {
     "https://www.infobae.com/colombia/2026/08/24/terremoto-sacudio-el-bolsillo-de-los-colombianos-el-consumo-cayo-89-tras-el-fuerte-sismo-del-10-de-agosto/": "infobae.com.terremoto.html",
     "https://www.eluniverso.com/noticias/seguridad/kenia-brindara-apoyo-para-repatriar-restos-de-michele-sensi-contugi-y-su-esposa-tras-accidente-de-helicoptero-nota/": "eluniverso.com.repatriar.html",
     "https://www.chillifm.com.au/local-news/man-charged-with-murder/": "chillifm.com.au.murder.html",
+    "https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans": "startsat60.com.veterans.html",
     "https://www.aljazeera.com/news/2026/6/11/thousands-of-malawians-flee-homes-in-south-africa-amid-xenophobic-threats": "aljazeera.com.malawians.html",
     "http://www.rs-ingenieure.de/de/hochbau/leistungen/tragwerksplanung": "rs-ingenieure.de.tragwerksplanung.html",
     "http://www.simplyscience.ch/teens-liesnach-archiv/articles/wie-entsteht-erdoel.html": "simplyscience.ch.erdoel.html",
@@ -946,6 +947,18 @@ def test_extract_links_formatting():
     assert "In [Skyrim](https://www.pcgamer.com/best-skyrim-mods/), a mage" in result
     # the source has a trailing space inside the em tag; it must stay outside the markers (valid CommonMark)
     assert "*Legends* don't destroy *houses*," in result
+
+
+@pytest.mark.parametrize("fast", [False, True])
+def test_prefixed_comment_section(fast):
+    "The comment form and the reader comments of a sas-comments section stay out of the text with comments off."
+    url = "https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans"
+    result = extract(load_mock_page_meta(url), url, fast=fast, include_comments=False)
+    assert result.startswith("An unexpected knock at the door has brought some Christmas cheer")
+    assert result.endswith("visit Dream Home Art Union.")
+    assert "Join the conversation" not in result
+    assert "Congratulations to RSL Queensland for such a campaign" not in result
+    assert "Thankyou to all Veterans" not in result
 
 
 @pytest.mark.xfail(strict=True, reason="fallback prefers a longer popular-posts snippet over the short post")
