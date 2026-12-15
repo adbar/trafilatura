@@ -157,12 +157,12 @@ URL_BLACKLIST_REGEX = re.compile(r"^https?://|/+$")
 # Regex to check image file extensions
 IMAGE_EXTENSION = re.compile(r"\S\.(avif|bmp|gif|hei[cf]|jpe?g|png|webp)(\b|$)", re.IGNORECASE)
 
-FORMATTING_PROTECTED = {"cell", "head", "hi", "item", "p", "quote", "ref", "td"}
+# "ab" is a heading in TEI output
+FORMATTING_PROTECTED = {"ab", "cell", "head", "hi", "item", "p", "quote", "ref", "td"}
 SPACING_PROTECTED = {"code", "pre"}
 
 # https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Language
 TARGET_LANG_ATTRS = ('http-equiv="content-language"', 'property="og:locale"')
-RE_HTML_LANG = re.compile(r"([a-z]{2})")
 
 # Mostly filters for social media (text-level analog of the xpaths social/share tokens)
 RE_FILTER = re.compile(
@@ -297,7 +297,12 @@ def detect_encoding(bytesobject: bytes) -> list[str]:
 
 def decode_file(filecontent: bytes | str, max_size: int | None = None) -> str:
     """Decompress the bytestring if necessary, guess its encoding and
-    decode to a Unicode string, resorting to destructive conversion otherwise."""
+    decode to a Unicode string, resorting to destructive conversion otherwise.
+
+    Args:
+        filecontent: Bytes or string to decode, strings are returned as they are.
+        max_size: Maximum size of decompressed input in bytes, MAX_FILE_SIZE by default.
+    """
     if isinstance(filecontent, str):
         return filecontent
 
@@ -358,6 +363,46 @@ def fromstring_bytes(htmlobject: str) -> HtmlElement | None:
 # containers a parser may leave there; any other element child of <head> is
 # flow content that belongs in <body>
 HEAD_CONTENT_TAGS = {"base", "link", "meta", "noscript", "script", "style", "template", "title"}
+HEAD_METADATA_TAGS = {"base", "title"}
+
+
+def _is_head_metadata_element(child: HtmlElement) -> bool:
+    """Return whether a direct child of <body> belongs in <head> metadata."""
+    if not isinstance(child.tag, str) or "itemprop" in child.attrib:
+        return False
+    if child.tag == "link":
+        return child.get("rel") in ("canonical", "alternate")
+    return child.tag in HEAD_METADATA_TAGS or (child.tag == "meta" and child.get("content") is not None)
+
+
+def _restore_head_metadata(tree: HtmlElement) -> None:
+    """Move head metadata stranded in <body> back into <head>.
+
+    Void or flow elements (e.g. an early tracking pixel or <span> inside
+    <head>) close <head> in HTML parsing so subsequent <title>, <base>,
+    <meta content=...>, and canonical/alternate <link> tags land as direct
+    children of <body>. Move them back to <head> in document order, leaving
+    any tail text in <body> and skipping microdata elements with itemprop.
+    """
+    body = tree.find("body")
+    if body is None:
+        return
+    moved = [child for child in body if _is_head_metadata_element(child)]
+    if not moved:
+        return
+    head = tree.find("head")
+    if head is None:
+        head = tree.makeelement("head")
+        tree.insert(0, head)
+    for child in moved:
+        if child.tail:
+            prev = child.getprevious()
+            if prev is not None:
+                prev.tail = (prev.tail or "") + child.tail
+            else:
+                body.text = (body.text or "") + child.tail
+            child.tail = None
+        head.append(child)
 
 
 def _relocate_head_content(tree: HtmlElement) -> None:
@@ -393,12 +438,16 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
     """Load object given as input and validate its type
     (accepted: lxml.html tree, trafilatura/urllib3 response, bytestring and string).
 
-    Expects a full document: the dubious-HTML check below rejects a single-block
-    fragment (e.g. "<p>x</p>" alone has one child and is treated as not-quite-HTML).
-    Wrap bare fragments in an extra element (e.g. f"<div>{fragment}</div>") first.
+    Expects a full document: without "html" in its first 50 characters, input that
+    parses to fewer than two top-level elements is rejected, e.g. "<p>x</p>" or
+    "<div><p>x</p></div>". Wrap fragments in "<html><body>...</body></html>" first.
 
     Parsed elements are plain HtmlElement objects, without lxml.html's form helpers
     (FormElement, InputElement...). Use lxml.html.fromstring() if they are needed.
+
+    Args:
+        htmlobject: Input to load.
+        max_size: Maximum size of decompressed input in bytes, MAX_FILE_SIZE by default.
     """
     # use tree directly
     if isinstance(htmlobject, HtmlElement):
@@ -436,9 +485,17 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
     if tree is not None and check_flag is True and len(tree) < 2:
         LOGGER.error("parsed tree length: %s, wrong data type or not valid HTML", len(tree))
         tree = None
+    # content before <html> (e.g. PHP warnings) parses as a fragment: restore the page
+    if tree is not None:
+        parent = tree.getparent()
+        if parent is not None and parent.tag == "html":
+            tree.tag = "body"
+            tree = parent
     # repair a mis-nested implied head (flow content parsed into <head>)
+    # and restore head metadata stranded in <body> after an early head closure
     if tree is not None:
         _relocate_head_content(tree)
+        _restore_head_metadata(tree)
     return tree
 
 
@@ -528,7 +585,13 @@ def line_processing(line: str, preserve_space: bool = False, trailing_space: boo
 
 
 def sanitize(text: str, preserve_space: bool = False, trailing_space: bool = False) -> str | None:
-    """Convert text and discard incompatible and invalid characters"""
+    """Convert text and discard incompatible and invalid characters.
+
+    Args:
+        text: Text to sanitize, processed line by line.
+        preserve_space: Keep the spaces as they are instead of normalizing them.
+        trailing_space: Process the text as a single line, keep a leading or trailing space if present.
+    """
     # consider all text as a single line
     if trailing_space:
         return line_processing(text, preserve_space, True)
@@ -542,6 +605,11 @@ def sanitize(text: str, preserve_space: bool = False, trailing_space: bool = Fal
         return None
 
 
+def is_preformatted(elem: _Element) -> bool:
+    "Whether the element is a quote made from a <pre> that is not code, its layout matters."
+    return elem.tag == "quote" and elem.get("rend") == "pre"
+
+
 def sanitize_tree(tree: _Element) -> _Element:
     """Trims spaces, removes control characters and normalizes unicode"""
     for elem in tree.iter():
@@ -550,7 +618,12 @@ def sanitize_tree(tree: _Element) -> _Element:
 
         # preserve space if the element or its parent is a specific tag, or if the element has text and children
         # the last part is relevant for item elements with ref inside for example
-        preserve_space = elem.tag in SPACING_PROTECTED or parent_tag in SPACING_PROTECTED
+        preserve_space = (
+            elem.tag in SPACING_PROTECTED
+            or parent_tag in SPACING_PROTECTED
+            or is_preformatted(elem)
+            or (parent is not None and is_preformatted(parent))
+        )
         trailing_space = elem.tag in FORMATTING_PROTECTED or parent_tag in FORMATTING_PROTECTED or preserve_space
 
         # remove invalid attributes (copy: pop() during iteration)
@@ -642,7 +715,7 @@ def check_html_lang(tree: HtmlElement, target_language: str, strict: bool = Fals
     for attr in TARGET_LANG_ATTRS:
         elems = tree.findall(f".//meta[@{attr}][@content]")
         if elems:
-            if any(target_language in RE_HTML_LANG.split(elem.get("content", "").lower()) for elem in elems):
+            if any(target_language in declared_languages(elem.get("content", "")) for elem in elems):
                 return True
             LOGGER.debug("%s lang attr failed", attr)
             return False
@@ -651,7 +724,7 @@ def check_html_lang(tree: HtmlElement, target_language: str, strict: bool = Fals
     if strict:
         elems = tree.xpath("//html[@lang]")
         if elems:
-            if any(target_language in RE_HTML_LANG.split(elem.get("lang", "").lower()) for elem in elems):
+            if any(target_language in declared_languages(elem.get("lang", "")) for elem in elems):
                 return True
             LOGGER.debug("HTML lang failed")
             return False
@@ -669,6 +742,11 @@ def language_code(value: Any) -> str | None:
         if len(code) == 2 and code.isascii() and code.isalpha():
             return code
     return None
+
+
+def declared_languages(value: str) -> set[str]:
+    "Primary language subtags in a declaration such as 'de_DE, en_US', without the region subtags."
+    return {re.split(r"[-_]", part, maxsplit=1)[0] for part in re.split(r"[\s,;]+", value.lower())}
 
 
 def language_classifier(temp_text: str, temp_comments: str) -> str | None:

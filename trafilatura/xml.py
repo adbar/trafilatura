@@ -18,7 +18,7 @@ from pathlib import Path
 from lxml.etree import DTD, Element, SubElement, XMLParser, _Element, fromstring, tostring
 
 from .settings import INLINE_CARRIED, INLINE_CONSUMING, INLINE_FORMATTABLE, Document, Extractor
-from .utils import sanitize, sanitize_tree, text_chars_test
+from .utils import INVALID_XML_CHARS, is_preformatted, sanitize, sanitize_tree, text_chars_test
 
 LOGGER = logging.getLogger(__name__)
 PKG_VERSION = version("trafilatura")
@@ -48,6 +48,7 @@ TEI_VALID_ATTRS = {"rend", "rendition", "role", "target", "type", "url"}
 TEI_DTD = None  # to be downloaded later if necessary
 TEI_REMOVE_TAIL = {"ab", "p"}
 TEI_DIV_SIBLINGS = {"p", "list", "table", "quote", "ab"}
+BLOCK_ELEMS = TEI_DIV_SIBLINGS | {"cell", "div", "head", "item", "row"}  # not allowed inside hi or ref
 
 NEWLINE_ELEMS = {"graphic", "head", "lb", "list", "p", "quote", "row", "table"}
 SPECIAL_FORMATTING = {"code", "del", "head", "hi", "ref", "item", "cell"}
@@ -142,13 +143,22 @@ def delete_element(element: _Element, keep_tail: bool = True) -> None:
 
 
 def merge_with_parent(element: _Element, include_formatting: bool = False) -> None:
-    """Merge element with its parent and convert formatting to markdown."""
+    """Merge element with its parent and convert formatting to markdown.
+    Children are moved to the parent, blocks are flattened to text inside hi, p and ref."""
     parent = element.getparent()
     if parent is None:
         return
 
+    # inline-consuming elements fold their children into the text, the others hand them over
+    children = [] if _consumes_inline_children(element) else list(element)
+    if children and parent.tag in ("hi", "p", "ref"):
+        # no blocks inside inline elements or paragraphs: flatten them to text first
+        while (block := next((c for c in element if c.tag in BLOCK_ELEMS), None)) is not None:
+            merge_with_parent(block, include_formatting)
+        children = list(element)
+
     full_text = replace_element_text(element, include_formatting)
-    if element.tail is not None:
+    if element.tail is not None and not children:
         full_text += element.tail
 
     previous = element.getprevious()
@@ -159,6 +169,12 @@ def merge_with_parent(element: _Element, include_formatting: bool = False) -> No
         parent.text = f"{parent.text} {full_text}"
     else:
         parent.text = full_text
+
+    if children:
+        if element.tail is not None:
+            children[-1].tail = (children[-1].tail or "") + element.tail
+        for child in children:
+            element.addprevious(child)
     parent.remove(element)
 
 
@@ -238,14 +254,16 @@ def clean_attributes(tree: _Element) -> _Element:
     """Remove unnecessary attributes."""
     for elem in tree.iter("*"):
         if elem.tag in WITH_ATTRIBUTES:
-            for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS]:
+            for attribute in [a for a in elem.attrib if a not in XML_VALID_ATTRS and (a, elem.tag) != ("start", "list")]:
                 elem.attrib.pop(attribute)
             continue
-        # keep the language hint of code blocks
-        language = elem.get("rend") if elem.tag == "code" else None
+        # keep the language hint of code blocks and the origin of preformatted text,
+        # except in list items whose text is flattened during extraction
+        keep = elem.tag == "code" or (is_preformatted(elem) and next(elem.iterancestors("item"), None) is None)
+        rend = elem.get("rend") if keep else None
         elem.attrib.clear()
-        if language:
-            elem.set("rend", language)
+        if rend:
+            elem.set("rend", rend)
     return tree
 
 
@@ -319,22 +337,26 @@ def check_tei(xmldoc: _Element, url: str | None) -> _Element:
     for elem in xmldoc.findall(".//text/body//div/lb"):
         if elem.tail and elem.tail.strip():
             elem.tag, elem.text, elem.tail = "p", elem.tail, None
-    # look for elements that are not valid
+    # merge elements that are not valid first, their text and children go to the parent
     for elem in xmldoc.findall(".//text/body//*"):
-        # check elements
         if elem.tag not in TEI_VALID_TAGS:
             LOGGER.warning("not a TEI element, removing: %s %s", elem.tag, url)
             merge_with_parent(elem)
-            continue
+    for elem in xmldoc.findall(".//text/body//*"):
         if elem.tag in TEI_REMOVE_TAIL:
             _handle_unwanted_tails(elem)
         elif elem.tag == "div":
             _handle_text_content_of_div_nodes(elem)
             _wrap_unwanted_siblings_of_div(elem)
+        elif elem.tag in TEI_DIV_SIBLINGS and getattr(elem.getparent(), "tag", None) == "div":
+            _handle_unwanted_tails(elem)  # e.g. text left behind by a merged element
         elif elem.tag == "graphic" and "src" in elem.attrib:
             # TEI points to the image with url, src would be dropped below
             elem.set("url", elem.attrib.pop("src"))
         # check attributes
+        if elem.tag == "list":
+            # no start in TEI, drop it without a warning
+            elem.attrib.pop("start", None)
         for attribute in [a for a in elem.attrib if a not in TEI_VALID_ATTRS]:
             LOGGER.warning("not a valid TEI attribute, removing: %s in %s %s", attribute, elem.tag, url)
             elem.attrib.pop(attribute)
@@ -540,7 +562,8 @@ def _list_marker(item: _Element, include_formatting: bool = True, list_positions
     if include_formatting and parent is not None and parent.get("rend") == "ol":
         # Cache direct item numbers once per list, including those needed for nested markers.
         if item not in list_positions:
-            position = 1
+            # nested lists restart at 1 to interrupt their item text (CommonMark)
+            position = int(parent.get("start", "1")) if outer is None else 1
             for child in parent.iterchildren():
                 list_positions[child] = position
                 if child.tag == "item":
@@ -550,6 +573,17 @@ def _list_marker(item: _Element, include_formatting: bool = True, list_positions
         # description list: the definition continues under its term, no bullet (GH #4)
         return f"{indent}  "
     return f"{indent}- "
+
+
+def _md_dest(url: str) -> str:
+    "Format a Markdown link destination, using `<...>` when spaces or parentheses appear."
+    if any(c in url for c in " <>()"):
+        # angle-bracket destination: backslash-escape \, < and > so a literal
+        # bracket in the URL does not terminate the destination early (a bare '>'
+        # silently truncated the target, a bare '<' voided the link entirely)
+        inner = url.replace("\\", "\\\\").replace("<", "\\<").replace(">", "\\>")
+        return f"<{inner}>"
+    return url
 
 
 def _md_link(text: str, url: str | None, image: bool = False) -> str:
@@ -564,15 +598,7 @@ def _md_link(text: str, url: str | None, image: bool = False) -> str:
     prefix = "!" if image else ""
     if url is None:
         return f"{prefix}[{esc}]"
-    if any(c in url for c in " <>()"):
-        # angle-bracket destination: backslash-escape \, < and > so a literal
-        # bracket in the URL does not terminate the destination early (a bare '>'
-        # silently truncated the target, a bare '<' voided the link entirely)
-        inner = url.replace("\\", "\\\\").replace("<", "\\<").replace(">", "\\>")
-        safe = f"<{inner}>"
-    else:
-        safe = url
-    return f"{prefix}[{esc}]({safe})"
+    return f"{prefix}[{esc}]({_md_dest(url)})"
 
 
 def _consumes_inline_children(element: _Element) -> bool:
@@ -596,7 +622,11 @@ def _image_markup(element: _Element, include_formatting: bool = True) -> str:
     return _md_link(alt, element.get("src", ""), image=True)
 
 
-def _collect_inline_text(element: _Element, include_formatting: bool) -> str:
+def _collect_inline_text(
+    element: _Element,
+    include_formatting: bool,
+    references: dict[str, int] | None = None,
+) -> str:
     "Collect text from an element's direct text and inline children (carried INLINE_CARRIED tags)."
     parts: list[str] = [element.text] if element.text else []
     for child in element:
@@ -605,7 +635,7 @@ def _collect_inline_text(element: _Element, include_formatting: bool) -> str:
         elif child.tag == "lb":
             parts.append("\n")
         elif child.tag in INLINE_FORMATTABLE:
-            parts.append(replace_element_text(child, include_formatting))
+            parts.append(replace_element_text(child, include_formatting, references=references))
         elif child.text:  # fallback: e.g. structural tag nested inside inline (malformed input)
             parts.append(child.text)
         if child.tail:
@@ -651,10 +681,15 @@ def _escape_cell(text: str, in_cell: bool = True) -> str:
     return text.replace("|", "\\|").replace("\n", " ") if in_cell else text
 
 
-def replace_element_text(element: _Element, include_formatting: bool, in_cell: bool = False) -> str:
+def replace_element_text(
+    element: _Element,
+    include_formatting: bool,
+    in_cell: bool = False,
+    references: dict[str, int] | None = None,
+) -> str:
     """Determine element text based on just the text of the element. One must deal with the tail separately."""
     if _consumes_inline_children(element):
-        elem_text = _collect_inline_text(element, include_formatting)
+        elem_text = _collect_inline_text(element, include_formatting, references)
     else:
         elem_text = element.text or ""
     # a fresh paragraph/list-item/quote line must not start with a marker that reads as block
@@ -699,7 +734,12 @@ def replace_element_text(element: _Element, include_formatting: bool, in_cell: b
             target = element.get("target")
             if not target:
                 LOGGER.warning("missing link attribute: %s %s'", elem_text, element.attrib)
-            link_text = _md_link(stripped, target or None)
+            if references is not None:
+                link_text = (
+                    f"{_md_link(stripped, None)}[{references.setdefault(target, len(references) + 1)}]" if target else stripped
+                )
+            else:
+                link_text = _md_link(stripped, target or None)
             elem_text = elem_text.replace(stripped, link_text, 1)
         else:
             LOGGER.warning("empty link: %s %s", elem_text, element.attrib)
@@ -762,6 +802,7 @@ def process_element(
     in_item: bool = False,
     list_positions: dict[_Element, int] | None = None,
     quote_body: bool = False,
+    references: dict[str, int] | None = None,
 ) -> None:
     "Recursively convert a LXML element and its children to a flattened string representation."
     if list_positions is None:
@@ -776,7 +817,7 @@ def process_element(
         and not quote_body
         and element.get("rend") != "pre"
     ):
-        _process_quote(element, returnlist, list_positions)
+        _process_quote(element, returnlist, list_positions, references)
         return
     # in_cell/in_item are inherited down the recursion instead of re-walking ancestors at every node
     in_cell = in_cell or tag == "cell"
@@ -804,7 +845,7 @@ def process_element(
 
     # whitespace-only item text would split the marker from the content
     if _renders_inline and (tag != "item" or _consumes_children or text_chars_test(element.text)):
-        returnlist.append(_escape_cell(replace_element_text(element, include_formatting, in_cell), in_cell))
+        returnlist.append(_escape_cell(replace_element_text(element, include_formatting, in_cell, references), in_cell))
     elif include_formatting and tag == "head" and not in_cell and len(element):
         # heading starting with an inline child still needs its # prefix (children render below)
         returnlist.append(f"{_heading_prefix(element)} ")
@@ -815,7 +856,7 @@ def process_element(
 
     if not _consumes_children:
         for child in element:
-            process_element(child, returnlist, include_formatting, in_cell, in_item, list_positions)
+            process_element(child, returnlist, include_formatting, in_cell, in_item, list_positions, references=references)
 
     if not _renders_inline:
         if tag == "graphic":
@@ -862,13 +903,18 @@ def process_element(
         returnlist.append("\n")
 
 
-def _process_quote(element: _Element, returnlist: list[str], list_positions: dict[_Element, int]) -> None:
+def _process_quote(
+    element: _Element,
+    returnlist: list[str],
+    list_positions: dict[_Element, int],
+    references: dict[str, int] | None = None,
+) -> None:
     "Render a quote on its own and mark each of its lines with '>', its tail stays outside."
     if _last_char(returnlist) not in ("\n", ""):
         returnlist.append("\n")
     tail, element.tail = element.tail, None
     quoted: list[str] = []
-    process_element(element, quoted, True, list_positions=list_positions, quote_body=True)
+    process_element(element, quoted, True, list_positions=list_positions, quote_body=True, references=references)
     element.tail = tail
     # same line rules as sanitize(): empty lines go, a paragraph break becomes a bare '>'
     lines: list[str] = []
@@ -889,12 +935,21 @@ def _unescape_text(text: str) -> str:
     if "&" not in text:
         return text
     return _HTML_ENTITY_RE.sub(
-        lambda match: unescape(match[0]) if match[1].startswith("#") else html5.get(match[1], match[0]), text
+        lambda match: (
+            INVALID_XML_CHARS.sub("", unescape(match[0])) if match[1].startswith("#") else html5.get(match[1], match[0])
+        ),
+        text,
     )
 
 
-def xmltotxt(xmloutput: _Element | None, include_formatting: bool) -> str:
-    "Convert to plain text format and optionally preserve formatting as markdown."
+def xmltotxt(xmloutput: _Element | None, include_formatting: bool, references: dict[str, int] | None = None) -> str:
+    """Convert to plain text format and optionally preserve formatting as markdown.
+
+    Args:
+        xmloutput: Internal XML tree of an extraction.
+        include_formatting: Render headings and text formatting as Markdown.
+        references: Optional URL-to-number map populated during rendering to emit reference links.
+    """
     if xmloutput is None:
         return ""
 
@@ -917,9 +972,14 @@ def xmltotxt(xmloutput: _Element | None, include_formatting: bool) -> str:
         _collapse_emphasis(xmloutput)
         _merge_adjacent_hi(xmloutput)
         _strip_block_whitespace(xmloutput)
-    process_element(xmloutput, returnlist, include_formatting)
+    process_element(xmloutput, returnlist, include_formatting, references=references)
 
     return sanitize("".join(returnlist), True) or ""
+
+
+def format_references(references: dict[str, int]) -> str:
+    "Format numbered Markdown reference link definitions."
+    return "\n".join(f"[{num}]: {_md_dest(url)}" for url, num in references.items())
 
 
 def xmltocsv(document: Document, include_formatting: bool, *, delim: str = "\t", null: str = "null") -> str:
@@ -1106,7 +1166,9 @@ def _handle_unwanted_tails(element: _Element) -> None:
 def _tei_handle_complex_head(element: _Element) -> _Element:
     "Convert certain child elements to <ab> and <lb>."
     new_element = Element("ab", attrib=element.attrib)
-    new_element.text = element.text.strip() if element.text else None
+    # a <p> child starts a new line below, the space before an inline child separates two words
+    text = element.text or ""
+    new_element.text = (text.strip() if element[0].tag == "p" else text.lstrip()) or None
     for child in element.iterchildren():
         if child.tag == "p":
             if len(new_element) > 0 or new_element.text:

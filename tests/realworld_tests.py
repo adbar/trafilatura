@@ -14,23 +14,17 @@ from collections import Counter
 import pytest
 from lxml import etree
 
-# https://docs.pytest.org/en/latest/
-
-
-try:
-    from cchardet import detect
-except ImportError:
-    from charset_normalizer import detect
-
 from trafilatura import extract
 from trafilatura.metadata import extract_metadata
 from trafilatura.utils import load_html, normalize_unicode, trim
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from eval_common import RUNNERS, canonical, load_evaldata, norm, read_document
 
 logging.basicConfig(stream=sys.stdout, level=logging.DEBUG)
 
 
 TEST_DIR = os.path.abspath(os.path.dirname(__file__))
-SAMPLE_META = dict.fromkeys(["title", "author", "url", "description", "sitename", "date", "categories", "tags", "id"])
 
 
 MOCK_PAGES = {
@@ -45,6 +39,7 @@ MOCK_PAGES = {
     "https://kulu-media.com/meta-outage-hits-facebook-instagram-and-messenger/": "kulu-media.com.meta-outage.html",
     "https://www.infobae.com/colombia/2026/08/24/terremoto-sacudio-el-bolsillo-de-los-colombianos-el-consumo-cayo-89-tras-el-fuerte-sismo-del-10-de-agosto/": "infobae.com.terremoto.html",
     "https://www.eluniverso.com/noticias/seguridad/kenia-brindara-apoyo-para-repatriar-restos-de-michele-sensi-contugi-y-su-esposa-tras-accidente-de-helicoptero-nota/": "eluniverso.com.repatriar.html",
+    "https://www.chillifm.com.au/local-news/man-charged-with-murder/": "chillifm.com.au.murder.html",
     "https://www.aljazeera.com/news/2026/6/11/thousands-of-malawians-flee-homes-in-south-africa-amid-xenophobic-threats": "aljazeera.com.malawians.html",
     "http://www.rs-ingenieure.de/de/hochbau/leistungen/tragwerksplanung": "rs-ingenieure.de.tragwerksplanung.html",
     "http://www.simplyscience.ch/teens-liesnach-archiv/articles/wie-entsteht-erdoel.html": "simplyscience.ch.erdoel.html",
@@ -150,64 +145,25 @@ MOCK_PAGES = {
     "https://www.mirror.co.uk/news/world-news/mum-toddler-2-migrant-camp-35001555": "mirror.co.uk.migrant-camp.html",
     "https://www.organicgardener.com.au/grow-your-own-pepitas/": "organicgardener.com.au.pepitas.html",
     "https://www.aol.com/lifestyle/pamela-anderson-finally-found-freedom-160000320.html": "aol.com.pamela-anderson.html",
+    "https://alakoweyoruba.blogspot.com/2019/08/odun-tuntun-wole.html": "alakoweyoruba.blogspot.com.odun-tuntun.html",
 }
-# '': '', \
-
-
-def load_mock_page(url, xml_flag=False, langcheck=None, tei_output=False, formatting=False, links=False):
-    """load mock page from samples"""
-    try:
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), encoding="utf-8") as inputf:
-            htmlstring = inputf.read()
-    # encoding/windows fix for the tests
-    except UnicodeDecodeError:
-        # read as binary
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), "rb") as inputf:
-            htmlbinary = inputf.read()
-        guessed_encoding = detect(htmlbinary)["encoding"]
-        if guessed_encoding is not None:
-            try:
-                htmlstring = htmlbinary.decode(guessed_encoding)
-            except UnicodeDecodeError:
-                htmlstring = htmlbinary
-        else:
-            print("Encoding error")
-    output_format = "txt"
-    if xml_flag is True:
-        output_format = "xml"
-    if tei_output is True:
-        output_format = "tei"
-    return extract(
-        htmlstring,
-        url,
-        record_id="0000",
-        fast=False,
-        output_format=output_format,
-        target_language=langcheck,
-        include_formatting=formatting,
-        include_links=links,
-    )
 
 
 def load_mock_page_meta(url):
-    """Load mock page from samples"""
-    try:
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), encoding="utf-8") as inputf:
-            htmlstring = inputf.read()
-    # encoding/windows fix for the tests
-    except UnicodeDecodeError:
-        # read as binary
-        with open(os.path.join(TEST_DIR, "cache", MOCK_PAGES[url]), "rb") as inputf:
-            htmlbinary = inputf.read()
-        guessed_encoding = detect(htmlbinary)["encoding"]
-        if guessed_encoding is not None:
-            try:
-                htmlstring = htmlbinary.decode(guessed_encoding)
-            except UnicodeDecodeError:
-                htmlstring = htmlbinary
-        else:
-            print("Encoding error")
-    return htmlstring
+    "Raw bytes of a mock page, trafilatura detects the encoding."
+    return read_document(TEST_DIR, MOCK_PAGES[url])
+
+
+def load_mock_page(url, xml_flag=False, formatting=False, links=False):
+    return extract(
+        load_mock_page_meta(url),
+        url,
+        record_id="0000",
+        fast=False,
+        output_format="xml" if xml_flag else "txt",
+        include_formatting=formatting,
+        include_links=links,
+    )
 
 
 def _ngrams(text, n=10):
@@ -227,15 +183,65 @@ def _source_text(htmlstring):
     return normalize_unicode(trim(" ".join(tree.itertext())))
 
 
-@pytest.mark.parametrize("url", MOCK_PAGES)
-def test_no_repeated_segments(url):
+def _repeated(output, source):
+    "N-grams output more often than they appear in the source n-grams."
+    return [" ".join(g) for g, c in _ngrams(output).items() if 0 < source[g] < c][:3]
+
+
+EVAL_CHUNKS = {item["file"]: item["with"] for item in load_evaldata(TEST_DIR).values()}
+EVAL_PAGES = sorted(EVAL_CHUNKS.keys() | set(MOCK_PAGES.values()))
+# markdown keeps the extract() defaults, its comments cause the known failures below
+EVAL_MODES = {
+    "markdown": functools.partial(extract, output_format="markdown", include_formatting=True, include_links=True),
+    **RUNNERS,
+}
+KNOWN_REPEATED_EVAL = {
+    "chefkoch.de.mandarinen.html.gz",
+    "piratenpartei-hessen.de.nachbarschaftshilfe.html.gz",
+}
+KNOWN_INVERTED_EVAL = {"houzz.de-Projekte.html.gz"}
+
+
+@functools.cache
+def _eval_source(filename):
+    return _source_text(read_document(TEST_DIR, filename))
+
+
+@functools.cache
+def _eval_output(filename, mode):
+    return EVAL_MODES[mode](read_document(TEST_DIR, filename)) or ""
+
+
+def _inverted(chunks, source, output):
+    "Chunks found once in source and output, listed in output order if it differs from the source order."
+    source, output = norm(canonical(source)), norm(canonical(output))
+    found = sorted((source.find(c), output.find(c), c) for c in map(norm, chunks) if source.count(c) == output.count(c) == 1)
+    in_output = sorted(found, key=lambda f: f[1])
+    return [c[:40] for *_, c in in_output] if in_output != found else []
+
+
+def test_known_eval_failures_exist():
+    assert KNOWN_REPEATED_EVAL | KNOWN_INVERTED_EVAL <= EVAL_CHUNKS.keys()
+
+
+@pytest.mark.parametrize("mode", EVAL_MODES)
+@pytest.mark.parametrize("filename", EVAL_PAGES)
+def test_no_repeated_segments_eval(filename, mode, request):
     "Text segments must not be output more often than they appear in the source (GH#951)."
-    htmlstring = load_mock_page_meta(url)
-    source = _ngrams(_source_text(htmlstring))
-    for options in ({}, {"output_format": "markdown", "include_formatting": True, "include_links": True}):
-        output = _ngrams(extract(htmlstring, url, **options) or "")
-        repeated = [g for g, c in output.items() if 0 < source[g] < c]
-        assert not repeated, (options, [" ".join(g) for g in repeated[:3]])
+    if mode == "markdown" and filename in KNOWN_REPEATED_EVAL:
+        request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason="known repeated segments"))
+    output = _eval_output(filename, mode)
+    assert not (repeated := _repeated(output, _ngrams(_eval_source(filename)))), repeated
+
+
+@pytest.mark.parametrize("mode", EVAL_MODES)
+@pytest.mark.parametrize("filename", sorted(EVAL_CHUNKS))
+def test_chunk_order_eval(filename, mode, request):
+    "Annotated main-content chunks keep their page order in the output."
+    if mode == "markdown" and filename in KNOWN_INVERTED_EVAL:
+        request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason="known moved blocks"))
+    output = _eval_output(filename, mode)
+    assert not (inverted := _inverted(EVAL_CHUNKS[filename], _eval_source(filename), output)), inverted
 
 
 @pytest.mark.parametrize("xmloutput,formatting", [(True, False), (False, False), (False, True)])
@@ -416,6 +422,13 @@ def test_extract(xmloutput, formatting):
     )
     assert "Kenia facilitará el apoyo necesario" in result
     assert "Publicidad" not in result
+
+    # a bare "adv" ad slot between the paragraphs of a short story (regional radio sites)
+    result = do_load_page("https://www.chillifm.com.au/local-news/man-charged-with-murder/")
+    assert "that charge upgraded to murder" in result
+    assert "He fronted the Devonport Magistrates Court on Thursday night" in result
+    assert "Article continues after this ad" not in result
+    assert "Advertisement" not in result
 
     # "Recommended Stories" widget ("more-on" section) interleaved between article paragraphs
     result = do_load_page(
@@ -933,6 +946,13 @@ def test_extract_links_formatting():
     assert "In [Skyrim](https://www.pcgamer.com/best-skyrim-mods/), a mage" in result
     # the source has a trailing space inside the em tag; it must stay outside the markers (valid CommonMark)
     assert "*Legends* don't destroy *houses*," in result
+
+
+@pytest.mark.xfail(strict=True, reason="fallback prefers a longer popular-posts snippet over the short post")
+def test_short_post_against_sidebar():
+    result = load_mock_page("https://alakoweyoruba.blogspot.com/2019/08/odun-tuntun-wole.html")
+    assert "A jẹ́ pé àsìkò kò dúró de ẹnìkan." in result
+    assert "ọ̀bìrìkìtì ni ilé-aiyé nṣe" not in result
 
 
 def test_pages():

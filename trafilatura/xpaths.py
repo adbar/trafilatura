@@ -234,6 +234,9 @@ _AD_CLASS_TOKENS = (
     "-ad-",
     "(?:^| )ad-",
     "dfp[Aa]d",
+    # the class "adv" alone: "advert-placement" wrappers hold the story between their slots
+    "(?:^| )adv(?:$| )",
+    r"(?:^|\s)(?:js-)?(?:ad-?block|adchecker)(?:-notice|-screen)?(?:\s|$)",
     "outbrain",
     "taboola",
     "criteo",
@@ -242,7 +245,7 @@ _AD_CLASS_TOKENS = (
 )
 _FOOTER_CLASS_TOKENS = ("footer", "Footer")
 _AUTHOR_CLASS_TOKENS = ("byline", "Byline")
-_SHARE_CLASS_TOKENS = ("share-", "sociable", "embedded", "embed")
+_SHARE_CLASS_TOKENS = ("share-", "sociable", "embedded", "embed", "udio-?[Pp]layer")
 _TAGS_CLASS_TOKENS = ("tag-list",)
 _CONSENT_CLASS_TOKENS = ("consent", "modal-content", "permission")
 _RELATED_CLASS_TOKENS = ("elated", "next-", "-stories", "most-popular", "more-on")
@@ -260,8 +263,9 @@ _UI_META_CLASS_TOKENS = (
     "viewport",
     "overlay",
 )
-_MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred")
-_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", "yin", "zlylin", "nfoline")
+_MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred", r"(?:^|\s)(?:siu-)?preferred-source(?:\s|$)")
+_MEDIA_CLASS_TOKENS = ("video-js", "[Nn]ow[-_][Pp]laying|NowPlaying")
+_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", r"\byin", "zlylin", "nfoline", "[_-]dayin")
 
 # id/class concept tokens, checked on BOTH attributes in the xpath below. NOTE re:test(@id|@class,...)
 # tests only the SOURCE-FIRST attribute (XPath string(node-set)=first node), so each is applied
@@ -295,34 +299,91 @@ _OVERALL_DISCARD_CLASS_TOKENS = (
     + _RELATED_CLASS_TOKENS
     + _UI_META_CLASS_TOKENS
     + _MISC_CLASS_TOKENS
+    + _MEDIA_CLASS_TOKENS
     + _LEGACY_SITE_CLASS_TOKENS
 )
 
-OVERALL_DISCARD_XPATH = [
-    XPath(
-        f"""
-        .//*[self::div or self::item or self::list or self::p or self::section or self::span][
-        @data-lp-replacement-content or
-        contains(translate(@role, 'N', 'n'), 'nav') or
-        contains(@data-component, 'MostPopularStories') or
-        ((@id or @class) and re:test(@id|@class, '{_alt(_CONSENT_ID_CLASS_TOKENS)}')) or
-        (@id and re:test(@id, '{_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_ID_TOKENS)}')) or
-        (@class and re:test(@class, '{_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_CLASS_TOKENS)}'))]
-        """,
-        namespaces={"re": REGEXP_NS},
-    ),
-    XPath(
-        """
-        .//*[@class='comments-title' or
-        starts-with(@id|@class, 'reply-') or
-        ((@id or @style) and re:test(@id|@style, 'hidden')) or
-        contains(@style, 'display:none') or contains(@style, 'display: none') or
-        (@id and re:test(@id, 'reader-comments|akismet')) or
-        (@class and re:test(@class, '^hide-|comments-title|nocomments|-reply-|message|akismet|suggest-links|-hide-|hide-print| hidden| hide|noprint|notloaded')) or @aria-hidden='true']
-        """,
-        namespaces={"re": REGEXP_NS},
-    ),
-]
+_DISCARD_TAGS = ("div", "item", "list", "p", "section", "span")
+_DISCARD_COOKIE_RE = re.compile(_alt(_CONSENT_ID_CLASS_TOKENS))
+_DISCARD_ID_RE = re.compile(_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_ID_TOKENS))
+_DISCARD_CLASS_RE = re.compile(_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_CLASS_TOKENS))
+_HIDDEN_CLASS_RE = re.compile(
+    "^hide-|comments-title|nocomments|-reply-|message|akismet|suggest-links|-hide-|hide-print| hidden| hide|noprint|notloaded"
+)
+
+
+def _first_of(elem: HtmlElement, first: str, first_value: str | None, second: str, second_value: str | None) -> str | None:
+    "The value XPath gives to @first|@second: that of whichever attribute comes first in the source."
+    if first_value is None or second_value is None:
+        return first_value if second_value is None else second_value
+    names = elem.keys()
+    return first_value if names.index(first) < names.index(second) else second_value
+
+
+# The two expressions below run on every element of every page. Written as XPath, each re:test()
+# is a Python callback per element; testing the attributes in Python selects the same elements in
+# a fraction of the time. Class values repeat within a page, so their verdicts are cached per call.
+def _discard_boilerplate(tree: HtmlElement) -> list[HtmlElement]:
+    "Navigation, ads, share bars, footers and the like: .//*[self::div or ... or self::span][...]"
+    found = []
+    class_verdicts: dict[str, bool] = {}
+    for elem in tree.iterdescendants(_DISCARD_TAGS):
+        elem_id, elem_class = elem.get("id"), elem.get("class")
+        if elem_class is not None:
+            verdict = class_verdicts.get(elem_class)
+            if verdict is None:
+                verdict = class_verdicts[elem_class] = bool(_DISCARD_CLASS_RE.search(elem_class))
+            if verdict:
+                found.append(elem)
+                continue
+        if elem_id is not None and _DISCARD_ID_RE.search(elem_id):
+            found.append(elem)
+            continue
+        role = elem.get("role")
+        component = elem.get("data-component")
+        if (
+            elem.get("data-lp-replacement-content") is not None
+            # contains(translate(@role, 'N', 'n'), 'nav')
+            or (role is not None and "nav" in role.replace("N", "n"))
+            or (component is not None and "MostPopularStories" in component)
+            # re:test(@id|@class, 'cookie'): only the attribute written first, see the note above
+            or (
+                (elem_id is not None or elem_class is not None)
+                and _DISCARD_COOKIE_RE.search(_first_of(elem, "id", elem_id, "class", elem_class) or "")
+            )
+        ):
+            found.append(elem)
+    return found
+
+
+def _discard_hidden(tree: HtmlElement) -> list[HtmlElement]:
+    "Hidden elements and comment leftovers: .//*[...] on any element"
+    found = []
+    class_verdicts: dict[str, bool] = {}
+    for elem in tree.iterdescendants("*"):
+        elem_class = elem.get("class")
+        if elem_class is not None:
+            verdict = class_verdicts.get(elem_class)
+            if verdict is None:
+                verdict = class_verdicts[elem_class] = bool(_HIDDEN_CLASS_RE.search(elem_class))
+            if verdict:
+                found.append(elem)
+                continue
+        elem_id, style = elem.get("id"), elem.get("style")
+        if (
+            # starts-with(@id|@class, 'reply-')
+            (_first_of(elem, "id", elem_id, "class", elem_class) or "").startswith("reply-")
+            # re:test(@id|@style, 'hidden')
+            or "hidden" in (_first_of(elem, "id", elem_id, "style", style) or "")
+            or (style is not None and ("display:none" in style or "display: none" in style))
+            or (elem_id is not None and ("reader-comments" in elem_id or "akismet" in elem_id))
+            or elem.get("aria-hidden") == "true"
+        ):
+            found.append(elem)
+    return found
+
+
+OVERALL_DISCARD_XPATH: list[Callable[[HtmlElement], list[HtmlElement]]] = [_discard_boilerplate, _discard_hidden]
 
 # conflicts:
 # contains(@id, "header") or contains(@class, "header") or

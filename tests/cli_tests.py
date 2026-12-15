@@ -10,6 +10,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import sysconfig
@@ -25,7 +26,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from courlan import UrlStore
 
-from trafilatura import cli, cli_utils, settings, spider
+from trafilatura import cli, cli_utils, settings, sitemaps, spider
 from trafilatura.downloads import Response, add_to_compressed_dict, fetch_response
 from trafilatura.utils import LANGID_FLAG
 
@@ -686,6 +687,24 @@ def test_examine_options():
     assert result.endswith("</html>")
 
 
+def test_cli_links_reference():
+    "CLI --links supports 'reference' without breaking boolean --links."
+    assert cli.parse_args([]).links is False
+    assert cli.parse_args(["--links"]).links is True
+    ref_args = cli.parse_args(["--links", "reference"])
+    assert ref_args.links == "reference"
+    assert settings.args_to_extractor(ref_args).links == "reference"
+    html = (
+        '<html><body><article><p>See <a href="https://a.org/x">one</a> and '
+        '<a href="https://a.org/x">again</a>. ' + "word " * 60 + "</p></article></body></html>"
+    )
+    out = cli.examine(html, ref_args)
+    assert out is not None
+    assert "[one][1]" in out
+    assert "[again][1]" in out
+    assert out.endswith("\n\n[1]: https://a.org/x")
+
+
 def test_input_files_with_bom(tmp_path):
     urls = tmp_path / "urls.txt"
     urls.write_bytes(b"\xef\xbb\xbfhttps://example.org/a\nhttps://example.org/b\n")
@@ -1321,7 +1340,7 @@ def test_explore_crawls_seeds_without_links(tmp_path, list_mode):
     [
         (
             ["https://example.org/en/", "https://example.org/de/"],
-            ["https://example.org/en/", "sleep", "https://example.org/de/"],
+            ["https://example.org/", "sleep", "https://example.org/en/", "sleep", "https://example.org/de/"],
         ),
         (["https://example.org/en/", "https://example.com/de/"], ["https://example.org/en/", "https://example.com/de/"]),
     ],
@@ -1338,3 +1357,157 @@ def test_discovery_waits_between_urls_of_a_website(tmp_path, seeds, expected):
         cli_utils.cli_discovery(cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "2"]))
     # websites are processed in parallel, so only the order within a website is fixed
     assert log == expected if "sleep" in expected else sorted(log) == sorted(expected)
+
+
+SITEMAP = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{}</urlset>'
+ROBOTS = "https://example.org/robots.txt"
+MAIN = "https://example.org/sitemap.xml"
+OTHER = "https://example.org/other-sitemap.xml"
+
+
+@pytest.mark.parametrize(
+    "seeds, fetched, links, exit_code",
+    [
+        # one search for the website, each input URL is filtered on its own (and searched again if it has no links)
+        (["https://example.org/en/", "https://example.org/de/"], [ROBOTS, MAIN], ["/en/a", "/de/b"], 0),
+        (["https://example.org/en/", "https://example.org/xx/"], [ROBOTS, MAIN, ROBOTS, MAIN], ["/en/a"], 1),
+        (["https://example.org/", "https://example.org/en/"], [ROBOTS, MAIN], ["/en/a", "/de/b", "/fr/c"], 0),
+        # sitemap URLs are processed as before
+        ([OTHER], [OTHER], ["/other"], 0),
+        (["https://example.org/de/", OTHER], [ROBOTS, MAIN, OTHER], ["/de/b", "/other"], 0),
+    ],
+)
+def test_discovery_searches_sitemaps_once_per_website(tmp_path, monkeypatch, seeds, fetched, links, exit_code):
+    "The robots.txt and sitemaps of a website are downloaded once for all its input URLs."
+    urls = SITEMAP.format("".join(f"<url><loc>https://example.org{p}</loc></url>" for p in ("/en/a", "/de/b", "/fr/c")))
+    pages = {
+        ROBOTS: f"Sitemap: {MAIN}",
+        MAIN: urls,
+        OTHER: SITEMAP.format("<url><loc>https://example.org/other</loc></url>"),
+    }
+    downloads = []
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda url, **kwargs: downloads.append(url) or pages.get(url))
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda url, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
+    monkeypatch.setattr(cli_utils, "sleep", lambda seconds: None)
+    (tmp_path / "seeds.txt").write_text("\n".join(seeds), encoding="utf-8")
+    found = []
+    with patch.object(cli_utils, "url_processing_pipeline", lambda args, store: found.extend(store.dump_urls()) or 0):
+        args = cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "1"])
+        assert cli_utils.cli_discovery(args) == exit_code
+    assert sorted(downloads) == sorted(fetched)
+    assert sorted(found) == sorted(f"https://example.org{p}" for p in links)
+
+
+GUESS = "https://example.org/sitemap.xml"
+GUESS_INDEX = "https://example.org/sitemap_index.xml"
+
+
+def test_discovery_falls_back_to_a_search_for_the_url(tmp_path, monkeypatch):
+    "Without robots.txt the website search stops at the first sitemap with links, other sections are searched on their own."
+    pages = {
+        GUESS: SITEMAP.format("<url><loc>https://example.org/de/b</loc></url>"),
+        GUESS_INDEX: SITEMAP.format("<url><loc>https://example.org/en/a</loc></url>"),
+    }
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda url, **kwargs: pages.get(url))
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda url, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
+    monkeypatch.setattr(cli_utils, "sleep", lambda seconds: None)
+    (tmp_path / "seeds.txt").write_text("https://example.org/de/\nhttps://example.org/en/", encoding="utf-8")
+    found = []
+    with patch.object(cli_utils, "url_processing_pipeline", lambda args, store: found.extend(store.dump_urls()) or 0):
+        args = cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "1"])
+        assert cli_utils.cli_discovery(args) == 0
+    assert sorted(found) == ["https://example.org/de/b", "https://example.org/en/a"]
+
+
+def test_discovery_waits_after_a_sitemap_url(tmp_path, monkeypatch):
+    "Pages searched after a sitemap URL of the same website are not searched without waiting."
+    log = []
+    pages = {
+        ROBOTS: f"Sitemap: {MAIN}",
+        MAIN: SITEMAP.format("<url><loc>https://example.org/de/b</loc></url><url><loc>https://example.org/en/a</loc></url>"),
+        OTHER: SITEMAP.format("<url><loc>https://example.org/other</loc></url>"),
+    }
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda url, **kwargs: log.append(url) or pages.get(url))
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda url, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: log.append("sleep"))
+    monkeypatch.setattr(cli_utils, "sleep", lambda seconds: log.append("sleep"))
+    (tmp_path / "seeds.txt").write_text(f"{OTHER}\nhttps://example.org/de/\nhttps://example.org/en/", encoding="utf-8")
+    with patch.object(cli_utils, "url_processing_pipeline", lambda args, store: 0):
+        cli_utils.cli_discovery(cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "1"]))
+    assert log == [OTHER, "sleep", ROBOTS, MAIN]
+
+
+def test_cli_api(tmp_path):
+    config_file = tmp_path / "api.cfg"
+    config_file.write_text("[DEFAULT]\nSLEEP_TIME = 1\n")
+    with patch("trafilatura.cli.serve") as serve:
+        cli.process_args(cli.parse_args(["--api", "--config-file", str(config_file)]))
+    serve.assert_called_once_with(8080, str(config_file))
+    args = cli.parse_args(["--api", "9000", "-v"])
+    assert args.api == 9000
+    with patch("trafilatura.cli.serve") as serve:
+        cli.process_args(args)
+    serve.assert_called_once_with(9000, None)
+    # port already in use
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        args.api = sock.getsockname()[1]
+        with pytest.raises(SystemExit) as err:
+            cli.process_args(args)
+    assert err.value.code == 1
+    # port out of range
+    args.api = 70000
+    with pytest.raises(SystemExit) as err:
+        cli.process_args(args)
+    assert err.value.code == 1
+
+
+@pytest.mark.parametrize("argv", [["--api", "--json"], ["--api", "--parallel", "99"], ["--api", "-u", "https://example.org"]])
+def test_cli_api_errors(argv):
+    with pytest.raises(SystemExit) as err:
+        cli.parse_args(argv)
+    assert err.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("robots", "user_agents", "expected_delay"),
+    [
+        ("User-agent: *\nCrawl-delay: 2", "", 2.0),
+        ("User-agent: mybot\nCrawl-delay: 4\nUser-agent: *\nCrawl-delay: 1", "mybot/1.0", 4.0),
+        ("User-agent: *\nDisallow: /private", "", 5.0),
+    ],
+)
+def test_cli_crawler_crawl_delay(robots, user_agents, expected_delay):
+    "cli_crawler passes the longest Crawl-delay across configured USER_AGENTS to load_download_buffer (#1204)."
+    config = settings.use_config()
+    config["DEFAULT"]["SLEEP_TIME"] = "5"
+    config["DEFAULT"]["USER_AGENTS"] = user_agents
+    rules = spider.parse_robots("https://example.org/robots.txt", robots)
+    recorded = []
+    store = UrlStore()
+    store.add_urls(["https://example.org/"], visited=False)
+
+    def fake_load_download_buffer(url_store, sleep_time):
+        recorded.append(sleep_time)
+        url_store.done = True
+        return [], url_store
+
+    with (
+        patch.object(spider, "URL_STORE", store),
+        patch.object(spider, "get_rules", return_value=rules),
+        patch.object(
+            spider,
+            "fetch_response",
+            return_value=Response(b'<html><body><a href="/p1">link</a></body></html>', 200, "https://example.org/"),
+        ),
+        patch.object(spider, "sleep"),
+        patch.object(cli_utils, "load_download_buffer", side_effect=fake_load_download_buffer),
+        patch.object(cli_utils, "buffered_response_downloads", return_value=[]),
+    ):
+        args = cli.parse_args(["--crawl", "https://example.org/", "--parallel", "1"])
+        cli_utils.cli_crawler(args, url_store=store, options=settings.Extractor(config=config))
+
+    assert recorded == [expected_delay]

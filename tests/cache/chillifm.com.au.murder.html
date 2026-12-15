@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<script async='async' src='https://www.googletagservices.com/tag/js/gpt.js'></script>
+<script type="text/javascript">
+	let base_url = 'https://www.chillifm.com.au/wp-content/plugins/arn-google-ads-manager/';
+	let section1 = 'local-news';
+	let section2 = 'man-charged-with-murder';
+	let section3 = '';
+	let section4 = '/local-news/man-charged-with-murder/';
+	let pageType = 'article';
+	let positions = {};
+
+	var googletag = googletag || {};
+	googletag.cmd = googletag.cmd || [];
+
+	googletag.cmd.push(function () {
+		googletag.pubads().enableSingleRequest();
+
+		//New standardised targeting
+		googletag.pubads().setTargeting('sec1', 'local-news');
+		googletag.pubads().setTargeting('sec2', 'man-charged-with-murder');
+		googletag.pubads().setTargeting('sec3', '');
+		googletag.pubads().setTargeting('pageType', 'article');
+
+		//Old regional targeting
+		googletag.pubads().setTargeting('type', 'article');
+		googletag.pubads().setTargeting('category', 'local-news');
+		googletag.pubads().setTargeting('gAds_key', '/local-news/man-charged-with-murder/');
+		googletag.pubads().setTargeting('URL', '/local-news/man-charged-with-murder/');
+
+		googletag.pubads().setCentering(true);
+		googletag.pubads().disableInitialLoad();
+		googletag.pubads().enableLazyLoad({
+			fetchMarginPercent: 500,  // Fetch slots within 5 viewports.
+			renderMarginPercent: 200,  // Render slots within 2 viewports.
+			mobileScaling: 2.0  // Double the above values on mobile.
+		});
+		googletag.enableServices();
+	});
+
+	var mappings = new Object();
+	var sizes = new Object();
+
+	googletag.cmd.push(function () {
+		
+		mappings.billboard = googletag.sizeMapping()
+		.addSize([1000, 0], [[970, 250], [728, 90]]).addSize([768, 0], [[728, 90]]).addSize([0, 0], [[320, 50]]).build();
+		sizes.billboard = [[970, 250], [728, 90], [320, 50]];
+		
+		mappings.leaderboard = googletag.sizeMapping()
+		.addSize([768, 0], [[728, 90]]).addSize([0, 0], [[320, 50]]).build();
+		sizes.leaderboard = [[728, 90], [320, 50]];
+		
+		mappings.medrec = googletag.sizeMapping()
+		.addSize([0, 0], [[300, 250]]).build();
+		sizes.medrec = [[300, 250]];
+		
+		mappings.content = googletag.sizeMapping()
+		.addSize([0, 0], [[300, 250]]).build();
+		sizes.content = [[300, 250]];
+		
+		mappings.tall = googletag.sizeMapping()
+		.addSize([0, 0], [[300, 600], [300, 250]]).build();
+		sizes.tall = [[300, 600], [300, 250]];
+			});
+
+	function loadGAMUnit(path, id, type) {
+		googletag.cmd.push(function () {
+			var slot = googletag.defineSlot(path, sizes[type], id).defineSizeMapping(mappings[type]).addService(googletag.pubads());
+			googletag.display(id);
+			googletag.pubads().refresh([slot]);
+			googletag.pubads().addEventListener('slotOnload', function (event) {
+				var slot_id = event.slot.getSlotElementId();
+				console.log(slot_id, event.slot.getSizes());
+				var iframe = document.querySelector('#' + slot_id + ' iframe');
+				iframe.style.width = iframe.getAttribute('width') + 'px';
+				iframe.style.height = iframe.getAttribute('height') + 'px';
+			});
+		});
+
+		let info = {
+			'path': path,
+			'id': id,
+			'type': type
+		};
+		positions[id] = info;
+	}
+
+	function loadGAMUnitPopup(path, id) {
+		googletag.cmd.push(function () {
+			var slot = googletag.defineOutOfPageSlot(path, id).addService(googletag.pubads());
+
+			googletag.display(id);
+			googletag.pubads().refresh([slot]);
+		});
+
+		let info = {
+			'path': path,
+			'id': id,
+			'type': 'Pop Up'
+		};
+		positions[id] = info;
+	}
+</script>
+	<script type="text/javascript" src="https://radiopromotions.net.au/wp-content/plugins/promo-server/cdn/console-clean/arn-console.min.js"></script>
+	<meta name='robots' content='index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' />
+
+	<!-- This site is optimized with the Yoast SEO plugin v28.9 - https://yoast.com/product/yoast-seo-wordpress/ -->
+	<title>Man Charged With Murder - Chilli FM</title>
+	<link rel="canonical" href="https://www.chillifm.com.au/local-news/man-charged-with-murder/" />
+	<meta property="og:locale" content="en_US" />
+	<meta property="og:type" content="article" />
+	<meta property="og:title" content="Man Charged With Murder - Chilli FM" />
+	<meta property="og:description" content="A 42 year old from Tarleton near Devonport has been charged with murder, after the victim of an alleged assault..." />
+	<meta property="og:url" content="https://www.chillifm.com.au/local-news/man-charged-with-murder/" />
+	<meta property="og:site_name" content="Chilli FM" />
+	<meta property="article:published_time" content="2026-09-17T21:10:08+00:00" />
+	<meta property="og:image" content="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/07/news_features_local-news-min.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="600" />
+	<meta property="og:image:type" content="image/jpeg" />
+	<meta name="author" content="ebonyabblitt" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:label1" content="Written by" />
+	<meta name="twitter:data1" content="ebonyabblitt" />
+	<script type="application/ld+json" class="yoast-schema-graph">{"@context":"https:\/\/schema.org","@graph":[{"@type":"Article","@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#article","isPartOf":{"@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/"},"author":{"name":"ebonyabblitt","@id":"https:\/\/www.chillifm.com.au\/#\/schema\/person\/8b539e00c9d39adbfffa387c4d1b8949"},"headline":"Man Charged With Murder","datePublished":"2026-09-17T21:10:08+00:00","mainEntityOfPage":{"@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/"},"wordCount":99,"image":{"@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#primaryimage"},"thumbnailUrl":"https:\/\/www.chillifm.com.au\/wp-content\/uploads\/sites\/43\/2023\/07\/news_features_local-news-min.jpg","articleSection":["Local News"],"inLanguage":"en-US"},{"@type":"WebPage","@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/","url":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/","name":"Man Charged With Murder - Chilli FM","isPartOf":{"@id":"https:\/\/www.chillifm.com.au\/#website"},"primaryImageOfPage":{"@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#primaryimage"},"image":{"@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#primaryimage"},"thumbnailUrl":"https:\/\/www.chillifm.com.au\/wp-content\/uploads\/sites\/43\/2023\/07\/news_features_local-news-min.jpg","datePublished":"2026-09-17T21:10:08+00:00","author":{"@id":"https:\/\/www.chillifm.com.au\/#\/schema\/person\/8b539e00c9d39adbfffa387c4d1b8949"},"breadcrumb":{"@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#breadcrumb"},"inLanguage":"en-US","potentialAction":[{"@type":"ReadAction","target":["https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/"]}]},{"@type":"ImageObject","inLanguage":"en-US","@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#primaryimage","url":"https:\/\/www.chillifm.com.au\/wp-content\/uploads\/sites\/43\/2023\/07\/news_features_local-news-min.jpg","contentUrl":"https:\/\/www.chillifm.com.au\/wp-content\/uploads\/sites\/43\/2023\/07\/news_features_local-news-min.jpg","width":1200,"height":600},{"@type":"BreadcrumbList","@id":"https:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Read","item":"https:\/\/www.chillifm.com.au\/read\/"},{"@type":"ListItem","position":2,"name":"Man Charged With Murder"}]},{"@type":"WebSite","@id":"https:\/\/www.chillifm.com.au\/#website","url":"https:\/\/www.chillifm.com.au\/","name":"Chilli FM","description":"Home of the Hottest Hits","potentialAction":[{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https:\/\/www.chillifm.com.au\/?s={search_term_string}"},"query-input":{"@type":"PropertyValueSpecification","valueRequired":true,"valueName":"search_term_string"}}],"inLanguage":"en-US"},{"@type":"Person","@id":"https:\/\/www.chillifm.com.au\/#\/schema\/person\/8b539e00c9d39adbfffa387c4d1b8949","name":"ebonyabblitt","image":{"@type":"ImageObject","inLanguage":"en-US","@id":"https:\/\/secure.gravatar.com\/avatar\/9fd9f42172b3ab93cb9127b0143352e0724cef734c9c69635cee285973546d5b?s=96&d=mm&r=g","url":"https:\/\/secure.gravatar.com\/avatar\/9fd9f42172b3ab93cb9127b0143352e0724cef734c9c69635cee285973546d5b?s=96&d=mm&r=g","contentUrl":"https:\/\/secure.gravatar.com\/avatar\/9fd9f42172b3ab93cb9127b0143352e0724cef734c9c69635cee285973546d5b?s=96&d=mm&r=g","caption":"ebonyabblitt"},"url":"https:\/\/www.chillifm.com.au\/author\/ebonyabblitt\/"}]}</script>
+	<!-- / Yoast SEO plugin. -->
+
+
+<link rel='dns-prefetch' href='//www.google.com' />
+<link rel='dns-prefetch' href='//cdn.parsely.com' />
+<link rel='dns-prefetch' href='//platform.twitter.com' />
+<link rel='dns-prefetch' href='//www.instagram.com' />
+<link rel='dns-prefetch' href='//www.tiktok.com' />
+<link rel='dns-prefetch' href='//cdn.jsdelivr.net' />
+<link rel='dns-prefetch' href='//fonts.googleapis.com' />
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://www.chillifm.com.au/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.chillifm.com.au%2Flocal-news%2Fman-charged-with-murder%2F" />
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://www.chillifm.com.au/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.chillifm.com.au%2Flocal-news%2Fman-charged-with-murder%2F&#038;format=xml" />
+<style id="wp-img-auto-sizes-contain-inline-css">
+img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
+/*# sourceURL=wp-img-auto-sizes-contain-inline-css */
+</style>
+<link rel='stylesheet' id='all-css-2' href='https://www.chillifm.com.au/_static/??-eJy1j90KwjAMRl/ILs6JPxfiS/gCJc22YNeWJjp8e+tgguDd9OrjCzmHBMZkMAaloJD8reMgEIfwAPRWhHEqFYqs4MvmEB3lYOhehmLQegrOZuNZCQpOKpAsXm1HAkKeUDdzVgOHJd6CAheuLagsFbV54tzSo97PaoxeOc35D6coZSPs6MLJSG9dHH92fktWe8qeu14/yst+Hk514467ZntY77F+AuBC29M=' type='text/css' media='all' />
+<link rel='stylesheet' id='mec-custom-google-font-css' href='https://fonts.googleapis.com/css?family=Montserrat%3Aregular%2C+700%2C+%7CMontserrat%3A700%2C+700%2C+&#038;subset=latin%2Clatin-ext&#038;ver=7.37.0' media='all' />
+<link rel='stylesheet' id='all-css-4' href='https://www.chillifm.com.au/_static/??-eJydjEEOwjAMBD+EayGVCg6Itxh3G0UkbhQHEL9v6IEHcNnDaGf4XUhXa7DGJT1DNOe8zqhGeHXopJJgs1RKsYHFHc25iD4kwLnDzz5Djjao+4H/K3aVM5QCDFXS7/Rt3vJVp/E8nZbxclzuG0uKQyI=' type='text/css' media='all' />
+<style id="wp-emoji-styles-inline-css">
+
+	img.wp-smiley, img.emoji {
+		display: inline !important;
+		border: none !important;
+		box-shadow: none !important;
+		height: 1em !important;
+		width: 1em !important;
+		margin: 0 0.07em !important;
+		vertical-align: -0.1em !important;
+		background: none !important;
+		padding: 0 !important;
+	}
+/*# sourceURL=wp-emoji-styles-inline-css */
+</style>
+<style id="wp-block-library-inline-css">
+:root{--wp-block-synced-color:#7a00df;--wp-block-synced-color--rgb:122,0,223;--wp-bound-block-color:var(--wp-block-synced-color);--wp-editor-canvas-background:#ddd;--wp-admin-theme-color:#007cba;--wp-admin-theme-color--rgb:0,124,186;--wp-admin-theme-color-darker-10:#006ba1;--wp-admin-theme-color-darker-10--rgb:0,107,160.5;--wp-admin-theme-color-darker-20:#005a87;--wp-admin-theme-color-darker-20--rgb:0,90,135;--wp-admin-border-width-focus:2px}@media (min-resolution:192dpi){:root{--wp-admin-border-width-focus:1.5px}}.wp-element-button{cursor:pointer}:root .has-very-light-gray-background-color{background-color:#eee}:root .has-very-dark-gray-background-color{background-color:#313131}:root .has-very-light-gray-color{color:#eee}:root .has-very-dark-gray-color{color:#313131}:root .has-vivid-green-cyan-to-vivid-cyan-blue-gradient-background{background:linear-gradient(135deg,#00d084,#0693e3)}:root .has-purple-crush-gradient-background{background:linear-gradient(135deg,#34e2e4,#4721fb 50%,#ab1dfe)}:root .has-hazy-dawn-gradient-background{background:linear-gradient(135deg,#faaca8,#dad0ec)}:root .has-subdued-olive-gradient-background{background:linear-gradient(135deg,#fafae1,#67a671)}:root .has-atomic-cream-gradient-background{background:linear-gradient(135deg,#fdd79a,#004a59)}:root .has-nightshade-gradient-background{background:linear-gradient(135deg,#330968,#31cdcf)}:root .has-midnight-gradient-background{background:linear-gradient(135deg,#020381,#2874fc)}:root{--wp--preset--font-size--normal:16px;--wp--preset--font-size--huge:42px}.has-regular-font-size{font-size:1em}.has-larger-font-size{font-size:2.625em}.has-normal-font-size{font-size:var(--wp--preset--font-size--normal)}.has-huge-font-size{font-size:var(--wp--preset--font-size--huge)}:root .has-text-align-center{text-align:center}:root .has-text-align-left{text-align:left}:root .has-text-align-right{text-align:right}.has-fit-text{white-space:nowrap!important}#end-resizable-editor-section{display:none}.aligncenter{clear:both}.items-justified-left{justify-content:flex-start}.items-justified-center{justify-content:center}.items-justified-right{justify-content:flex-end}.items-justified-space-between{justify-content:space-between}.screen-reader-text{word-wrap:normal!important;border:0;clip-path:inset(50%);height:1px;margin:-1px;overflow:hidden;padding:0;position:absolute;width:1px;word-break:normal!important}.screen-reader-text:focus{background-color:#ddd;clip-path:none;color:#444;display:block;font-size:1em;height:auto;left:5px;line-height:normal;padding:15px 23px 14px;text-decoration:none;top:5px;width:auto;z-index:100000}html :where(.has-border-color){border-style:solid}html :where([style^=border-color],[style*=";border-color"],[style*="; border-color"]){border-style:solid}html :where([style^=border-top-color],[style*=";border-top-color"],[style*="; border-top-color"]){border-top-style:solid}html :where([style^=border-right-color],[style*=";border-right-color"],[style*="; border-right-color"]){border-right-style:solid}html :where([style^=border-bottom-color],[style*=";border-bottom-color"],[style*="; border-bottom-color"]){border-bottom-style:solid}html :where([style^=border-left-color],[style*=";border-left-color"],[style*="; border-left-color"]){border-left-style:solid}html :where([style^=border-width],[style*=";border-width"],[style*="; border-width"]){border-style:solid}html :where([style^=border-top-width],[style*=";border-top-width"],[style*="; border-top-width"]){border-top-style:solid}html :where([style^=border-right-width],[style*=";border-right-width"],[style*="; border-right-width"]){border-right-style:solid}html :where([style^=border-bottom-width],[style*=";border-bottom-width"],[style*="; border-bottom-width"]){border-bottom-style:solid}html :where([style^=border-left-width],[style*=";border-left-width"],[style*="; border-left-width"]){border-left-style:solid}html :where(img[class*=wp-image-]){height:auto;max-width:100%}:where(figure){margin:0 0 1em}html :where(.is-position-sticky){--wp-admin--admin-bar--position-offset:var(--wp-admin--admin-bar--height,0px)}@media screen and (max-width:600px){html :where(.is-position-sticky){--wp-admin--admin-bar--position-offset:0px}}
+
+/*# sourceURL=/wp-includes/css/dist/block-library/common.min.css */
+</style>
+<style id="classic-theme-styles-inline-css">
+/*! This file is auto-generated */
+.wp-block-button__link{color:#fff;background-color:#32373c;border-radius:9999px;box-shadow:none;text-decoration:none;padding:calc(.667em + 2px) calc(1.333em + 2px);font-size:1.125em}.wp-block-file__button{background:#32373c;color:#fff;text-decoration:none}
+/*# sourceURL=/wp-includes/css/classic-themes.min.css */
+</style>
+
+<style id="global-styles-inline-css">
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--color--primary-colour: #000000;--wp--preset--color--primary-colour-alt: #b7d433;--wp--preset--color--primary-colour-contrast: #ffffff;--wp--preset--color--secondary-colour: #b7d433;--wp--preset--color--secondary-colour-alt: #99b22a;--wp--preset--color--secondary-colour-contrast: #000000;--wp--preset--color--page-colour: #FFFFFF;--wp--preset--color--page-colour-alt: #EEEEEE;--wp--preset--color--page-colour-contrast: #4c4c4c;--wp--preset--color--page-colour-contrast-alt: #b7d433;--wp--preset--color--layout-colour: #000000;--wp--preset--color--layout-colour-alt: #aaaaaa;--wp--preset--color--layout-colour-contrast: #ffffff;--wp--preset--color--listen-live-text-colour: #000000;--wp--preset--color--override-primary: #4F4F4F;--wp--preset--color--override-colour-alt: #333333;--wp--preset--color--override-colour-contrast: #F2F2F2;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;--wp--preset--font-size--gb-small: 14px;--wp--preset--font-size--gb-large: 19px;--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgb(255, 255, 255), 6px 6px rgb(0, 0, 0);--wp--preset--shadow--crisp: 6px 6px 0px rgb(0, 0, 0);}.wp-block-button{--wp--preset--dimension--25: 25%;--wp--preset--dimension--50: 50%;--wp--preset--dimension--75: 75%;--wp--preset--dimension--100: 100%;}:where(body) { margin: 0; }:where(.is-layout-flex){gap: 0.5em;}:where(.is-layout-grid){gap: 0.5em;}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}body{padding-top: 0px;padding-right: 0px;padding-bottom: 0px;padding-left: 0px;}:root :where(.wp-element-button, .wp-block-button__link){background-color: #32373c;border-width: 0;color: #fff;font-family: inherit;font-size: inherit;font-style: inherit;font-weight: inherit;letter-spacing: inherit;line-height: inherit;padding-top: calc(0.667em + 2px);padding-right: calc(1.333em + 2px);padding-bottom: calc(0.667em + 2px);padding-left: calc(1.333em + 2px);text-decoration: none;text-transform: inherit;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-primary-colour-color{color: var(--wp--preset--color--primary-colour) !important;}.has-primary-colour-alt-color{color: var(--wp--preset--color--primary-colour-alt) !important;}.has-primary-colour-contrast-color{color: var(--wp--preset--color--primary-colour-contrast) !important;}.has-secondary-colour-color{color: var(--wp--preset--color--secondary-colour) !important;}.has-secondary-colour-alt-color{color: var(--wp--preset--color--secondary-colour-alt) !important;}.has-secondary-colour-contrast-color{color: var(--wp--preset--color--secondary-colour-contrast) !important;}.has-page-colour-color{color: var(--wp--preset--color--page-colour) !important;}.has-page-colour-alt-color{color: var(--wp--preset--color--page-colour-alt) !important;}.has-page-colour-contrast-color{color: var(--wp--preset--color--page-colour-contrast) !important;}.has-page-colour-contrast-alt-color{color: var(--wp--preset--color--page-colour-contrast-alt) !important;}.has-layout-colour-color{color: var(--wp--preset--color--layout-colour) !important;}.has-layout-colour-alt-color{color: var(--wp--preset--color--layout-colour-alt) !important;}.has-layout-colour-contrast-color{color: var(--wp--preset--color--layout-colour-contrast) !important;}.has-listen-live-text-colour-color{color: var(--wp--preset--color--listen-live-text-colour) !important;}.has-override-primary-color{color: var(--wp--preset--color--override-primary) !important;}.has-override-colour-alt-color{color: var(--wp--preset--color--override-colour-alt) !important;}.has-override-colour-contrast-color{color: var(--wp--preset--color--override-colour-contrast) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-primary-colour-background-color{background-color: var(--wp--preset--color--primary-colour) !important;}.has-primary-colour-alt-background-color{background-color: var(--wp--preset--color--primary-colour-alt) !important;}.has-primary-colour-contrast-background-color{background-color: var(--wp--preset--color--primary-colour-contrast) !important;}.has-secondary-colour-background-color{background-color: var(--wp--preset--color--secondary-colour) !important;}.has-secondary-colour-alt-background-color{background-color: var(--wp--preset--color--secondary-colour-alt) !important;}.has-secondary-colour-contrast-background-color{background-color: var(--wp--preset--color--secondary-colour-contrast) !important;}.has-page-colour-background-color{background-color: var(--wp--preset--color--page-colour) !important;}.has-page-colour-alt-background-color{background-color: var(--wp--preset--color--page-colour-alt) !important;}.has-page-colour-contrast-background-color{background-color: var(--wp--preset--color--page-colour-contrast) !important;}.has-page-colour-contrast-alt-background-color{background-color: var(--wp--preset--color--page-colour-contrast-alt) !important;}.has-layout-colour-background-color{background-color: var(--wp--preset--color--layout-colour) !important;}.has-layout-colour-alt-background-color{background-color: var(--wp--preset--color--layout-colour-alt) !important;}.has-layout-colour-contrast-background-color{background-color: var(--wp--preset--color--layout-colour-contrast) !important;}.has-listen-live-text-colour-background-color{background-color: var(--wp--preset--color--listen-live-text-colour) !important;}.has-override-primary-background-color{background-color: var(--wp--preset--color--override-primary) !important;}.has-override-colour-alt-background-color{background-color: var(--wp--preset--color--override-colour-alt) !important;}.has-override-colour-contrast-background-color{background-color: var(--wp--preset--color--override-colour-contrast) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-primary-colour-border-color{border-color: var(--wp--preset--color--primary-colour) !important;}.has-primary-colour-alt-border-color{border-color: var(--wp--preset--color--primary-colour-alt) !important;}.has-primary-colour-contrast-border-color{border-color: var(--wp--preset--color--primary-colour-contrast) !important;}.has-secondary-colour-border-color{border-color: var(--wp--preset--color--secondary-colour) !important;}.has-secondary-colour-alt-border-color{border-color: var(--wp--preset--color--secondary-colour-alt) !important;}.has-secondary-colour-contrast-border-color{border-color: var(--wp--preset--color--secondary-colour-contrast) !important;}.has-page-colour-border-color{border-color: var(--wp--preset--color--page-colour) !important;}.has-page-colour-alt-border-color{border-color: var(--wp--preset--color--page-colour-alt) !important;}.has-page-colour-contrast-border-color{border-color: var(--wp--preset--color--page-colour-contrast) !important;}.has-page-colour-contrast-alt-border-color{border-color: var(--wp--preset--color--page-colour-contrast-alt) !important;}.has-layout-colour-border-color{border-color: var(--wp--preset--color--layout-colour) !important;}.has-layout-colour-alt-border-color{border-color: var(--wp--preset--color--layout-colour-alt) !important;}.has-layout-colour-contrast-border-color{border-color: var(--wp--preset--color--layout-colour-contrast) !important;}.has-listen-live-text-colour-border-color{border-color: var(--wp--preset--color--listen-live-text-colour) !important;}.has-override-primary-border-color{border-color: var(--wp--preset--color--override-primary) !important;}.has-override-colour-alt-border-color{border-color: var(--wp--preset--color--override-colour-alt) !important;}.has-override-colour-contrast-border-color{border-color: var(--wp--preset--color--override-colour-contrast) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}.has-gb-small-font-size{font-size: var(--wp--preset--font-size--gb-small) !important;}.has-gb-large-font-size{font-size: var(--wp--preset--font-size--gb-large) !important;}
+/*# sourceURL=global-styles-inline-css */
+</style>
+
+<link rel='stylesheet' id='all-css-14' href='https://www.chillifm.com.au/_static/??-eJx1zEsOwjAMhOELESweFWKBOIubmKoisSOPK65P2dFFt/NrPvr0lE1DNKjXZZoVxK6pCcCTpNHYCzEgAcoAbcJxXQ60Q7g0C0ndrRn+iSxVRueYTVfG3rtK7pHQTWG+AYq8eKnx+z3b4yqnkS/nMtzuwxcBGE2V' type='text/css' media='all' />
+<style id="jetpack-stats-inline-css">
+img#wpstats{display:none}
+/*# sourceURL=jetpack-stats-inline-css */
+</style>
+<link rel='stylesheet' id='pure-grid-css' href='https://cdn.jsdelivr.net/npm/purecss@2.1.0/build/grids-min.css?ver=7.1.5' media='all' />
+<link rel='stylesheet' id='pure-grid-responsive-css' href='https://cdn.jsdelivr.net/npm/purecss@2.1.0/build/grids-responsive-min.css?ver=7.1.5' media='all' />
+<link rel='stylesheet' id='pure-grid-extra-css' href='https://www.chillifm.com.au/wp-content/themes/gb-station/assets/css/pure-grid-extra.css?ver=7.1.5' media='all' />
+<link rel='stylesheet' id='all-css-22' href='https://www.chillifm.com.au/_static/??/wp-content/themes/gb-station/assets/css/full.css,/wp-includes/blocks/paragraph/style.min.css?m=aee460fcb106' type='text/css' media='all' />
+<style id="gb-theme-inline-css">
+@import url( https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap );
+			:root {
+				--body_font: 'Montserrat';
+				--accent_font: 'Montserrat';
+			}
+			/* Title font */
+			h1,
+			.has-title-font {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --accent_font ), sans-serif;
+				font-weight: 400;
+				text-transform: none;
+				line-height: 1.4em;
+			}
+			/* Heading font */
+			h2,
+			.has-heading-font {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 400;
+				text-transform: none;
+				line-height: 1.4em;
+			}
+			/* Subheading font */
+			h3,
+			.has-subheading-font {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 500;
+				font-size: 1.25em;
+				text-transform: none;
+				line-height: 1.2em;
+			}
+			/* Subsubheading font */
+			h4,
+			.has-subsubheading-font {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 500;
+				font-size: 0.9375em;
+				text-transform: none;
+				line-height: 1.2em;
+			}
+			/* Navigation font */
+			.has-navigation-font,
+			.mongoose-social-share__title,
+			label,
+			.label,
+			.gform_button,
+			.button,
+			legend,
+			.page-numbers {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 700;
+				text-transform: uppercase;
+				line-height: 1.1em;
+			}
+			/* Large paragraph font */
+			.has-large-paragraph-font,
+			.has-gb-large-font-size {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 400;
+				font-size: 1.1875em;
+				text-transform: none;
+				line-height: 1.5em;
+			}
+			/* Standard paragraph font */
+			.has-paragraph-font,
+			.gchoice label,
+			.gfield_consent_label,
+			.gform_submission_error,
+			.newsletter-subscribe .gform_button {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 400;
+				font-size: 1em;
+				text-transform: none;
+				line-height: 1.5em;
+			}
+			.has-paragraph-font strong,
+			.has-paragraph-font b,
+			.offer-box__short {
+				font-weight: 600;
+			}
+
+			/* Small paragraph font */
+			.has-small-paragraph-font,
+			.has-gb-small-font-size,
+			.ginput_complex label,
+			.gf_progressbar_title {
+				font-family: 'Montserrat', sans-serif;
+				font-family: var( --body_font ), sans-serif;
+				font-weight: 400;
+				font-size: 0.875em;
+				text-transform: none;
+				line-height: 1.4em;
+			}
+						.gb-player {
+				background-color: var( --page-colour );
+				color: var( --page-colour-contrast );
+			}
+			.gb-player__expand {
+				background-color: var( --primary-colour );
+				color: var( --primary-colour-contrast );
+			}
+							
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-shows-type .card__content-inner {
+						padding: var( --grid_gutter_size_gutter );
+					}
+					.card.has-shows-type.card--condensed .card__content-inner {
+													padding: var( --grid_gutter_size_small );
+											}
+													.card.has-shows-type .card__media-content::before {
+						background-image: url( https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/TAS_LNC_CHL_BG-composite-1.jpg?w=1200 );
+					}
+																
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-news-type .card__content-inner {
+						padding: var( --grid_gutter_size_none );
+					}
+					.card.has-news-type.card--condensed .card__content-inner {
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-events-type .card__content-inner {
+						padding: var( --grid_gutter_size_none );
+					}
+					.card.has-events-type.card--condensed .card__content-inner {
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-video-type .card__content-inner {
+						padding: var( --grid_gutter_size_none );
+					}
+					.card.has-video-type.card--condensed .card__content-inner {
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-business-type .card__content-inner {
+						padding: var( --grid_gutter_size_none );
+					}
+					.card.has-business-type.card--condensed .card__content-inner {
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-audio-type .card__content-inner {
+						padding: var( --grid_gutter_size_none );
+					}
+					.card.has-audio-type.card--condensed .card__content-inner {
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-standard-type .card__content-inner {
+						padding: var( --grid_gutter_size_none );
+					}
+					.card.has-standard-type.card--condensed .card__content-inner {
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+									.card.has-overlay-type .card__content-inner {
+						padding: var( --grid_gutter_size_gutter );
+					}
+					.card.has-overlay-type.card--condensed .card__content-inner {
+													padding: var( --grid_gutter_size_small );
+											}
+																				
+                .card.has-news-type.card--curated .card__content {
+                    position: absolute;
+                    background: var( --primary-colour );
+                    opacity: 0.9;
+                    bottom: 0;
+                    margin-bottom: 0;
+                    color: var( --primary-colour-contrast );
+                    width: 100%;
+                    left: 0;
+                }
+
+                .card.has-news-type.card--curated .card__content-inner {
+                    padding: var( --grid_gutter_size_small);
+                }
+
+                .card.has-news-type.card--curated .card__content-inner h3 {
+                    text-overflow: ellipsis;
+                    overflow: hidden;
+                    height: 2.4em;
+                    display: block;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                }
+
+																			:root {
+															--card-shows-border: none;
+											--card-shows-border_radius: 0;
+											--card-shows-padding: var( --grid_gutter_size_gutter);
+											--card-shows-overlay: none;
+											--card-shows-bgimage: url(https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/TAS_LNC_CHL_BG-composite-1.jpg?w=1200);
+																				--card-news-border: none;
+											--card-news-border_radius: 0;
+											--card-news-padding: var( --grid_gutter_size_none);
+											--card-news-overlay: none;
+											--card-news-bgimage: none;
+																				--card-events-border: none;
+											--card-events-border_radius: 0;
+											--card-events-padding: var( --grid_gutter_size_none);
+											--card-events-overlay: none;
+											--card-events-bgimage: none;
+																				--card-video-border: none;
+											--card-video-border_radius: 0;
+											--card-video-padding: var( --grid_gutter_size_none);
+											--card-video-overlay: none;
+											--card-video-bgimage: none;
+																				--card-business-border: none;
+											--card-business-border_radius: 0;
+											--card-business-padding: var( --grid_gutter_size_none);
+											--card-business-overlay: none;
+											--card-business-bgimage: none;
+																				--card-audio-border: none;
+											--card-audio-border_radius: 0;
+											--card-audio-padding: var( --grid_gutter_size_none);
+											--card-audio-overlay: none;
+											--card-audio-bgimage: none;
+																				--card-standard-border: none;
+											--card-standard-border_radius: 0;
+											--card-standard-padding: var( --grid_gutter_size_none);
+											--card-standard-overlay: none;
+											--card-standard-bgimage: none;
+																				--card-overlay-border: none;
+											--card-overlay-border_radius: 0;
+											--card-overlay-padding: var( --grid_gutter_size_gutter);
+											--card-overlay-overlay: none;
+											--card-overlay-bgimage: none;
+																				--card-promotions-border: none;
+											--card-promotions-border_radius: 0;
+											--card-promotions-padding: 0;
+											--card-promotions-overlay: none;
+											--card-promotions-bgimage: none;
+												}
+						:root {
+				--button-primary-colour: '';
+				--button-secondary-colour: '';
+				--button-cta-colour: '';
+			}
+
+			.btn.has-default-style,
+			.button,
+			.gform_button {
+				border-radius: 0px;
+				background-size: auto 100%;
+				background-position: center;
+				background-repeat: no-repeat;
+			}
+
+			
+			
+			
+								:root {
+				--primary-colour: #000000;
+--primary-colour-alt: #b7d433;
+--primary-colour-contrast: #ffffff;
+--secondary-colour: #b7d433;
+--secondary-colour-alt: #99b22a;
+--secondary-colour-contrast: #000000;
+--page-colour: #FFFFFF;
+--page-colour-alt: #EEEEEE;
+--page-colour-contrast: #4c4c4c;
+--page-colour-contrast-alt: #b7d433;
+--layout-colour: #000000;
+--layout-colour-alt: #aaaaaa;
+--layout-colour-contrast: #ffffff;
+--listen-live-text-colour: #000000;
+--override-primary: #4F4F4F;
+--override-colour-alt: #333333;
+--override-colour-contrast: #F2F2F2;
+				--link-colour: var( --primary-colour );
+				--link-colour-alt: var( --primary-colour-alt );
+				--title-size: 2.25em;
+				--heading-size: 1.625em;
+				--navigation-size: 0.9375em;
+			}
+
+			a,
+			.btn.has-style-cta {
+				color: var( --link-colour );
+			}
+
+			a:hover,
+			.btn.has-style-cta:hover {
+				color: var( --link-colour-alt );
+			}
+
+			.has-heading-text-colour-scheme,
+			.has-heading-text-colour-scheme-hover:hover {
+				color: #b7d433;
+				color: var( --page-colour-contrast-alt );
+			}
+
+			.has-primary-colour-scheme,
+			.gform_button,
+			.button,
+			.has-primary-colour-scheme-hover:hover,
+			.has-menu-current-primary-colour-scheme .menu > .menu-item > a:before {
+				background-color: #000000;
+				background-color: var( --primary-colour );
+				color: #ffffff;
+				color: var( --primary-colour-contrast );
+			}
+			.has-primary-colour-scheme-border,
+			.has-primary-colour-scheme-border-hover:hover {
+				border-color: #000000;
+				border-color: var( --primary-colour );
+			}
+			.has-primary-text-colour-scheme,
+			.has-primary-text-colour-scheme-hover:hover,
+			.has-secondary-colour-link-scheme a .card__heading {
+				color: #000000;
+				color: var( --primary-colour );
+			}
+			.has-primary-colour-alt-scheme,
+			.gform_button:hover,
+			.button:hover,
+			.has-primary-colour-alt-scheme-hover:hover {
+				background-color: #b7d433;
+				background-color: var( --primary-colour-alt );
+				color: #ffffff;
+				color: var( --primary-colour-contrast );
+			}
+			.has-primary-colour-contrast-scheme {
+				background-color: #ffffff;
+				background-color: var( --primary-colour-contrast );
+				color: #000000;
+				color: var( --primary-colour );
+			}
+			.has-primary-colour-alt-scheme-border,
+			.has-primary-colour-alt-scheme-border-hover:hover {
+				border-color: #b7d433;
+				border-color: var( --primary-colour-alt );
+			}
+			.has-secondary-colour-scheme,
+			.has-secondary-colour-scheme-hover:hover,
+			.has-menu-current-secondary-colour-scheme .menu > .menu-item > a:before {
+				background-color: #b7d433;
+				background-color: var( --secondary-colour );
+				color: #000000;
+				color: var( --secondary-colour-contrast );
+			}
+			.has-secondary-text-colour-scheme,
+			.has-secondary-text-colour-scheme-hover:hover,
+			.has-secondary-colour-link-scheme a .card__heading {
+				color: #b7d433;
+				color: var( --secondary-colour );
+			}
+			.has-secondary-colour-alt-scheme,
+			.has-secondary-colour-alt-scheme-hover:hover {
+				background-color: #99b22a;
+				background-color: var( --secondary-colour-alt );
+				color: #000000;
+				color: var( --secondary-colour-contrast );
+			}
+			.has-secondary-colour-contrast-scheme {
+				background-color: #000000;
+				background-color: var( --secondary-colour-contrast );
+				color: #b7d433;
+				color: var( --secondary-colour );
+			}
+			.has-secondary-colour-alt-scheme-border,
+			.has-secondary-colour-alt-scheme-border-hover:hover {
+				border-color: #99b22a;
+				border-color: var( --secondary-colour-alt );
+			}
+			.has-secondary-colour-scheme-border,
+			.has-secondary-colour-scheme-border-hover:hover {
+				border-color: #b7d433;
+				border-color: var( --secondary-colour );
+			}
+			.has-page-colour-scheme,
+			.has-menu-current-page-colour-scheme .menu > .menu-item > a:before {
+				background-color: #FFFFFF;
+				background-color: var( --page-colour );
+				color: #4c4c4c;
+				color: var( --page-colour-contrast );
+			}
+			.has-page-text-colour-scheme,
+			.has-page-colour-link-scheme a .card__heading {
+				color: #FFFFFF;
+				color: var( --page-colour );
+			}
+			.has-page-colour-alt-scheme,
+			.has-page-colour-alt-scheme-hover:hover {
+				background-color: #EEEEEE;
+				background-color: var( --page-colour-alt );
+				color: #4c4c4c;
+				color: var( --page-colour-contrast );
+			}
+			.has-page-colour-contrast-scheme {
+				background-color: #4c4c4c;
+				background-color: var( --page-colour-contrast );
+				color: #FFFFFF;
+				color: var( --page-colour );
+			}
+			.has-page-colour-alt-scheme-border,
+			.has-page-colour-alt-scheme-border-hover:hover {
+				border-color: #EEEEEE;
+				border-color: var( --page-colour-alt );
+			}
+			.has-page-colour-scheme-border,
+			.has-page-colour-scheme-border-hover:hover {
+				border-color: #FFFFFF;
+				border-color: var( --page-colour );
+			}
+			.has-layout-colour-scheme,
+			.has-layout-colour-scheme-hover:hover,
+			.has-menu-current-layout-colour-scheme .menu > .menu-item > a:before {
+				background-color: #000000;
+				background-color: var( --layout-colour );
+				color: #ffffff;
+				color: var( --layout-colour-contrast );
+			}
+			.has-layout-text-colour-scheme-hover:hover,
+			.has-layout-text-colour-scheme {
+				color: #000000;
+				color: var( --layout-colour );
+			}
+			.has-layout-colour-alt-scheme,
+			.has-layout-colour-alt-scheme-hover:hover {
+				background-color: #aaaaaa;
+				background-color: var( --layout-colour-alt );
+				color: #ffffff;
+				color: var( --layout-colour-contrast );
+			}
+			.has-layout-colour-contrast-scheme {
+				background-color: #ffffff;
+				background-color: var( --layout-colour-contrast );
+				color: #000000;
+				color: var( --layout-colour );
+			}
+			.has-layout-colour-alt-scheme-border,
+			.has-layout-colour-alt-scheme-border-hover:hover {
+				border-color: #aaaaaa;
+				border-color: var( --layout-colour-alt );
+			}
+			.has-layout-colour-scheme-border,
+			.has-layout-colour-scheme-border-hover:hover {
+				border-color: #000000;
+				border-color: var( --layout-colour );
+			}
+						:root {
+				--grid_gutter_size: 1.25em;
+--grid_page_width: 74.375em;
+--grid_padding: 0em;
+								--grid_gutter_size_gutter: 0.9375em 1.25em;
+				--grid_gutter_size_small: 0.46875em 0.625em;
+				--grid_gutter_size_none: 0em;
+				--section_padding: 1.875em			}
+			.container {
+				max-width: 1200px;
+				max-width: var( --grid_page_width );
+				padding-left: 20px;
+				padding-right: 20px;
+				padding-left: calc( var( --grid_gutter_size ) * .5 );
+				padding-right: calc( var( --grid_gutter_size ) * .5 );
+				margin-left: auto;
+				margin-right: auto;
+			}
+
+			.columns {
+				margin-left: -20px;
+				margin-left: calc( ( -1 * var( --grid_gutter_size ) ) * .5 );
+			}
+
+			.column {
+				padding-left: 20px;
+				padding-left: calc( var( --grid_gutter_size ) * .5 );
+			}
+
+			.columns--grid,
+			.gform_fields,
+			.ginput_complex {
+				margin-bottom: -20px;
+				margin-bottom: calc( ( -1 * var( --grid_gutter_size ) ) * .5 );
+			}
+
+			.columns--grid > .column,
+			.gfield,
+			.ginput_complex > span {
+				margin-bottom: 20px;
+				margin-bottom: calc( var( --grid_gutter_size ) * .5 );
+			}
+
+			@media screen and (min-width: 992px) {
+				.container {
+					padding-left: 40px;
+					padding-right: 40px;
+					padding-left: var( --grid_gutter_size );
+					padding-right: var( --grid_gutter_size );
+				}
+
+				.columns {
+					margin-left: -40px;
+					margin-left: calc( -1 * var( --grid_gutter_size ) );
+				}
+
+				.column {
+					padding-left: 40px;
+					padding-left: var( --grid_gutter_size );
+				}
+
+				.columns--grid {
+					margin-bottom: -40px;
+					margin-bottom: calc( -1 * var( --grid_gutter_size ) );
+				}
+
+				.columns--grid.columns--small,
+				.ginput_complex,
+				.gform_fields {
+					margin-bottom: -20px;
+					margin-bottom: calc( ( -1 * var( --grid_gutter_size ) ) * .5 );
+				}
+
+				.columns--grid.columns--small > .column,
+				.ginput_complex > span,
+				.gfield {
+					margin-bottom: 20px;
+					margin-bottom: calc( ( var( --grid_gutter_size ) ) * .5 );
+				}
+
+				.columns--grid > .column {
+					margin-bottom: 40px;
+					margin-bottom: var( --grid_gutter_size );
+				}
+
+				.columns.columns--small,
+				.ginput_complex,
+				.gform_fields {
+					margin-left: -20px;
+					margin-left: calc( ( -1 * var( --grid_gutter_size ) ) * .5 );
+				}
+
+				.columns.columns--small > .column,
+				.ginput_complex > span,
+				.gfield {
+					padding-left: 20px;
+					padding-left: calc( ( var( --grid_gutter_size ) ) * .5 );
+				}
+			}
+		
+/*# sourceURL=gb-theme-inline-css */
+</style>
+<script type="text/javascript" src="https://www.chillifm.com.au/_static/??-eJzTLy/QzcxLzilNSS3WzwKiwtLUokoopZebmaeXVayjj0+Rbm5melFiSSpUsX2ubVqaialRqpGxQZKRWRYA+t0jQw==" ></script><script id="parsleyjs-js" src="https://cdn.jsdelivr.net/npm/parsleyjs@2.9.2/dist/parsley.min.js?ver=7.1.5"></script>
+<script type="text/javascript" src="https://www.chillifm.com.au/wp-content/themes/gb-station/assets/js/scripts.min.js?m=4cf670e28986g" ></script><link rel="https://api.w.org/" href="https://www.chillifm.com.au/wp-json/" /><link rel="alternate" title="JSON" type="application/json" href="https://www.chillifm.com.au/wp-json/wp/v2/posts/43282" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://www.chillifm.com.au/xmlrpc.php?rsd" />
+<meta name="generator" content="WordPress 7.1.5" />
+<link rel='shortlink' href='https://www.chillifm.com.au/?p=43282' />
+<script type="application/ld+json" class="wp-parsely-metadata">{"@context":"https:\/\/schema.org","@type":"NewsArticle","headline":"Man Charged With Murder","url":"http:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/","mainEntityOfPage":{"@type":"WebPage","@id":"http:\/\/www.chillifm.com.au\/local-news\/man-charged-with-murder\/"},"thumbnailUrl":"https:\/\/www.chillifm.com.au\/wp-content\/uploads\/sites\/43\/2023\/07\/news_features_local-news-min.jpg?w=900&h=600&crop=1","image":{"@type":"ImageObject","url":"https:\/\/www.chillifm.com.au\/wp-content\/uploads\/sites\/43\/2023\/07\/news_features_local-news-min.jpg"},"articleSection":"Local News","author":[{"@type":"Person","name":"ebonyabblitt"}],"creator":["ebonyabblitt"],"publisher":{"@type":"Organization","name":"Chilli FM","logo":""},"keywords":[],"dateCreated":"2026-09-17T21:10:08Z","datePublished":"2026-09-17T21:10:08Z","dateModified":"2026-09-17T21:10:08Z"}</script>		<script async
+				src="https://www.googletagmanager.com/gtag/js?id=UA-4053645-6"></script>
+		<script>
+			window.dataLayer = window.dataLayer || [];
+
+			function gtag() {
+				dataLayer.push(arguments);
+			}
+
+			gtag('js', new Date());
+
+			gtag('config', 'UA-4053645-6');
+
+						gtag('config', 'G-DXJ4D9XDBP');
+					</script>
+			<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link rel="icon" href="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/cropped-TAS_LNC_CHL-901-512x512-favicon.png?w=32" sizes="32x32" />
+<link rel="icon" href="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/cropped-TAS_LNC_CHL-901-512x512-favicon.png?w=192" sizes="192x192" />
+<link rel="apple-touch-icon" href="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/cropped-TAS_LNC_CHL-901-512x512-favicon.png?w=180" />
+<meta name="msapplication-TileImage" content="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/cropped-TAS_LNC_CHL-901-512x512-favicon.png?w=270" />
+<style id="wp-custom-css">
+.gb-socials a .icon {
+	height: 1.5rem;
+	width: 1.5rem;
+}
+</style>
+<style>:root,::before,::after{--mec-heading-font-family: 'Montserrat';--mec-paragraph-font-family: 'Montserrat';--mec-color-skin: #b7d433;--mec-color-skin-rgba-1: rgba(183,212,51,.25);--mec-color-skin-rgba-2: rgba(183,212,51,.5);--mec-color-skin-rgba-3: rgba(183,212,51,.75);--mec-color-skin-rgba-4: rgba(183,212,51,.11);--mec-primary-border-radius: 12px;--mec-secondary-border-radius: 3px;--mec-container-normal-width: 1196px;--mec-container-large-width: 1690px;--mec-title-color: #b7d433;--mec-title-color-hover: #000000;--mec-fes-main-color: #b7d433;--mec-fes-main-color-rgba-1: rgba(183, 212, 51, 0.12);--mec-fes-main-color-rgba-2: rgba(183, 212, 51, 0.23);--mec-fes-main-color-rgba-3: rgba(183, 212, 51, 0.03);--mec-fes-main-color-rgba-4: rgba(183, 212, 51, 0.3);--mec-fes-main-color-rgba-5: rgb(183 212 51 / 7%);--mec-fes-main-color-rgba-6: rgba(183, 212, 51, 0.2);--mec-fes-main-color-rgba-7: rgba(183, 212, 51, 0.5);.mec-fes-form #mec_reg_form_field_types .button.red:before, .mec-fes-form #mec_reg_form_field_types .button.red {border-color: #ffd2dd;color: #ea6485;}.mec-fes-form .mec-meta-box-fields h4 label {background: transparent;}</style><style>.mec-fes-form { max-width: 100% !important; background: none; width: 100%; padding: 0; } form#mec_fes_form { max-width: unset; } .mec-fes-form .wp-editor-tools{ display: none; } .mec-fes-form-top-actions { display: none; } @media only screen and (min-width: 961px) { .mec-fes-form .mec-fes-form-cntt { max-width: unset; } } .mec-fes-event-links div.mec-form-row { display:none } .mec-fes-event-links div.mec-form-row:last-child { display:block } .mec-fes-event-links #mec_more_info_title, .mec-fes-event-links #mec_more_info_target{ display:none } div#mec-event-cost .mec-form-row{display:none} div#mec-event-cost #mec_meta_box_cost_form .mec-form-row{display:block} div#mec-event-cost #mec_meta_box_cost_form input, div#mec-event-data input {margin: 0;width:100%;max-width: unset;} .mec-fes-form #mec_bfixed_form_fields input[type=checkbox]:checked, .mec-fes-form #mec_bfixed_form_fields input[type=radio]:checked, .mec-fes-form #mec_reg_form_fields input[type=checkbox]:checked, .mec-fes-form #mec_reg_form_fields input[type=radio]:checked, .mec-fes-form .mec-form-row input[type=checkbox]:checked, .mec-fes-form .mec-form-row input[type=radio]:checked { background: var(--mec-fes-main-color) !important; } @media screen and (min-width: 992px){ .mec-container .mec-wrap { max-width: 83.333%; margin-left: auto; margin-right: auto; } } .mec-event-list-minimal a.mec-detail-button { background: var(--wp--preset--color--primary-colour); color: var(--wp--preset--color--primary-colour-contrast); text-decoration: none; } .mec-event-list-minimal a.mec-detail-button:hover { background: var(--wp--preset--color--secondary-colour); color: var(--wp--preset--color--secondary-colour-contrast); } .mec-single-event .mec-event-meta .mec-events-event-categories a, .mec-single-event .mec-event-meta dd { font-size: 18px; color: var( --page-colour-contrast ); } address.mec-events-address { line-height: 19px; font-size: 16px; } .mec-wrap p{ font-size:1em; line-height: 1.5em; } .mec-single-event .mec-events-event-image img { border-radius: 0px; !important; } .lity-content .mec-events-meta-group-booking .mec-event-ticket-available, .mec-breadcrumbs .mec-current, .mec-breadcrumbs a, .mec-breadcrumbs span .mec-event-content p, .mec-event-data-field-items, .mec-event-data-fields .mec-event-data-field-item .mec-event-data-field-name, .mec-event-data-fields .mec-event-data-field-item .mec-event-data-field-value, .mec-event-schedule-content dl dt, .mec-events-button, .mec-events-meta-group-tags, .mec-events-meta-group-tags a, .mec-hourly-schedule-speaker-description, .mec-load-more-button, .mec-next-occ-booking span, .mec-single-event .mec-event-meta .mec-events-event-cost, .mec-single-event .mec-event-meta dd, .mec-single-event .mec-event-meta dd a, .mec-single-event .mec-events-meta-group-booking .mec-event-ticket-available, .mec-single-event .mec-speakers-details ul li .mec-speaker-job-title, .mec-single-event .mec-speakers-details ul li .mec-speaker-name, .mec-single-modern .mec-single-event-bar>div dd, .mec-wrap .info-msg div, .mec-wrap .mec-error div, .mec-wrap .mec-success div, .mec-wrap .warning-msg div, .mec-wrap abbr, .mec-wrap p { font-weight: 400 !important; } .mec-event-content p, .mec-search-bar-result .mec-event-detail { font-family: var(--mec-paragraph-font-family), sans-serif !important; color: var(--page-colour-contrast ) !important; } .mec-single-event-description.mec-events-content ol li, .mec-single-event-description.mec-events-content ul li{ font-family: var(--mec-paragraph-font-family), sans-serif !important; color: var(--page-colour-contrast ) !important; font-weight: 400 !important; font-size:1em; line-height: 1.5em; } .mec-wrap .mec-single-title { color: var(--page-colour-contrast ) !important; font-family: var(--accent_font ), sans-serif !important; font-weight: 400 !important; text-transform: none !important; line-height: 1.4em !important; } .arn-home .mec-event-image { overflow: hidden; } .mec-single-event .mec-event-meta dt, .mec-single-event .mec-event-meta h3, .mec-single-modern .col-md-4 .mec-sponsors-details h3, .mec-sponsors-details .mec-events-single-section-title { text-transform: uppercase; font-size: 1em; font-weight: 600; padding-bottom: 0; display: inline; color: var(--primary-colour); padding-left: 10px; } .mec-single-event .mec-event-meta .mec-events-event-cost, .mec-single-event .mec-event-meta dd{ font-size: 1em } .mec-event-info-desktop.mec-event-meta.mec-color-before.mec-frontbox { padding: var(--gb-spacing-base); } .mec-event-info-desktop.mec-event-meta.mec-color-before.mec-frontbox div:last-child{ padding-bottom:0; margin-bottom:0; } .mec-repeating-label{ display:none; } .mec-calendar .mec-calendar-table-head .mec-calendar-day-head { width: auto! Important; }</style>	
+	</head>
+<body class="wp-singular post-template-default single single-post postid-43282 wp-theme-gb-station has-paragraph-font has-page-colour-scheme mec-theme-gb-station has-iheart-player">
+
+<!--Init a Data Layer for Analytics-->
+<script type="text/javascript" id="declared_analytics_data">
+	window.ArnAnalytics = {};
+	window.ArnAnalytics.dataLayer = {
+		title: "Man Charged With Murder",
+		brand: "Chilli-FM",
+		postSlug: "Man-Charged-With-Murder",
+		postUrl: "https://www.chillifm.com.au/local-news/man-charged-with-murder/",
+		postType: "post",
+		medium: "Website",
+	};
+</script>
+
+<header class="gb-header has-page-colour-scheme has-page-colour-alt-scheme-border">
+	<div class="container">
+		<div class="columns gb-header__columns">
+			<div class="column gb-header__logo">
+				<a class="gb-logo" href="https://www.chillifm.com.au"><img width="300" height="150" src="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/TAS_LNC_CHL-generic-300x150-fullcolour.jpg" class="attachment-full size-full" alt="" decoding="async" /></a>
+			</div>
+			<nav class="column gb-header__nav has-navigation-font has-menu-current-secondary-colour-scheme has-page-colour-alt-scheme-border">
+				<ul id="menu-header" class="menu menu--header">
+												<li class="menu-item">
+								<a href="https://www.chillifm.com.au/shows/"
+																		>
+									Shows								</a>
+							</li>
+													<li class="menu-item dropdown">
+								<a href="https://www.chillifm.com.au/read"
+																		>
+									Read								</a>
+								<div class="dropdown__items">
+									<ul class="dropdown__list">
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/category/local-news/"
+																										>
+													Local News												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/launceston-weather/"
+																										>
+													Launceston Weather												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/north-east-weather/"
+																										>
+													North East Weather												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/category/trending/"
+																										>
+													Trending												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/contact-the-newsroom/"
+																										>
+													Contact the Newsroom												</a>
+											</li>
+
+																			</ul>
+								</div>
+							</li>
+												<li class="menu-item">
+								<a href="https://www.chillifm.com.au/win"
+																		>
+									Win								</a>
+							</li>
+													<li class="menu-item dropdown">
+								<a href="https://www.chillifm.com.au/fwb-benefits/"
+																		>
+									Friends								</a>
+								<div class="dropdown__items">
+									<ul class="dropdown__list">
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/fwb-benefits/"
+																										>
+													The Benefits												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/fwb-key-tag-locations/"
+																										>
+													Get a key tag												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/friends-with-benefits/activate-key"
+																										>
+													Activate my key tag												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/friends-with-benefits/"
+																										>
+													My Account												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/fwb-sponsor/"
+																										>
+													Become a Sponsor												</a>
+											</li>
+
+																			</ul>
+								</div>
+							</li>
+												<li class="menu-item dropdown">
+								<a href="https://www.chillifm.com.au/local"
+																		>
+									Local								</a>
+								<div class="dropdown__items">
+									<ul class="dropdown__list">
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/?page_id=27252"
+																										>
+													Volunteer Emergency Service Awards												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/businesses"
+																										>
+													Advertisers Directory												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/community-events/"
+																										>
+													Community Events												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/event-submission/"
+																										>
+													Submit an event listing												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/what-were-supporting/"
+																										>
+													What we’re supporting												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/launceston-weather/"
+																										>
+													Launceston Weather												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/north-east-weather/"
+																										>
+													North East Weather												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/jobs-chillifm/"
+																										>
+													Jobs @ Chilli FM												</a>
+											</li>
+
+																					<li class="dropdown__item">
+												<a href="https://www.chillifm.com.au/defibrillator-on-site/"
+																										>
+													Defibrillator on Site 												</a>
+											</li>
+
+																			</ul>
+								</div>
+							</li>
+									</ul>
+			</nav>
+			<div class="column gb-header__socials has-secondary-text-colour-scheme">
+				<ul class="gb-socials columns columns--small columns--auto is-horizontal-style is-standard-size">
+						<li class="gb-socials__item column"><a target="_blank" href="https://www.iheart.com/live/chilli-901fm-9306/"><i class="screen-reader-text">iHeart</i><i class="icon icon--center"><svg width="33" height="25" viewBox="0 0 33 25" xmlns="http://www.w3.org/2000/svg">
+  <path class="cls-1" d="m23.93.5c-3.05,0-5.79,1.61-7.4,4C14.94,2.14,12.21.5,9.13.5,4.23.5.28,4.45.28,9.34c0,3.11,1.96,5.33,4,7.4l8.01,7.57c.43.4,1.12.09,1.12-.49v-5.9c0-1.7,1.38-3.08,3.08-3.08s3.08,1.38,3.08,3.08v5.9c0,.58.69.86,1.12.49l8.01-7.57c2.04-2.07,4-4.29,4-7.4.06-4.9-3.89-8.84-8.78-8.84Zm-15.41,15.67c-.12.14-.29.2-.46.2-.14,0-.29-.06-.4-.14-2.65-2.33-3.97-4.78-3.97-7.26v-.03c0-2.13,1.3-4.55,3.02-5.62.29-.17.66-.09.84.2.17.29.09.66-.2.84-1.38.86-2.45,2.88-2.45,4.58v.03c0,2.1,1.21,4.23,3.57,6.34.26.2.29.6.06.86Zm3.95-2.28c-.12.2-.32.32-.55.32-.12,0-.2-.03-.29-.09-1.79-1.01-3-2.97-3-4.9v-.03c0-1.84,1.01-3.51,2.65-4.38.29-.14.66-.03.84.26.14.29.03.66-.26.84-1.24.63-1.99,1.9-1.99,3.28,0,1.5.95,3.05,2.36,3.83.29.17.37.55.23.86Zm4.06-1.58c-1.47,0-2.65-1.18-2.65-2.65s1.18-2.65,2.65-2.65,2.65,1.18,2.65,2.65c.03,1.47-1.18,2.65-2.65,2.65Zm4.92,1.81c-.09.06-.2.09-.29.09-.2,0-.43-.12-.55-.32-.17-.29-.06-.66.23-.84,1.41-.81,2.36-2.33,2.36-3.83,0-1.38-.78-2.65-1.99-3.28-.29-.14-.4-.52-.26-.84.14-.29.52-.4.84-.26,1.64.86,2.65,2.53,2.65,4.38v.03c0,1.9-1.21,3.86-3,4.87Zm7.95-5.18c0,2.48-1.32,4.93-3.97,7.26-.12.12-.26.14-.4.14-.17,0-.35-.06-.46-.2-.23-.26-.2-.63.06-.86,2.36-2.1,3.57-4.23,3.57-6.34v-.03c0-1.73-1.07-3.74-2.45-4.58-.29-.17-.37-.55-.2-.84.17-.29.55-.37.84-.2,1.73,1.09,3.02,3.51,3.02,5.62v.03Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.facebook.com/chillifm"><i class="screen-reader-text">Facebook</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M34 2H6C3.8 2 2 3.8 2 6v28c0 2.202 1.8 4 4 4h14V24h-4v-4.95h4v-4.1c0-4.328 2.424-7.368 7.532-7.368l3.606.004v5.21h-2.394c-1.988 0-2.744 1.492-2.744 2.876v3.38h5.136L30 24h-4v14h8c2.2 0 4-1.798 4-4V6c0-2.2-1.8-4-4-4z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.instagram.com/chillifm/"><i class="screen-reader-text">Instagram</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M22.857 20c0-3.147-2.567-5.714-5.714-5.714S11.429 16.853 11.429 20s2.567 5.714 5.714 5.714 5.714-2.567 5.714-5.714zm3.081 0c0 4.866-3.929 8.795-8.795 8.795S8.348 24.866 8.348 20s3.929-8.795 8.795-8.795 8.795 3.929 8.795 8.795zm2.41-9.152c0 1.138-.915 2.054-2.054 2.054s-2.054-.915-2.054-2.054.915-2.054 2.054-2.054 2.054.915 2.054 2.054zm-11.205-4.91c-2.5 0-7.857-.201-10.112.692-.781.313-1.362.692-1.964 1.295s-.982 1.183-1.295 1.964c-.893 2.254-.692 7.612-.692 10.112s-.201 7.857.692 10.112c.313.781.692 1.362 1.295 1.964s1.183.982 1.964 1.295c2.254.893 7.612.692 10.112.692s7.857.201 10.112-.692c.781-.313 1.362-.692 1.964-1.295s.982-1.183 1.295-1.964c.893-2.254.692-7.612.692-10.112s.201-7.857-.692-10.112c-.313-.781-.692-1.362-1.295-1.964s-1.183-.982-1.964-1.295c-2.254-.893-7.612-.692-10.112-.692zM34.286 20c0 2.366.022 4.71-.112 7.076-.134 2.746-.759 5.179-2.768 7.188s-4.442 2.634-7.188 2.768c-2.366.134-4.71.112-7.076.112s-4.71.022-7.076-.112c-2.746-.134-5.179-.759-7.187-2.768S.245 29.822.111 27.076C-.023 24.71-.001 22.366-.001 20s-.022-4.71.112-7.076c.134-2.746.759-5.179 2.768-7.188s4.442-2.634 7.187-2.768c2.366-.134 4.71-.112 7.076-.112s4.71-.022 7.076.112c2.746.134 5.179.759 7.188 2.768s2.634 4.442 2.768 7.188c.134 2.366.112 4.71.112 7.076z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.tiktok.com/@chillifm"><i class="screen-reader-text">Tiktok</i><i class="icon icon--center"><svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <path d="m38,1H6C3.24,1,1,3.24,1,6v32c0,2.76,2.24,5,5,5h32c2.76,0,5-2.24,5-5V6c0-2.76-2.24-5-5-5Zm-3.99,18.32c-.23.02-.46.03-.69.03-2.62,0-4.93-1.35-6.27-3.39v11.54c0,4.71-3.82,8.53-8.53,8.53s-8.53-3.82-8.53-8.53,3.82-8.53,8.53-8.53c.18,0,.35.02.53.03v4.2c-.17-.02-.35-.05-.53-.05-2.4,0-4.35,1.95-4.35,4.35s1.95,4.35,4.35,4.35,4.53-1.89,4.53-4.3c0-.09.04-19.59.04-19.59h4.02c.38,3.59,3.28,6.43,6.9,6.68v4.67Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://twitter.com/chillifm"><i class="screen-reader-text">Twitter/X</i><i class="icon icon--center"><svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="m18.24,2.25h3.31l-7.23,8.26,8.5,11.24h-6.66l-5.21-6.82-5.97,6.82H1.68l7.73-8.84L1.25,2.25h6.83l4.71,6.23,5.45-6.23Zm-1.16,17.52h1.83L7.08,4.13h-1.97l11.97,15.64Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.youtube.com/user/chillifmtas"><i class="screen-reader-text">YouTube</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="m15.871 25.179 10.804-5.58-10.804-5.647V25.18zM20 5.938c8.415 0 13.996.402 13.996.402.781.089 2.5.089 4.018 1.696 0 0 1.228 1.205 1.585 3.973.424 3.237.402 6.473.402 6.473v3.036s.022 3.237-.402 6.473c-.357 2.746-1.585 3.973-1.585 3.973-1.518 1.585-3.237 1.585-4.018 1.674 0 0-5.58.424-13.996.424-10.402-.089-13.594-.402-13.594-.402-.893-.156-2.902-.112-4.42-1.696 0 0-1.228-1.228-1.585-3.973-.424-3.237-.402-6.473-.402-6.473v-3.036s-.022-3.237.402-6.473c.357-2.768 1.585-3.973 1.585-3.973C3.504 6.429 5.223 6.429 6.004 6.34c0 0 5.58-.402 13.996-.402z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.linkedin.com/company/chilli-fm/"><i class="screen-reader-text">LinkedIn</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M5.29 31.563h5.156V16.072H5.29v15.491zm5.491-20.268c-.022-1.518-1.116-2.679-2.879-2.679s-2.924 1.161-2.924 2.679c0 1.473 1.116 2.679 2.857 2.679h.022c1.808 0 2.924-1.205 2.924-2.679zm13.058 20.268h5.156v-8.884c0-4.754-2.545-6.964-5.938-6.964-2.768 0-3.996 1.54-4.665 2.612h.045v-2.254h-5.156s.067 1.451 0 15.491h5.156v-8.661c0-.446.022-.915.156-1.25.379-.915 1.228-1.875 2.656-1.875 1.853 0 2.589 1.406 2.589 3.504v8.281zM34.286 9.286v21.429a6.43 6.43 0 0 1-6.429 6.429H6.428a6.43 6.43 0 0 1-6.429-6.429V9.286a6.43 6.43 0 0 1 6.429-6.429h21.429a6.43 6.43 0 0 1 6.429 6.429z"/></svg></i></a></li>
+				</ul>
+			</div>
+			<div class="column gb-header__listen">
+				<a  class="btn has-navigation-font has-primary-colour-scheme has-primary-colour-alt-scheme-hover has-default-style" href="https://www.chillifm.com.au/listen" target="_blank">Listen now<i class="icon icon--after"><svg width="24" height="32" viewBox="0 0 24 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M0 0L24 16L0 32V0Z" />
+</svg>
+</i></a>
+			</div>
+				<nav id="off-canvas-nav" class="off-canvas-nav">
+		<div class="menu-wrapper">
+			<div class="primary-section">
+				<div class="inner-wrap">
+					<ul class="main-menu accordion-items-wrapper">
+														<li class="main-menu-item accordion-item">
+									<a href="https://www.chillifm.com.au/shows/"
+																				>
+										Shows									</a>
+								</li>
+															<li class="main-menu-item accordion-item">
+									<a href="https://www.chillifm.com.au/read"
+																				>
+										Read									</a>
+									<button class="btn-accordion-trigger">
+										<i class="icon icon--after"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.40212 8.40558L2.71327 15.0944C2.66017 15.148 2.59699 15.1905 2.52738 15.2195C2.45777 15.2485 2.38311 15.2634 2.30769 15.2634C2.23228 15.2634 2.15761 15.2485 2.088 15.2195C2.01839 15.1905 1.95521 15.148 1.90212 15.0944L0.405577 13.5979C0.352026 13.5448 0.309521 13.4816 0.280514 13.412C0.251507 13.3424 0.236572 13.2677 0.236572 13.1923C0.236572 13.1169 0.251507 13.0422 0.280514 12.9726C0.309521 12.903 0.352026 12.8398 0.405577 12.7867L5.19231 8L0.405577 3.21327C0.352026 3.16017 0.309521 3.09699 0.280514 3.02738C0.251507 2.95777 0.236572 2.88311 0.236572 2.80769C0.236572 2.73228 0.251507 2.65761 0.280514 2.588C0.309521 2.51839 0.352026 2.45521 0.405577 2.40212L1.90212 0.905577C1.95521 0.852026 2.01839 0.809521 2.088 0.780514C2.15761 0.751507 2.23228 0.736572 2.30769 0.736572C2.38311 0.736572 2.45777 0.751507 2.52738 0.780514C2.59699 0.809521 2.66017 0.852026 2.71327 0.905577L9.40212 7.59442C9.45567 7.64752 9.49817 7.7107 9.52718 7.78031C9.55619 7.84992 9.57112 7.92459 9.57112 8C9.57112 8.07541 9.55619 8.15008 9.52718 8.21969C9.49817 8.2893 9.45567 8.35248 9.40212 8.40558Z" />
+</svg>
+</i>									</button>
+									<div class="accordion-content">
+										<ul class="submenu">
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/category/local-news/"
+																												>
+														Local News													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/launceston-weather/"
+																												>
+														Launceston Weather													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/north-east-weather/"
+																												>
+														North East Weather													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/category/trending/"
+																												>
+														Trending													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/contact-the-newsroom/"
+																												>
+														Contact the Newsroom													</a>
+												</li>
+
+																					</ul>
+									</div>
+								</li>
+															<li class="main-menu-item accordion-item">
+									<a href="https://www.chillifm.com.au/win"
+																				>
+										Win									</a>
+								</li>
+															<li class="main-menu-item accordion-item">
+									<a href="https://www.chillifm.com.au/fwb-benefits/"
+																				>
+										Friends									</a>
+									<button class="btn-accordion-trigger">
+										<i class="icon icon--after"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.40212 8.40558L2.71327 15.0944C2.66017 15.148 2.59699 15.1905 2.52738 15.2195C2.45777 15.2485 2.38311 15.2634 2.30769 15.2634C2.23228 15.2634 2.15761 15.2485 2.088 15.2195C2.01839 15.1905 1.95521 15.148 1.90212 15.0944L0.405577 13.5979C0.352026 13.5448 0.309521 13.4816 0.280514 13.412C0.251507 13.3424 0.236572 13.2677 0.236572 13.1923C0.236572 13.1169 0.251507 13.0422 0.280514 12.9726C0.309521 12.903 0.352026 12.8398 0.405577 12.7867L5.19231 8L0.405577 3.21327C0.352026 3.16017 0.309521 3.09699 0.280514 3.02738C0.251507 2.95777 0.236572 2.88311 0.236572 2.80769C0.236572 2.73228 0.251507 2.65761 0.280514 2.588C0.309521 2.51839 0.352026 2.45521 0.405577 2.40212L1.90212 0.905577C1.95521 0.852026 2.01839 0.809521 2.088 0.780514C2.15761 0.751507 2.23228 0.736572 2.30769 0.736572C2.38311 0.736572 2.45777 0.751507 2.52738 0.780514C2.59699 0.809521 2.66017 0.852026 2.71327 0.905577L9.40212 7.59442C9.45567 7.64752 9.49817 7.7107 9.52718 7.78031C9.55619 7.84992 9.57112 7.92459 9.57112 8C9.57112 8.07541 9.55619 8.15008 9.52718 8.21969C9.49817 8.2893 9.45567 8.35248 9.40212 8.40558Z" />
+</svg>
+</i>									</button>
+									<div class="accordion-content">
+										<ul class="submenu">
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/fwb-benefits/"
+																												>
+														The Benefits													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/fwb-key-tag-locations/"
+																												>
+														Get a key tag													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/friends-with-benefits/activate-key"
+																												>
+														Activate my key tag													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/friends-with-benefits/"
+																												>
+														My Account													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/fwb-sponsor/"
+																												>
+														Become a Sponsor													</a>
+												</li>
+
+																					</ul>
+									</div>
+								</li>
+															<li class="main-menu-item accordion-item">
+									<a href="https://www.chillifm.com.au/local"
+																				>
+										Local									</a>
+									<button class="btn-accordion-trigger">
+										<i class="icon icon--after"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.40212 8.40558L2.71327 15.0944C2.66017 15.148 2.59699 15.1905 2.52738 15.2195C2.45777 15.2485 2.38311 15.2634 2.30769 15.2634C2.23228 15.2634 2.15761 15.2485 2.088 15.2195C2.01839 15.1905 1.95521 15.148 1.90212 15.0944L0.405577 13.5979C0.352026 13.5448 0.309521 13.4816 0.280514 13.412C0.251507 13.3424 0.236572 13.2677 0.236572 13.1923C0.236572 13.1169 0.251507 13.0422 0.280514 12.9726C0.309521 12.903 0.352026 12.8398 0.405577 12.7867L5.19231 8L0.405577 3.21327C0.352026 3.16017 0.309521 3.09699 0.280514 3.02738C0.251507 2.95777 0.236572 2.88311 0.236572 2.80769C0.236572 2.73228 0.251507 2.65761 0.280514 2.588C0.309521 2.51839 0.352026 2.45521 0.405577 2.40212L1.90212 0.905577C1.95521 0.852026 2.01839 0.809521 2.088 0.780514C2.15761 0.751507 2.23228 0.736572 2.30769 0.736572C2.38311 0.736572 2.45777 0.751507 2.52738 0.780514C2.59699 0.809521 2.66017 0.852026 2.71327 0.905577L9.40212 7.59442C9.45567 7.64752 9.49817 7.7107 9.52718 7.78031C9.55619 7.84992 9.57112 7.92459 9.57112 8C9.57112 8.07541 9.55619 8.15008 9.52718 8.21969C9.49817 8.2893 9.45567 8.35248 9.40212 8.40558Z" />
+</svg>
+</i>									</button>
+									<div class="accordion-content">
+										<ul class="submenu">
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/?page_id=27252"
+																												>
+														Volunteer Emergency Service Awards													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/businesses"
+																												>
+														Advertisers Directory													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/community-events/"
+																												>
+														Community Events													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/event-submission/"
+																												>
+														Submit an event listing													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/what-were-supporting/"
+																												>
+														What we’re supporting													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/launceston-weather/"
+																												>
+														Launceston Weather													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/north-east-weather/"
+																												>
+														North East Weather													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/jobs-chillifm/"
+																												>
+														Jobs @ Chilli FM													</a>
+												</li>
+
+																							<li class="submenu-item">
+													<a href="https://www.chillifm.com.au/defibrillator-on-site/"
+																												>
+														Defibrillator on Site 													</a>
+												</li>
+
+																					</ul>
+									</div>
+								</li>
+												</ul>
+				</div>
+			</div>
+			<div class="secondary-section">
+				<div class="inner-wrap">
+					<ul class="secondary-menu">
+													<li class="secondary-menu-item">
+								<a href="https://www.chillifm.com.au/listen/"
+																		>
+									Listen								</a>
+							</li>
+												<div class="socials">
+							<ul class="gb-socials columns columns--small columns--auto is-horizontal-style is-standard-size">
+						<li class="gb-socials__item column"><a target="_blank" href="https://www.iheart.com/live/chilli-901fm-9306/"><i class="screen-reader-text">iHeart</i><i class="icon icon--center"><svg width="33" height="25" viewBox="0 0 33 25" xmlns="http://www.w3.org/2000/svg">
+  <path class="cls-1" d="m23.93.5c-3.05,0-5.79,1.61-7.4,4C14.94,2.14,12.21.5,9.13.5,4.23.5.28,4.45.28,9.34c0,3.11,1.96,5.33,4,7.4l8.01,7.57c.43.4,1.12.09,1.12-.49v-5.9c0-1.7,1.38-3.08,3.08-3.08s3.08,1.38,3.08,3.08v5.9c0,.58.69.86,1.12.49l8.01-7.57c2.04-2.07,4-4.29,4-7.4.06-4.9-3.89-8.84-8.78-8.84Zm-15.41,15.67c-.12.14-.29.2-.46.2-.14,0-.29-.06-.4-.14-2.65-2.33-3.97-4.78-3.97-7.26v-.03c0-2.13,1.3-4.55,3.02-5.62.29-.17.66-.09.84.2.17.29.09.66-.2.84-1.38.86-2.45,2.88-2.45,4.58v.03c0,2.1,1.21,4.23,3.57,6.34.26.2.29.6.06.86Zm3.95-2.28c-.12.2-.32.32-.55.32-.12,0-.2-.03-.29-.09-1.79-1.01-3-2.97-3-4.9v-.03c0-1.84,1.01-3.51,2.65-4.38.29-.14.66-.03.84.26.14.29.03.66-.26.84-1.24.63-1.99,1.9-1.99,3.28,0,1.5.95,3.05,2.36,3.83.29.17.37.55.23.86Zm4.06-1.58c-1.47,0-2.65-1.18-2.65-2.65s1.18-2.65,2.65-2.65,2.65,1.18,2.65,2.65c.03,1.47-1.18,2.65-2.65,2.65Zm4.92,1.81c-.09.06-.2.09-.29.09-.2,0-.43-.12-.55-.32-.17-.29-.06-.66.23-.84,1.41-.81,2.36-2.33,2.36-3.83,0-1.38-.78-2.65-1.99-3.28-.29-.14-.4-.52-.26-.84.14-.29.52-.4.84-.26,1.64.86,2.65,2.53,2.65,4.38v.03c0,1.9-1.21,3.86-3,4.87Zm7.95-5.18c0,2.48-1.32,4.93-3.97,7.26-.12.12-.26.14-.4.14-.17,0-.35-.06-.46-.2-.23-.26-.2-.63.06-.86,2.36-2.1,3.57-4.23,3.57-6.34v-.03c0-1.73-1.07-3.74-2.45-4.58-.29-.17-.37-.55-.2-.84.17-.29.55-.37.84-.2,1.73,1.09,3.02,3.51,3.02,5.62v.03Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.facebook.com/chillifm"><i class="screen-reader-text">Facebook</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M34 2H6C3.8 2 2 3.8 2 6v28c0 2.202 1.8 4 4 4h14V24h-4v-4.95h4v-4.1c0-4.328 2.424-7.368 7.532-7.368l3.606.004v5.21h-2.394c-1.988 0-2.744 1.492-2.744 2.876v3.38h5.136L30 24h-4v14h8c2.2 0 4-1.798 4-4V6c0-2.2-1.8-4-4-4z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.instagram.com/chillifm/"><i class="screen-reader-text">Instagram</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M22.857 20c0-3.147-2.567-5.714-5.714-5.714S11.429 16.853 11.429 20s2.567 5.714 5.714 5.714 5.714-2.567 5.714-5.714zm3.081 0c0 4.866-3.929 8.795-8.795 8.795S8.348 24.866 8.348 20s3.929-8.795 8.795-8.795 8.795 3.929 8.795 8.795zm2.41-9.152c0 1.138-.915 2.054-2.054 2.054s-2.054-.915-2.054-2.054.915-2.054 2.054-2.054 2.054.915 2.054 2.054zm-11.205-4.91c-2.5 0-7.857-.201-10.112.692-.781.313-1.362.692-1.964 1.295s-.982 1.183-1.295 1.964c-.893 2.254-.692 7.612-.692 10.112s-.201 7.857.692 10.112c.313.781.692 1.362 1.295 1.964s1.183.982 1.964 1.295c2.254.893 7.612.692 10.112.692s7.857.201 10.112-.692c.781-.313 1.362-.692 1.964-1.295s.982-1.183 1.295-1.964c.893-2.254.692-7.612.692-10.112s.201-7.857-.692-10.112c-.313-.781-.692-1.362-1.295-1.964s-1.183-.982-1.964-1.295c-2.254-.893-7.612-.692-10.112-.692zM34.286 20c0 2.366.022 4.71-.112 7.076-.134 2.746-.759 5.179-2.768 7.188s-4.442 2.634-7.188 2.768c-2.366.134-4.71.112-7.076.112s-4.71.022-7.076-.112c-2.746-.134-5.179-.759-7.187-2.768S.245 29.822.111 27.076C-.023 24.71-.001 22.366-.001 20s-.022-4.71.112-7.076c.134-2.746.759-5.179 2.768-7.188s4.442-2.634 7.187-2.768c2.366-.134 4.71-.112 7.076-.112s4.71-.022 7.076.112c2.746.134 5.179.759 7.188 2.768s2.634 4.442 2.768 7.188c.134 2.366.112 4.71.112 7.076z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.tiktok.com/@chillifm"><i class="screen-reader-text">Tiktok</i><i class="icon icon--center"><svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <path d="m38,1H6C3.24,1,1,3.24,1,6v32c0,2.76,2.24,5,5,5h32c2.76,0,5-2.24,5-5V6c0-2.76-2.24-5-5-5Zm-3.99,18.32c-.23.02-.46.03-.69.03-2.62,0-4.93-1.35-6.27-3.39v11.54c0,4.71-3.82,8.53-8.53,8.53s-8.53-3.82-8.53-8.53,3.82-8.53,8.53-8.53c.18,0,.35.02.53.03v4.2c-.17-.02-.35-.05-.53-.05-2.4,0-4.35,1.95-4.35,4.35s1.95,4.35,4.35,4.35,4.53-1.89,4.53-4.3c0-.09.04-19.59.04-19.59h4.02c.38,3.59,3.28,6.43,6.9,6.68v4.67Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://twitter.com/chillifm"><i class="screen-reader-text">Twitter/X</i><i class="icon icon--center"><svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="m18.24,2.25h3.31l-7.23,8.26,8.5,11.24h-6.66l-5.21-6.82-5.97,6.82H1.68l7.73-8.84L1.25,2.25h6.83l4.71,6.23,5.45-6.23Zm-1.16,17.52h1.83L7.08,4.13h-1.97l11.97,15.64Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.youtube.com/user/chillifmtas"><i class="screen-reader-text">YouTube</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="m15.871 25.179 10.804-5.58-10.804-5.647V25.18zM20 5.938c8.415 0 13.996.402 13.996.402.781.089 2.5.089 4.018 1.696 0 0 1.228 1.205 1.585 3.973.424 3.237.402 6.473.402 6.473v3.036s.022 3.237-.402 6.473c-.357 2.746-1.585 3.973-1.585 3.973-1.518 1.585-3.237 1.585-4.018 1.674 0 0-5.58.424-13.996.424-10.402-.089-13.594-.402-13.594-.402-.893-.156-2.902-.112-4.42-1.696 0 0-1.228-1.228-1.585-3.973-.424-3.237-.402-6.473-.402-6.473v-3.036s-.022-3.237.402-6.473c.357-2.768 1.585-3.973 1.585-3.973C3.504 6.429 5.223 6.429 6.004 6.34c0 0 5.58-.402 13.996-.402z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.linkedin.com/company/chilli-fm/"><i class="screen-reader-text">LinkedIn</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M5.29 31.563h5.156V16.072H5.29v15.491zm5.491-20.268c-.022-1.518-1.116-2.679-2.879-2.679s-2.924 1.161-2.924 2.679c0 1.473 1.116 2.679 2.857 2.679h.022c1.808 0 2.924-1.205 2.924-2.679zm13.058 20.268h5.156v-8.884c0-4.754-2.545-6.964-5.938-6.964-2.768 0-3.996 1.54-4.665 2.612h.045v-2.254h-5.156s.067 1.451 0 15.491h5.156v-8.661c0-.446.022-.915.156-1.25.379-.915 1.228-1.875 2.656-1.875 1.853 0 2.589 1.406 2.589 3.504v8.281zM34.286 9.286v21.429a6.43 6.43 0 0 1-6.429 6.429H6.428a6.43 6.43 0 0 1-6.429-6.429V9.286a6.43 6.43 0 0 1 6.429-6.429h21.429a6.43 6.43 0 0 1 6.429 6.429z"/></svg></i></a></li>
+				</ul>
+						</div>
+					</ul>
+				</div>
+			</div>
+		</div>
+	</nav>
+	<script>
+
+	</script>
+			<div class="column gb-header__hamburger">
+				<button class="hamburger hamburger-icon"  id='hamburger' onclick="hamburgerOnClick()" aria-labelledby="menu-label" aria-expanded="false">
+					<span class="line"></span>
+					<span class="line"></span>
+					<span class="line"></span>
+				</button>
+			</div>
+		</div>
+	</div>
+</header>
+<div class="main" id="primary">
+
+		<div class="section news-article  post-43282 post type-post status-publish has-post-thumbnail hentry category-local-news">
+			<div class="container">
+			<div class="alignwide columns columns--auto columns--grid columns--nowrap columns--middle columns--center">
+				<div class="column">
+					<div data-space="article-page-top" class="adv adv-billboard t-center">
+		<div id="gam-lb1" style="margin: 8px auto 4px;"></div>
+	<script>
+		loadGAMUnit('39761691/reg/tas/lnc/chl/LB1', 'gam-lb1', 'billboard');
+	</script>
+			<div class="code-block-label" style="font-size: small;">Advertisement</div>
+	</div>
+				</div>
+			</div>
+			<div class="wysiwyg-content">
+				<h1>Man Charged With Murder</h1><div class="meta has-small-paragraph-font">
+			<i class="icon icon--center"><svg width="26" height="28" viewBox="0 0 26 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M2 26H6.5V21.5H2V26ZM7.5 26H12.5V21.5H7.5V26ZM2 20.5H6.5V15.5H2V20.5ZM7.5 20.5H12.5V15.5H7.5V20.5ZM2 14.5H6.5V10H2V14.5ZM13.5 26H18.5V21.5H13.5V26ZM7.5 14.5H12.5V10H7.5V14.5ZM19.5 26H24V21.5H19.5V26ZM13.5 20.5H18.5V15.5H13.5V20.5ZM8 7V2.5C8 2.234 7.766 2 7.5 2H6.5C6.234 2 6 2.234 6 2.5V7C6 7.266 6.234 7.5 6.5 7.5H7.5C7.766 7.5 8 7.266 8 7ZM19.5 20.5H24V15.5H19.5V20.5ZM13.5 14.5H18.5V10H13.5V14.5ZM19.5 14.5H24V10H19.5V14.5ZM20 7V2.5C20 2.234 19.766 2 19.5 2H18.5C18.234 2 18 2.234 18 2.5V7C18 7.266 18.234 7.5 18.5 7.5H19.5C19.766 7.5 20 7.266 20 7ZM26 6V26C26 27.094 25.094 28 24 28H2C0.906 28 0 27.094 0 26V6C0 4.906 0.906 4 2 4H4V2.5C4 1.125 5.125 0 6.5 0H7.5C8.875 0 10 1.125 10 2.5V4H16V2.5C16 1.125 17.125 0 18.5 0H19.5C20.875 0 22 1.125 22 2.5V4H24C25.094 4 26 4.906 26 6Z" />
+</svg>
+</i>
+			September 18, 2026
+			 7:10 am
+			 in <ul class="post-categories">
+	<li><a href="https://www.chillifm.com.au/category/local-news/" rel="category tag">Local News</a></li></ul>
+			 by Local Newsroom
+		</div><div class="page-hero">
+								<span class="page-hero__media"><img width="1200" height="600" src="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/07/news_features_local-news-min.jpg?w=1200" class="bg-fill wp-post-image" alt="" decoding="async" fetchpriority="high" /></span>
+							</div><div class="share-links"><h2 class="has-navigation-font">Share</h2><a href="https://www.facebook.com/sharer/sharer.php?u=https://www.chillifm.com.au/local-news/man-charged-with-murder/" target="_blank"><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M34 2H6C3.8 2 2 3.8 2 6v28c0 2.202 1.8 4 4 4h14V24h-4v-4.95h4v-4.1c0-4.328 2.424-7.368 7.532-7.368l3.606.004v5.21h-2.394c-1.988 0-2.744 1.492-2.744 2.876v3.38h5.136L30 24h-4v14h8c2.2 0 4-1.798 4-4V6c0-2.2-1.8-4-4-4z"/></svg></i><span class="screen-reader-text">Facebook</span></a><a href="https://twitter.com/intent/tweet?url=https://www.chillifm.com.au/local-news/man-charged-with-murder/&#038;text=Man%20Charged%20With%20Murder" target="_blank"><i class="icon icon--center"><svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="m18.24,2.25h3.31l-7.23,8.26,8.5,11.24h-6.66l-5.21-6.82-5.97,6.82H1.68l7.73-8.84L1.25,2.25h6.83l4.71,6.23,5.45-6.23Zm-1.16,17.52h1.83L7.08,4.13h-1.97l11.97,15.64Z"/>
+</svg>
+</i><span class="screen-reader-text">Twitter</span></a><a href="https://www.linkedin.com/shareArticle?mini=true&#038;url=https://www.chillifm.com.au/local-news/man-charged-with-murder/" target="_blank"><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M5.29 31.563h5.156V16.072H5.29v15.491zm5.491-20.268c-.022-1.518-1.116-2.679-2.879-2.679s-2.924 1.161-2.924 2.679c0 1.473 1.116 2.679 2.857 2.679h.022c1.808 0 2.924-1.205 2.924-2.679zm13.058 20.268h5.156v-8.884c0-4.754-2.545-6.964-5.938-6.964-2.768 0-3.996 1.54-4.665 2.612h.045v-2.254h-5.156s.067 1.451 0 15.491h5.156v-8.661c0-.446.022-.915.156-1.25.379-.915 1.228-1.875 2.656-1.875 1.853 0 2.589 1.406 2.589 3.504v8.281zM34.286 9.286v21.429a6.43 6.43 0 0 1-6.429 6.429H6.428a6.43 6.43 0 0 1-6.429-6.429V9.286a6.43 6.43 0 0 1 6.429-6.429h21.429a6.43 6.43 0 0 1 6.429 6.429z"/></svg></i><span class="screen-reader-text">LinkedIn</span></a><a href="mailto:?&#038;subject=Man%20Charged%20With%20Murder&#038;cc=&#038;bcc=&#038;body=https://www.chillifm.com.au/local-news/man-charged-with-murder/" target="_blank"><i class="icon icon--center"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M40 15.848V33.571C40 35.535 38.393 37.142 36.429 37.142H3.57198C1.60798 37.142 0.000976562 35.535 0.000976562 33.571V15.848C0.670977 16.585 1.42998 17.232 2.25498 17.79C5.95998 20.312 9.70998 22.835 13.349 25.491C15.224 26.875 17.545 28.571 19.978 28.571H20.023C22.456 28.571 24.777 26.875 26.652 25.491C30.29 22.857 34.04 20.312 37.768 17.79C38.572 17.232 39.331 16.585 40 15.848ZM40 9.28599C40 11.786 38.147 14.04 36.183 15.402C32.701 17.813 29.196 20.223 25.737 22.656C24.286 23.66 21.831 25.714 20.023 25.714H19.978C18.17 25.714 15.715 23.66 14.264 22.656C10.804 20.223 7.29998 17.812 3.83998 15.402C2.25498 14.331 0.000976562 11.808 0.000976562 9.77699C0.000976562 7.58899 1.18398 5.71399 3.57198 5.71399H36.429C38.371 5.71399 40 7.32099 40 9.28499V9.28599Z" />
+</svg>
+</i><span class="screen-reader-text">Email</span></a></div>				</div>
+				<div class="columns columns--grid">
+					<div class="column news-article-content">
+						<p class="wp-block-paragraph">A 42 year old from Tarleton near Devonport has been charged with murder, after the victim of an alleged assault at a Railton property died at the Royal Hobart Hospital.</p>
+
+
+
+
+
+
+
+<p class="wp-block-paragraph">It&#x2019;s alleged authorities were called to a Railton home at 8.30am on Wednesday morning after reports a man had been assaulted &#x2013; authorities confirming he died at the Royal Hobart Hospital on Thursday.</p>
+
+
+
+
+
+
+
+<p class="wp-block-paragraph">The 42 year old man was originally charged with committing an unlawful act intended to cause bodily harm &#x2013; that charge upgraded to murder.</p>
+
+<div data-space="article" class="adv adv-content t-center">
+			<div class="code-block-label">Article continues after this ad</div>
+		<div id="gam-cn1" style="margin: 8px auto 4px;"></div>
+	<script>
+		loadGAMUnit('39761691/reg/tas/lnc/chl/CN1', 'gam-cn1', 'content');
+	</script>
+			<div class="code-block-label" style="font-size: small;">Advertisement</div>
+	</div>
+
+
+
+
+
+
+
+<p class="wp-block-paragraph">He fronted the Devonport Magistrates Court on Thursday night.</p>
+
+
+
+
+
+
+
+<p class="wp-block-paragraph"></p>
+
+
+
+<div class="share-links"><h2 class="has-navigation-font">Share</h2><a href="https://www.facebook.com/sharer/sharer.php?u=https://www.chillifm.com.au/local-news/man-charged-with-murder/" target="_blank"><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M34 2H6C3.8 2 2 3.8 2 6v28c0 2.202 1.8 4 4 4h14V24h-4v-4.95h4v-4.1c0-4.328 2.424-7.368 7.532-7.368l3.606.004v5.21h-2.394c-1.988 0-2.744 1.492-2.744 2.876v3.38h5.136L30 24h-4v14h8c2.2 0 4-1.798 4-4V6c0-2.2-1.8-4-4-4z"/></svg></i><span class="screen-reader-text">Facebook</span></a><a href="https://twitter.com/intent/tweet?url=https://www.chillifm.com.au/local-news/man-charged-with-murder/&#038;text=Man%20Charged%20With%20Murder" target="_blank"><i class="icon icon--center"><svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="m18.24,2.25h3.31l-7.23,8.26,8.5,11.24h-6.66l-5.21-6.82-5.97,6.82H1.68l7.73-8.84L1.25,2.25h6.83l4.71,6.23,5.45-6.23Zm-1.16,17.52h1.83L7.08,4.13h-1.97l11.97,15.64Z"/>
+</svg>
+</i><span class="screen-reader-text">Twitter</span></a><a href="https://www.linkedin.com/shareArticle?mini=true&#038;url=https://www.chillifm.com.au/local-news/man-charged-with-murder/" target="_blank"><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M5.29 31.563h5.156V16.072H5.29v15.491zm5.491-20.268c-.022-1.518-1.116-2.679-2.879-2.679s-2.924 1.161-2.924 2.679c0 1.473 1.116 2.679 2.857 2.679h.022c1.808 0 2.924-1.205 2.924-2.679zm13.058 20.268h5.156v-8.884c0-4.754-2.545-6.964-5.938-6.964-2.768 0-3.996 1.54-4.665 2.612h.045v-2.254h-5.156s.067 1.451 0 15.491h5.156v-8.661c0-.446.022-.915.156-1.25.379-.915 1.228-1.875 2.656-1.875 1.853 0 2.589 1.406 2.589 3.504v8.281zM34.286 9.286v21.429a6.43 6.43 0 0 1-6.429 6.429H6.428a6.43 6.43 0 0 1-6.429-6.429V9.286a6.43 6.43 0 0 1 6.429-6.429h21.429a6.43 6.43 0 0 1 6.429 6.429z"/></svg></i><span class="screen-reader-text">LinkedIn</span></a><a href="mailto:?&#038;subject=Man%20Charged%20With%20Murder&#038;cc=&#038;bcc=&#038;body=https://www.chillifm.com.au/local-news/man-charged-with-murder/" target="_blank"><i class="icon icon--center"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M40 15.848V33.571C40 35.535 38.393 37.142 36.429 37.142H3.57198C1.60798 37.142 0.000976562 35.535 0.000976562 33.571V15.848C0.670977 16.585 1.42998 17.232 2.25498 17.79C5.95998 20.312 9.70998 22.835 13.349 25.491C15.224 26.875 17.545 28.571 19.978 28.571H20.023C22.456 28.571 24.777 26.875 26.652 25.491C30.29 22.857 34.04 20.312 37.768 17.79C38.572 17.232 39.331 16.585 40 15.848ZM40 9.28599C40 11.786 38.147 14.04 36.183 15.402C32.701 17.813 29.196 20.223 25.737 22.656C24.286 23.66 21.831 25.714 20.023 25.714H19.978C18.17 25.714 15.715 23.66 14.264 22.656C10.804 20.223 7.29998 17.812 3.83998 15.402C2.25498 14.331 0.000976562 11.808 0.000976562 9.77699C0.000976562 7.58899 1.18398 5.71399 3.57198 5.71399H36.429C38.371 5.71399 40 7.32099 40 9.28499V9.28599Z" />
+</svg>
+</i><span class="screen-reader-text">Email</span></a></div>											</div>
+					<div class="column news-article-sidebar">
+						<div class="section has-page-colour-alt-scheme">
+							<div data-space="article-page-sidebar" class="adv adv-medrec t-center">
+		<div id="gam-mr1" style="margin: 8px auto 4px;"></div>
+	<script>
+		loadGAMUnit('39761691/reg/tas/lnc/chl/MR1', 'gam-mr1', 'medrec');
+	</script>
+			<div class="code-block-label" style="font-size: small;">Advertisement</div>
+	</div>
+<h2 class=""><span class="has-secondary-text-colour-scheme">Related Articles</span></h2>								<div class="columns columns--grid columns--small">
+									<div class="column g-md-1/2 g-lg-1">
+										<div class="columns columns--grid columns--small">
+																					<div class="column">
+												<a class="card card--vertical has-transparent-colour-scheme has-transparent-colour-scheme-hover has-news-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/local-news/interstate-man-killed-in-deloraine-collision/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/news_features_local-news-min.jpg?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading has-subsubheading-font"> Interstate man killed in Deloraine collision</h3><p class="card__excerpt">Investigations are continuing into two car crash in Deloraine yesterday, which claimed the life of a young interstate man. Emergency...</p>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>											</div>
+																					<div class="column">
+												<a class="card card--condensed has-transparent-colour-scheme has-transparent-colour-scheme-hover has-news-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/local-news/renters-reaching-further-into-their-pockets-in-tasmania-report-finds/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/news_features_local-news-min.jpg?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading has-subsubheading-font"> Renters reaching further into their pockets in Tasmania report finds</h3><p class="card__excerpt"></p>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>											</div>
+																					<div class="column">
+												<a class="card card--condensed has-transparent-colour-scheme has-transparent-colour-scheme-hover has-news-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/local-news/shot-cop-alleged-to-have-fired-back-at-attacker-in-flinders-island-incident/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/news_features_local-news-min.jpg?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading has-subsubheading-font"> Shot cop alleged to have fired back at attacker in Flinders Island incident</h3><p class="card__excerpt"></p>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>											</div>
+																					<div class="column">
+												<a class="card card--condensed has-transparent-colour-scheme has-transparent-colour-scheme-hover has-news-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/local-news/sydney-sock-project-unaware-of-neil-the-seal-trademark-application/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2026/11/Screenshot-2026-11-20-082731.png?crop=0,0,100,85&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading has-subsubheading-font"> Sydney Sock Project Unaware of Neil the Seal Trademark Application</h3><p class="card__excerpt"></p>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>											</div>
+																					<div class="column">
+												<a class="card card--condensed has-transparent-colour-scheme has-transparent-colour-scheme-hover has-news-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/local-news/stempals-providing-career-inspiration/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2026/05/TAS_iheart-Tassie-show_background_01_1200x600.jpg?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading has-subsubheading-font"> STEMpals Providing Career Inspiration</h3><p class="card__excerpt"></p>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>											</div>
+																					<div class="column">
+												<a  class="btn has-navigation-font has-cta-style" href="https://www.chillifm.com.au/read/">More news<i class="icon icon--after"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M9.40212 8.40558L2.71327 15.0944C2.66017 15.148 2.59699 15.1905 2.52738 15.2195C2.45777 15.2485 2.38311 15.2634 2.30769 15.2634C2.23228 15.2634 2.15761 15.2485 2.088 15.2195C2.01839 15.1905 1.95521 15.148 1.90212 15.0944L0.405577 13.5979C0.352026 13.5448 0.309521 13.4816 0.280514 13.412C0.251507 13.3424 0.236572 13.2677 0.236572 13.1923C0.236572 13.1169 0.251507 13.0422 0.280514 12.9726C0.309521 12.903 0.352026 12.8398 0.405577 12.7867L5.19231 8L0.405577 3.21327C0.352026 3.16017 0.309521 3.09699 0.280514 3.02738C0.251507 2.95777 0.236572 2.88311 0.236572 2.80769C0.236572 2.73228 0.251507 2.65761 0.280514 2.588C0.309521 2.51839 0.352026 2.45521 0.405577 2.40212L1.90212 0.905577C1.95521 0.852026 2.01839 0.809521 2.088 0.780514C2.15761 0.751507 2.23228 0.736572 2.30769 0.736572C2.38311 0.736572 2.45777 0.751507 2.52738 0.780514C2.59699 0.809521 2.66017 0.852026 2.71327 0.905577L9.40212 7.59442C9.45567 7.64752 9.49817 7.7107 9.52718 7.78031C9.55619 7.84992 9.57112 7.92459 9.57112 8C9.57112 8.07541 9.55619 8.15008 9.52718 8.21969C9.49817 8.2893 9.45567 8.35248 9.40212 8.40558Z" />
+</svg>
+</i></a>
+											</div>
+										</div>
+									</div>
+									<div class="column g-md-1/2 g-lg-1">
+										<div data-space="article-page-top" class="adv adv-billboard t-center">
+		<div id="gam-lb1" style="margin: 8px auto 4px;"></div>
+	<script>
+		loadGAMUnit('39761691/reg/tas/lnc/chl/LB1', 'gam-lb1', 'billboard');
+	</script>
+			<div class="code-block-label" style="font-size: small;">Advertisement</div>
+	</div>
+									</div>
+																			<div class="column">
+											<h2 class=""><span class="has-secondary-text-colour-scheme">Promotions</span></h2>
+											<div class="columns columns--small">
+																									<div class="column ">
+														<a class="card card--vertical has-light-colour-scheme has-light-colour-scheme-hover has-promotions-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/win/ham-or-spam/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2026/11/TAS_LNC_CHL-Ham-or-Spam-1200x600-1.jpg?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading"> </h3>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>													</div>
+																									<div class="column ">
+														<a class="card card--vertical has-light-colour-scheme has-light-colour-scheme-hover has-promotions-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/win/bags-of-cash-2026/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2026/11/TAS_LNC_CHL-Bags-of-Cash-2026-1200x600-1.jpg?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading"> </h3>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>													</div>
+																									<div class="column ">
+														<a class="card card--vertical has-light-colour-scheme has-light-colour-scheme-hover has-promotions-type has-none-padding has-no-overlay has-no-logo" href="https://www.chillifm.com.au/win/santas-most-wanted-with-will-woody/">
+						<article class="card__body columns columns--grid columns--small">
+							<div class="card__media column">
+								<div class="card__media-content has-transparent-colour-alt-scheme ">
+			<img src='https://www.chillifm.com.au/wp-content/uploads/sites/43/2026/11/WW_SantasMostWanted_REGIONALHERO_1200X600.png?crop=0,0,100,100&resize=660,330&quality=100'>
+		</div>
+							</div>
+							<div class="card__content column" style="display:block">
+								<div class="card__content-inner">
+									<h3 class="card__heading"> </h3>
+									<div class="card__details"></div>
+								</div>
+							</div>
+						</article>
+					</a>													</div>
+																							</div>
+										</div>
+																	</div>
+													</div>
+					</div>
+				</div>
+			</div>
+            <div class="alignwide columns columns--auto columns--grid columns--nowrap columns--middle columns--center">
+                <div class="column">
+                    <div data-space="article-page-bottom" class="adv adv-leaderboard t-center">
+		<div id="gam-lb2" style="margin: 8px auto 4px;"></div>
+	<script>
+		loadGAMUnit('39761691/reg/tas/lnc/chl/LB2', 'gam-lb2', 'leaderboard');
+	</script>
+			<div class="code-block-label" style="font-size: small;">Advertisement</div>
+	</div>
+                </div>
+            </div>
+		</div>
+		</div>
+<footer class="gb-footer has-layout-colour-scheme has-layout-colour-alt-scheme-border">
+	<div class="section">
+		<div class="container">
+			<div class="columns gb-footer__columns">
+				<div class="column gb-footer__logo">
+					<a class="gb-logo" href="https://www.chillifm.com.au">
+						<img width="300" height="150" src="https://www.chillifm.com.au/wp-content/uploads/sites/43/2023/06/TAS_LNC_CHL-generic-300x150-white.png" class="attachment-full size-full" alt="" decoding="async" loading="lazy" />					</a>
+				</div>
+				<div class="column gb-footer__socials has-secondary-text-colour-scheme">
+					<ul class="gb-socials columns columns--small columns--auto is-horizontal-style is-standard-size">
+						<li class="gb-socials__item column"><a target="_blank" href="https://www.iheart.com/live/chilli-901fm-9306/"><i class="screen-reader-text">iHeart</i><i class="icon icon--center"><svg width="33" height="25" viewBox="0 0 33 25" xmlns="http://www.w3.org/2000/svg">
+  <path class="cls-1" d="m23.93.5c-3.05,0-5.79,1.61-7.4,4C14.94,2.14,12.21.5,9.13.5,4.23.5.28,4.45.28,9.34c0,3.11,1.96,5.33,4,7.4l8.01,7.57c.43.4,1.12.09,1.12-.49v-5.9c0-1.7,1.38-3.08,3.08-3.08s3.08,1.38,3.08,3.08v5.9c0,.58.69.86,1.12.49l8.01-7.57c2.04-2.07,4-4.29,4-7.4.06-4.9-3.89-8.84-8.78-8.84Zm-15.41,15.67c-.12.14-.29.2-.46.2-.14,0-.29-.06-.4-.14-2.65-2.33-3.97-4.78-3.97-7.26v-.03c0-2.13,1.3-4.55,3.02-5.62.29-.17.66-.09.84.2.17.29.09.66-.2.84-1.38.86-2.45,2.88-2.45,4.58v.03c0,2.1,1.21,4.23,3.57,6.34.26.2.29.6.06.86Zm3.95-2.28c-.12.2-.32.32-.55.32-.12,0-.2-.03-.29-.09-1.79-1.01-3-2.97-3-4.9v-.03c0-1.84,1.01-3.51,2.65-4.38.29-.14.66-.03.84.26.14.29.03.66-.26.84-1.24.63-1.99,1.9-1.99,3.28,0,1.5.95,3.05,2.36,3.83.29.17.37.55.23.86Zm4.06-1.58c-1.47,0-2.65-1.18-2.65-2.65s1.18-2.65,2.65-2.65,2.65,1.18,2.65,2.65c.03,1.47-1.18,2.65-2.65,2.65Zm4.92,1.81c-.09.06-.2.09-.29.09-.2,0-.43-.12-.55-.32-.17-.29-.06-.66.23-.84,1.41-.81,2.36-2.33,2.36-3.83,0-1.38-.78-2.65-1.99-3.28-.29-.14-.4-.52-.26-.84.14-.29.52-.4.84-.26,1.64.86,2.65,2.53,2.65,4.38v.03c0,1.9-1.21,3.86-3,4.87Zm7.95-5.18c0,2.48-1.32,4.93-3.97,7.26-.12.12-.26.14-.4.14-.17,0-.35-.06-.46-.2-.23-.26-.2-.63.06-.86,2.36-2.1,3.57-4.23,3.57-6.34v-.03c0-1.73-1.07-3.74-2.45-4.58-.29-.17-.37-.55-.2-.84.17-.29.55-.37.84-.2,1.73,1.09,3.02,3.51,3.02,5.62v.03Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.facebook.com/chillifm"><i class="screen-reader-text">Facebook</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M34 2H6C3.8 2 2 3.8 2 6v28c0 2.202 1.8 4 4 4h14V24h-4v-4.95h4v-4.1c0-4.328 2.424-7.368 7.532-7.368l3.606.004v5.21h-2.394c-1.988 0-2.744 1.492-2.744 2.876v3.38h5.136L30 24h-4v14h8c2.2 0 4-1.798 4-4V6c0-2.2-1.8-4-4-4z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.instagram.com/chillifm/"><i class="screen-reader-text">Instagram</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M22.857 20c0-3.147-2.567-5.714-5.714-5.714S11.429 16.853 11.429 20s2.567 5.714 5.714 5.714 5.714-2.567 5.714-5.714zm3.081 0c0 4.866-3.929 8.795-8.795 8.795S8.348 24.866 8.348 20s3.929-8.795 8.795-8.795 8.795 3.929 8.795 8.795zm2.41-9.152c0 1.138-.915 2.054-2.054 2.054s-2.054-.915-2.054-2.054.915-2.054 2.054-2.054 2.054.915 2.054 2.054zm-11.205-4.91c-2.5 0-7.857-.201-10.112.692-.781.313-1.362.692-1.964 1.295s-.982 1.183-1.295 1.964c-.893 2.254-.692 7.612-.692 10.112s-.201 7.857.692 10.112c.313.781.692 1.362 1.295 1.964s1.183.982 1.964 1.295c2.254.893 7.612.692 10.112.692s7.857.201 10.112-.692c.781-.313 1.362-.692 1.964-1.295s.982-1.183 1.295-1.964c.893-2.254.692-7.612.692-10.112s.201-7.857-.692-10.112c-.313-.781-.692-1.362-1.295-1.964s-1.183-.982-1.964-1.295c-2.254-.893-7.612-.692-10.112-.692zM34.286 20c0 2.366.022 4.71-.112 7.076-.134 2.746-.759 5.179-2.768 7.188s-4.442 2.634-7.188 2.768c-2.366.134-4.71.112-7.076.112s-4.71.022-7.076-.112c-2.746-.134-5.179-.759-7.187-2.768S.245 29.822.111 27.076C-.023 24.71-.001 22.366-.001 20s-.022-4.71.112-7.076c.134-2.746.759-5.179 2.768-7.188s4.442-2.634 7.187-2.768c2.366-.134 4.71-.112 7.076-.112s4.71-.022 7.076.112c2.746.134 5.179.759 7.188 2.768s2.634 4.442 2.768 7.188c.134 2.366.112 4.71.112 7.076z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.tiktok.com/@chillifm"><i class="screen-reader-text">Tiktok</i><i class="icon icon--center"><svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <path d="m38,1H6C3.24,1,1,3.24,1,6v32c0,2.76,2.24,5,5,5h32c2.76,0,5-2.24,5-5V6c0-2.76-2.24-5-5-5Zm-3.99,18.32c-.23.02-.46.03-.69.03-2.62,0-4.93-1.35-6.27-3.39v11.54c0,4.71-3.82,8.53-8.53,8.53s-8.53-3.82-8.53-8.53,3.82-8.53,8.53-8.53c.18,0,.35.02.53.03v4.2c-.17-.02-.35-.05-.53-.05-2.4,0-4.35,1.95-4.35,4.35s1.95,4.35,4.35,4.35,4.53-1.89,4.53-4.3c0-.09.04-19.59.04-19.59h4.02c.38,3.59,3.28,6.43,6.9,6.68v4.67Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://twitter.com/chillifm"><i class="screen-reader-text">Twitter/X</i><i class="icon icon--center"><svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path d="m18.24,2.25h3.31l-7.23,8.26,8.5,11.24h-6.66l-5.21-6.82-5.97,6.82H1.68l7.73-8.84L1.25,2.25h6.83l4.71,6.23,5.45-6.23Zm-1.16,17.52h1.83L7.08,4.13h-1.97l11.97,15.64Z"/>
+</svg>
+</i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.youtube.com/user/chillifmtas"><i class="screen-reader-text">YouTube</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="m15.871 25.179 10.804-5.58-10.804-5.647V25.18zM20 5.938c8.415 0 13.996.402 13.996.402.781.089 2.5.089 4.018 1.696 0 0 1.228 1.205 1.585 3.973.424 3.237.402 6.473.402 6.473v3.036s.022 3.237-.402 6.473c-.357 2.746-1.585 3.973-1.585 3.973-1.518 1.585-3.237 1.585-4.018 1.674 0 0-5.58.424-13.996.424-10.402-.089-13.594-.402-13.594-.402-.893-.156-2.902-.112-4.42-1.696 0 0-1.228-1.228-1.585-3.973-.424-3.237-.402-6.473-.402-6.473v-3.036s-.022-3.237.402-6.473c.357-2.768 1.585-3.973 1.585-3.973C3.504 6.429 5.223 6.429 6.004 6.34c0 0 5.58-.402 13.996-.402z"/></svg></i></a></li>
+									<li class="gb-socials__item column"><a target="_blank" href="https://www.linkedin.com/company/chilli-fm/"><i class="screen-reader-text">LinkedIn</i><i class="icon icon--center"><svg xmlns="http://www.w3.org/2000/svg" width="34" height="40" viewBox="0 0 34 40"><path d="M5.29 31.563h5.156V16.072H5.29v15.491zm5.491-20.268c-.022-1.518-1.116-2.679-2.879-2.679s-2.924 1.161-2.924 2.679c0 1.473 1.116 2.679 2.857 2.679h.022c1.808 0 2.924-1.205 2.924-2.679zm13.058 20.268h5.156v-8.884c0-4.754-2.545-6.964-5.938-6.964-2.768 0-3.996 1.54-4.665 2.612h.045v-2.254h-5.156s.067 1.451 0 15.491h5.156v-8.661c0-.446.022-.915.156-1.25.379-.915 1.228-1.875 2.656-1.875 1.853 0 2.589 1.406 2.589 3.504v8.281zM34.286 9.286v21.429a6.43 6.43 0 0 1-6.429 6.429H6.428a6.43 6.43 0 0 1-6.429-6.429V9.286a6.43 6.43 0 0 1 6.429-6.429h21.429a6.43 6.43 0 0 1 6.429 6.429z"/></svg></i></a></li>
+				</ul>
+				</div>
+				<nav class="column gb-footer__nav">
+					<div class="columns">
+						<div class="column g-1/2 g-md-1/3">
+							<h2 class="has-navigation-font has-secondary-text-colour-scheme">Get in touch</h2>
+							<ul id="menu-get-in-touch" class="menu has-paragraph-font menu--footer"><li id="menu-item-24358" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-24358"><a href="https://www.chillifm.com.au/contact-and-complaints/">Contact &#038; Complaints</a></li>
+<li id="menu-item-26720" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-26720"><a target="_blank" href="https://arn.com.au/regional-advertise-with-us/?station_name=ChilliFM&#038;station_url=https://www.chillifm.com.au/">Advertise with Us</a></li>
+<li id="menu-item-15474" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-15474"><a href="https://www.chillifm.com.au/contact-the-newsroom/">Contact the Newsroom</a></li>
+</ul>						</div>
+						<div class="column g-1/2 g-md-1/3">
+							<h2 class="has-navigation-font has-secondary-text-colour-scheme">Information</h2>
+							<ul id="menu-information" class="menu has-paragraph-font menu--legal"><li id="menu-item-15476" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-privacy-policy menu-item-15476"><a rel="privacy-policy" href="https://www.chillifm.com.au/privacy-policy/">Privacy Policy</a></li>
+<li id="menu-item-15478" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-15478"><a href="https://www.chillifm.com.au/competition-terms-conditions/">Competition T&#038;Cs</a></li>
+<li id="menu-item-15477" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-15477"><a href="https://www.chillifm.com.au/arn-advertising-terms-conditions/">Advertising T&#038;Cs</a></li>
+<li id="menu-item-15480" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-15480"><a href="https://www.chillifm.com.au/our-website-terms-of-use/">Our Website Terms of Use</a></li>
+<li id="menu-item-15479" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-15479"><a href="https://www.chillifm.com.au/local-content/">Local Content</a></li>
+</ul>						</div>
+						<div class="column g-md-1/3">
+							<h2 class="has-navigation-font has-secondary-text-colour-scheme">
+								Published by the licencee of Chilli FM							</h2>
+							<dl class="icon-list">
+																	<dt class="screen-reader-text">Address</dt>
+									<dd>
+										<span class="has-secondary-text-colour-scheme"><i class="icon icon--center"><svg width="34" height="40" viewBox="0 0 34 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M22.143 14.286C22.143 11.139 19.576 8.57199 16.429 8.57199C13.282 8.57199 10.715 11.139 10.715 14.286C10.715 17.433 13.282 20 16.429 20C19.576 20 22.143 17.433 22.143 14.286ZM27.857 14.286C27.857 15.648 27.701 17.054 27.12 18.282L18.995 35.559C18.526 36.541 17.499 37.144 16.428 37.144C15.357 37.144 14.33 36.541 13.883 35.559L5.73602 18.282C5.15602 17.054 4.99902 15.648 4.99902 14.286C4.99902 7.96899 10.111 2.85699 16.428 2.85699C22.745 2.85699 27.857 7.96899 27.857 14.286Z" />
+</svg>
+</i></span>
+										<p>Bass Radio Pty Limited<br />
+ACN 084 276 666<br />
+109 York Street<br />
+Launceston TASMANIA 7250</p>
+									</dd>
+																		<dt class="screen-reader-text">Phone</dt>
+									<dd>
+										<span class="has-secondary-text-colour-scheme"><i class="icon icon--center"><svg width="31" height="40" viewBox="0 0 31 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M31.429 27.679C31.429 28.483 31.072 30.045 30.737 30.782C30.268 31.876 29.018 32.59 28.014 33.148C26.697 33.862 25.358 34.286 23.862 34.286C21.786 34.286 19.911 33.438 18.014 32.746C16.652 32.255 15.335 31.652 14.108 30.893C10.313 28.549 5.73698 23.973 3.39398 20.179C2.63498 18.951 2.03198 17.634 1.54098 16.273C0.848977 14.376 0.000976562 12.501 0.000976562 10.425C0.000976562 8.929 0.424977 7.59 1.13898 6.273C1.69698 5.269 2.41098 4.019 3.50498 3.55C4.24198 3.215 5.80398 2.858 6.60798 2.858C6.76398 2.858 6.92098 2.858 7.07698 2.925C7.54598 3.081 8.03698 4.175 8.25998 4.621C8.97398 5.893 9.66598 7.188 10.403 8.438C10.76 9.018 11.43 9.733 11.43 10.425C11.43 11.787 7.38998 13.773 7.38998 14.979C7.38998 15.582 7.94798 16.363 8.26098 16.899C10.515 20.962 13.328 23.774 17.39 26.028C17.926 26.341 18.707 26.899 19.31 26.899C20.515 26.899 22.502 22.859 23.864 22.859C24.556 22.859 25.27 23.529 25.851 23.886C27.101 24.623 28.396 25.315 29.668 26.029C30.114 26.252 31.208 26.743 31.364 27.212C31.431 27.368 31.431 27.525 31.431 27.681L31.429 27.679Z" />
+</svg>
+</i></span>
+										<p>Office: <a href="tel:0363314844">03 6331 4844</a><br />
+Studio: <a href="tel:0363315901">03 6331 5901</a></p>
+									</dd>
+															</dl>
+						</div>
+					</div>
+				</nav>
+			</div>
+		</div>
+	</div>
+	<div class="section" style="padding: 0">
+		<div class="container" style="text-align: center">
+		Chilli FM acknowledges the Traditional Custodians of Country throughout Australia. We are an inclusive workplace embracing diversity in all its forms.
+		</div>
+	</div>
+	<div class="gb-footer__colophon section section--small">
+		<div class="container">
+			<div class="columns has-small-paragraph-font">
+				<div class="column g-md-1/2 copyright">
+
+						© 2026 All rights reserved. ARN
+				</div>
+				<div class="column g-md-1/2 footer-menu">
+					<ul id="menu-arn" class="menu has-paragraph-font menu--arn"><li id="menu-item-15468" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-15468"><a target="_blank" href="https://www.arn.com.au/">ARN</a></li>
+<li id="menu-item-15469" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-15469"><a target="_blank" href="https://www.iheart.com/">iHeartRadio</a></li>
+</ul>				</div>
+			</div>
+		</div>
+	</div>
+</footer>
+<script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/wp-*.php","/wp-admin/*","/wp-content/uploads/sites/43/*","/wp-content/*","/wp-content/plugins/*","/wp-content/themes/gb-station/*","/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+<script id="jquery-ui-core-js-before">
+jQuery.uiBackCompat = true;
+//# sourceURL=jquery-ui-core-js-before
+</script>
+<script id="jquery-ui-core-js" src="https://www.chillifm.com.au/wp-includes/js/jquery/ui/core.min.js?ver=1.14.2"></script>
+<script id="jquery-ui-datepicker-js" src="https://www.chillifm.com.au/wp-includes/js/jquery/ui/datepicker.min.js?ver=1.14.2"></script>
+<script id="jquery-ui-datepicker-js-after">
+jQuery(function(jQuery){jQuery.datepicker.setDefaults({"closeText":"Close","currentText":"Today","monthNames":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthNamesShort":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"nextText":"Next","prevText":"Previous","dayNames":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"dayNamesShort":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"dayNamesMin":["S","M","T","W","T","F","S"],"dateFormat":"MM d, yy","firstDay":1,"isRTL":false});});
+//# sourceURL=jquery-ui-datepicker-js-after
+</script>
+<script id="mec-frontend-script-js-extra">
+var mecdata = {"day":"day","days":"days","hour":"hour","hours":"hours","minute":"minute","minutes":"minutes","second":"second","seconds":"seconds","next":"Next","prev":"Prev","elementor_edit_mode":"no","recapcha_key":"6LfjLHYUAAAAAP5uJfEzgVLL7gCKfRCc5YRiRnTe","ajax_url":"https://www.chillifm.com.au/wp-admin/admin-ajax.php","fes_nonce":"e9df75ee16","fes_thankyou_page_time":"2000","fes_upload_nonce":"bf5d6893b5","current_year":"2026","current_month":"11","datepicker_format":"dd-mm-yy&d-m-Y","sf_update_url":"0","a11y_search_results":"Search updated. %1$s events found%2$s.","a11y_search_result":"Search updated. %1$s event found%2$s.","a11y_search_query":" for \"%s\"","a11y_search_address":" near \"%s\"","a11y_calendar_dialog":"Calendar date picker"};
+var mecdata = {"day":"day","days":"days","hour":"hour","hours":"hours","minute":"minute","minutes":"minutes","second":"second","seconds":"seconds","next":"Next","prev":"Prev","elementor_edit_mode":"no","recapcha_key":"6LfjLHYUAAAAAP5uJfEzgVLL7gCKfRCc5YRiRnTe","ajax_url":"https://www.chillifm.com.au/wp-admin/admin-ajax.php","fes_nonce":"e9df75ee16","fes_thankyou_page_time":"2000","fes_upload_nonce":"bf5d6893b5","current_year":"2026","current_month":"11","datepicker_format":"dd-mm-yy&d-m-Y","sf_update_url":"0","a11y_search_results":"Search updated. %1$s events found%2$s.","a11y_search_result":"Search updated. %1$s event found%2$s.","a11y_search_query":" for \"%s\"","a11y_search_address":" near \"%s\"","a11y_calendar_dialog":"Calendar date picker","interval_units":{"daily":"days","weekly":"weeks","monthly":"months","yearly":"years"}};
+//# sourceURL=mec-frontend-script-js-extra
+</script>
+<script type="text/javascript" src="https://www.chillifm.com.au/_static/??-eJytktFuwyAMRX9ogLSt016mfQsDQ0gdYLazKH8/0i2Vqr6VSAjrGji+MjZLVa5kgSym4hxTZjMVD5QV/LQkK2cRsrekMAkYywzCZmzrewZatawVFitu0CM/mcdo1bqzjcAmgJUBCFMc5EYcAWdAcPK8Rx1mRD2l3MFubZjAqQgZyOL1zhFupRSUVPfYZzLQ5Znvowg1cynHPsrf8REtasn1snX+4hXoChb6om3gMvCdPqpMWbZRoTK3SdyE3sV/gc/p48W/BhtO7u395Mdfov9jsw==" ></script><script id="recaptcha-js" src="//www.google.com/recaptcha/api.js?hl=en-US&#038;ver=7.37.0"></script>
+<script type="text/javascript" src="https://www.chillifm.com.au/_static/??/wp-content/plugins/arn-timed-content/assets/js/frontend/timedcontent.js,/wp-includes/js/dist/hooks.min.js?m=2d73a693eeacj" ></script><script id="wp-i18n-js" src="https://www.chillifm.com.au/wp-includes/js/dist/i18n.min.js?ver=1dfe7db3940c23ea9216"></script>
+<script id="wp-i18n-js-after">
+wp.i18n.setLocaleData( { 'text direction\u0004ltr': [ 'ltr' ] } );
+//# sourceURL=wp-i18n-js-after
+</script>
+<script id="wp-parsely-loader-js-before">
+window.wpParselySiteId = 'chillifm.com.au';
+//# sourceURL=wp-parsely-loader-js-before
+</script>
+<script id="wp-parsely-loader-js" src="https://www.chillifm.com.au/wp-content/mu-plugins/wp-parsely-3.26/build/loader.js?ver=ecf94842061bea03d54b"></script>
+<script id="parsely-cfg" data-parsely-site="chillifm.com.au" src="https://cdn.parsely.com/keys/chillifm.com.au/p.js?ver=3.26.1"></script>
+<script id="twitter-js-js" src="https://platform.twitter.com/widgets.js?ver=1.0"></script>
+<script id="instagram-js-js" src="https://www.instagram.com/embed.js?ver=1.0"></script>
+<script id="tiktok-js-js" src="https://www.tiktok.com/embed.js?ver=1.0"></script>
+<script type="text/javascript" src="https://www.chillifm.com.au/wp-content/themes/gb-station/assets/js/libs/_nav-off-canvas.js?m=4e9c71e81053g" ></script><script id="jetpack-stats-js-before">
+_stq = window._stq || [];
+_stq.push([ "view", {"v":"ext","blog":"203671759","post":"43282","tz":"11","srv":"www.chillifm.com.au","hp":"vip","j":"1:16.4"} ]);
+_stq.push([ "clickTrackerInit", "203671759", "43282" ]);
+//# sourceURL=jetpack-stats-js-before
+</script>
+<script data-wp-strategy="defer" defer fetchpriority="low" id="jetpack-stats-js" src="https://stats.wp.com/e-202648.js"></script>
+<script id="wp-emoji-settings" type="application/json">
+{"baseUrl":"https://s.w.org/images/core/emoji/17.0.2/72x72/","ext":".png","svgUrl":"https://s.w.org/images/core/emoji/17.0.2/svg/","svgExt":".svg","source":{"concatemoji":"https://www.chillifm.com.au/wp-includes/js/wp-emoji-release.min.js?ver=7.1.5"}}
+</script>
+<script type="module">
+/*! This file is auto-generated */
+var e="script#wp-emoji-settings",t=document.querySelector(e);if(!(t instanceof HTMLScriptElement))throw new Error("Element missing: "+e);const r=JSON.parse(t.text),s=(window._wpemojiSettings=r,"wpEmojiSettingsSupports"),o=["flag","emoji"];function i(e){try{var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(s,JSON.stringify(t))}catch(e){}}function c(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);t=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data);e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(n,0,0);const r=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data);return t.every((e,t)=>e===r[t])}function p(e,t){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);var n=e.getImageData(16,16,1,1);for(let e=0;e<n.data.length;e++)if(0!==n.data[e])return!1;return!0}function u(e,t,n,r){switch(t){case"flag":return n(e,"\ud83c\udff3\ufe0f\u200d\u26a7\ufe0f","\ud83c\udff3\ufe0f\u200b\u26a7\ufe0f")?!1:!n(e,"\ud83c\udde8\ud83c\uddf6","\ud83c\udde8\u200b\ud83c\uddf6")&&!n(e,"\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f","\ud83c\udff4\u200b\udb40\udc67\u200b\udb40\udc62\u200b\udb40\udc65\u200b\udb40\udc6e\u200b\udb40\udc67\u200b\udb40\udc7f");case"emoji":return!r(e,"\ud83e\u1fac8")}return!1}function f(e,t,n,r){let a;const s=(a="undefined"!=typeof WorkerGlobalScope&&self instanceof WorkerGlobalScope?new OffscreenCanvas(300,150):document.createElement("canvas")).getContext("2d",{willReadFrequently:!0}),o=(s.textBaseline="top",s.font="600 32px Arial",{});return e.forEach(e=>{o[e]=t(s,e,n,r)}),o}function a(e){var t=document.createElement("script");t.src=e,t.defer=!0,document.head.appendChild(t)}r.supports={everything:!0,everythingExceptFlag:!0},new Promise(t=>{let n=function(){try{var e=JSON.parse(sessionStorage.getItem(s));if("object"==typeof e&&"number"==typeof e.timestamp&&(new Date).valueOf()<e.timestamp+604800&&"object"==typeof e.supportTests)return e.supportTests}catch(e){}return null}();if(!n){if("undefined"!=typeof Worker&&"undefined"!=typeof OffscreenCanvas&&"undefined"!=typeof URL&&URL.createObjectURL&&"undefined"!=typeof Blob)try{var e="postMessage("+f.toString()+"("+[JSON.stringify(o),u.toString(),c.toString(),p.toString()].join(",")+"));",r=new Blob([e],{type:"text/javascript"});const a=new Worker(URL.createObjectURL(r),{name:"wpTestEmojiSupports"});return void(a.onmessage=e=>{i(n=e.data),a.terminate(),t(n)})}catch(e){}i(n=f(o,u,c,p))}t(n)}).then(e=>{for(const n in e)r.supports[n]=e[n],r.supports.everything=r.supports.everything&&r.supports[n],"flag"!==n&&(r.supports.everythingExceptFlag=r.supports.everythingExceptFlag&&r.supports[n]);var t;r.supports.everythingExceptFlag=r.supports.everythingExceptFlag&&!r.supports.flag,r.supports.everything||((t=r.source||{}).concatemoji?a(t.concatemoji):t.wpemoji&&t.twemoji&&(a(t.twemoji),a(t.wpemoji)))});
+//# sourceURL=https://www.chillifm.com.au/wp-includes/js/wp-emoji-loader.min.js
+</script>
+</body>
+</html>

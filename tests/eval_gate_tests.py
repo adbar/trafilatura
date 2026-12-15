@@ -74,12 +74,11 @@ def test_repin_idempotent_when_values_unchanged(tmp_path, monkeypatch):
     assert json.loads(target.read_text())["floors"] == {"fast": 0.75, "fallback": 0.8}
 
 
-def test_repin_tolerates_a_drop_within_epsilon(tmp_path, monkeypatch):
-    "Measurement noise below EPSILON must not require --allow-regression."
-    baseline, target = _baseline_target(tmp_path, monkeypatch, {"fast": 0.7503, "fallback": 0.8})
+def test_repin_refuses_the_smallest_drop(tmp_path, monkeypatch):
+    baseline, target = _baseline_target(tmp_path, monkeypatch, {"fast": 0.7501, "fallback": 0.8})
 
-    assert eval_gate.repin(baseline, _fake_matrices(), PINS) == 0
-    assert json.loads(target.read_text())["floors"] == {"fast": 0.75, "fallback": 0.8}
+    assert eval_gate.repin(baseline, _fake_matrices(), PINS) == 1
+    assert json.loads(target.read_text())["floors"] == {"fast": 0.7501, "fallback": 0.8}
 
 
 def test_repin_refuses_to_lower_a_floor_but_still_pins_corpus(tmp_path, monkeypatch):
@@ -112,6 +111,17 @@ def test_repin_writes_new_runner_floor_only_on_accepted_update(tmp_path, monkeyp
     assert json.loads(target.read_text())["floors"] == {"fast": 0.75, "fallback": 0.8}
 
 
+def test_language_report_pools_small_languages(monkeypatch):
+    monkeypatch.setattr(eval_gate, "MIN_LANG_PAGES", 2)
+    evaldata = {"u1": {"lang": "de"}, "u2": {"lang": "de"}, "u3": {"lang": "fr"}, "u4": {"lang": "pl"}}
+    assert eval_gate.language_groups(evaldata) == {"u1": "de", "u2": "de", "u3": "other", "u4": "other"}
+    by_lang = {"other": _fake_matrices(), "de": _fake_matrices()}
+    assert eval_gate.language_report(evaldata, by_lang)[1:] == [
+        "       de: 0.7500 / 0.8000 (2 pages)",
+        "    other: 0.7500 / 0.8000 (2 pages)",
+    ]
+
+
 def test_real_meta_baseline_matches_fields():
     assert set(eval_gate.load_baseline(eval_gate.META_BASELINE_PATH)["floors"]) == set(eval_gate.META_FIELDS)
 
@@ -122,6 +132,7 @@ def test_real_meta_baseline_matches_fields():
         ("title", "", []),
         ("title", None, []),
         ("title", " A  Title ", ["a title"]),
+        ("title", "Cafe\u0301", ["caf\u00e9"]),
         ("author", "Jane Doe; John Roe", ["jane doe", "john roe"]),
         ("author", "John Roe, Jane Doe", ["jane doe", "john roe"]),
         ("author", ["Jane Doe", "John Roe"], ["jane doe", "john roe"]),
@@ -165,7 +176,7 @@ def test_repin_meta(tmp_path, monkeypatch):
     # first pin, then a raise
     assert eval_gate.repin_meta({"title": 0.5}) == 0
     assert eval_gate.repin_meta({"title": 0.6}) == 0
-    # a drop beyond the noise is refused unless allowed
+    # a drop is refused unless allowed
     assert eval_gate.repin_meta({"title": 0.5}) == 1
     assert json.loads(target.read_text())["floors"] == {"title": 0.6}
     assert eval_gate.repin_meta({"title": 0.5}, allow_regression=True) == 0

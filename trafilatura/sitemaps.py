@@ -6,6 +6,7 @@ import logging
 import re
 from collections.abc import Callable, Iterator
 from configparser import ConfigParser
+from datetime import date
 from itertools import islice
 from re import Pattern
 from time import sleep
@@ -22,6 +23,7 @@ from lxml import etree
 
 from .deduplication import is_similar_domain
 from .downloads import fetch_url, is_live_page
+from .feeds import FeedParameters, extract_links, has_rss_root
 from .settings import DEFAULT_CONFIG, MAX_LINKS, MAX_SITEMAPS_SEEN
 from .utils import safe_relative_url
 
@@ -36,8 +38,9 @@ WHITELISTED_PLATFORMS = re.compile(
     r"(?:blogger|blogpost|ghost|hubspot|livejournal|medium|typepad|squarespace|tumblr|weebly|wix|wordpress)\."
 )
 
-# byte order mark and whitespace tolerated before the XML declaration or root element
-LEADING_SPACE = "\ufeff \t\r\n"
+# byte order mark, whitespace and comments tolerated before the XML declaration or root element
+LEADING_PROLOG = re.compile(r"^(?:[\ufeff\s]*<!--.*?-->)*[\ufeff\s]*", re.DOTALL)
+FEED_ROOT = re.compile(r"<(?:rss|(?:\w+:)?RDF|(?:[\w.-]+:)?feed)\b")
 SITEMAP_FORMAT = re.compile(r"^.{0,5}<\?xml|<(?:[\w.-]+:)?(?:sitemapindex|sitemap|urlset)\b")
 DETECT_SITEMAP_LINK = re.compile(r"\.xml(\..{2,4})?$|\.xml[?#]")
 # links end before whitespace, "<", a double quote or a closing single quote
@@ -59,6 +62,12 @@ GUESSES = [
 MAX_SITEMAP_SIZE = 52428800
 
 
+def _strip_leading_prolog(content: str) -> str:
+    "Drop a leading byte order mark, whitespace and comments."
+    matched = LEADING_PROLOG.match(content)
+    return content[matched.end() :] if matched else content
+
+
 class SitemapObject:
     "Store all necessary information on sitemap download and processing."
 
@@ -70,7 +79,9 @@ class SitemapObject:
         "domain",
         "external",
         "seen",
+        "since",
         "sitemap_urls",
+        "skipped",
         "target_lang",
         "urls",
     ]
@@ -83,6 +94,7 @@ class SitemapObject:
         target_lang: str | None = None,
         external: bool = False,
         config: ConfigParser = DEFAULT_CONFIG,
+        since: date | None = None,
     ) -> None:
         self.base_url: str = base_url
         self.config: ConfigParser = config
@@ -91,17 +103,20 @@ class SitemapObject:
         self.external: bool = external
         self.current_url: str = ""
         self.seen: set[str] = set()
+        self.since: date | None = since
         self.sitemap_urls: list[str] = sitemapsurls
+        # valid links left out because of their modification date
+        self.skipped: list[str] = []
         self.target_lang: str | None = target_lang
         self.urls: list[str] = []
 
     def fetch(self) -> None:
         "Fetch a sitemap over the network."
         LOGGER.debug("fetching sitemap: %s", self.current_url)
-        self.content = (fetch_url(self.current_url, config=self.config) or "").lstrip(LEADING_SPACE)
+        self.content = fetch_url(self.current_url, config=self.config) or ""
         self.seen.add(self.current_url)
 
-    def handle_link(self, link: str, *, is_sitemap: bool | None = None) -> bool:
+    def handle_link(self, link: str, *, is_sitemap: bool | None = None, outdated: bool = False) -> bool:
         """Examine a link and determine if it's valid and if it leads to
         a sitemap or a web page."""
         if link == self.current_url:  # safety check
@@ -128,7 +143,9 @@ class SitemapObject:
 
         if is_sitemap is None:
             is_sitemap = bool(DETECT_SITEMAP_LINK.search(link))
-        if is_sitemap:
+        if outdated:
+            self.skipped.append(link)
+        elif is_sitemap:
             self.sitemap_urls.append(link)
         else:
             self.urls.append(link)
@@ -163,6 +180,19 @@ class SitemapObject:
                 ranked[2].append(href)
         return list(dict.fromkeys([*ranked[0], *ranked[1], *ranked[2], location]))
 
+    def is_outdated(self, entry: etree._Element, lastmod_tags: list[str]) -> bool:
+        "Check if the entry was last modified before the since date, entries without a readable date are kept."
+        if self.since is None:
+            return False
+        lastmod = next(entry.iterchildren(*lastmod_tags), None)
+        if lastmod is None:
+            return False
+        # a date (2023-11-26) or a W3C datetime (2026-11-20T12:47:21+00:00): the date part is enough
+        try:
+            return date.fromisoformat((lastmod.text or "").strip()[:10]) < self.since
+        except ValueError:
+            return False
+
     def extract_sitemap_links(self) -> None:
         "Extract locations in the sitemap namespace (or legacy unnamespaced XML)."
         parser = etree.XMLParser(encoding="utf-8", resolve_entities=False, no_network=True, recover=True)
@@ -182,6 +212,7 @@ class SitemapObject:
         )
         sitemap_tags = {f"{prefix}sitemap" for prefix in prefixes}
         url_tags = {f"{prefix}url" for prefix in prefixes}
+        lastmod_tags = [f"{prefix}lastmod" for prefix in prefixes]
         for element in islice(tree.iter(*(f"{prefix}loc" for prefix in prefixes)), MAX_LINKS):
             # Entity references and nested markup are not part of a location URL.
             location = (element.text or "").strip()
@@ -196,15 +227,23 @@ class SitemapObject:
                 if parent is None or is_sitemap is None:
                     self.handle_link(location, is_sitemap=is_sitemap)
                     continue
+                outdated = self.is_outdated(parent, lastmod_tags)
                 for candidate in self.lang_candidates(parent, location):
-                    if self.handle_link(candidate, is_sitemap=is_sitemap):
+                    if self.handle_link(candidate, is_sitemap=is_sitemap, outdated=outdated):
                         break
 
     def process(self) -> None:
         "Download a sitemap and extract the links it contains."
+        self.content = _strip_leading_prolog(self.content)
         plausible = is_plausible_sitemap(self.current_url, self.content)
         # safeguard
         if not plausible:
+            return
+        # robots.txt may list an RSS, Atom or RDF document, which has no <loc>
+        if has_rss_root(self.content, FEED_ROOT):
+            params = FeedParameters(self.base_url, self.domain, self.current_url, self.external, self.target_lang)
+            for link in extract_links(self.content, params):
+                self.handle_link(link, is_sitemap=False)
             return
         # try to extract links from TXT file
         if not SITEMAP_FORMAT.match(self.content):
@@ -219,6 +258,7 @@ def parse_sitemap(
     url: str,
     target_lang: str | None = None,
     external: bool = False,
+    since: str | None = None,
 ) -> list[str]:
     """Extract links from caller-provided sitemap text without network requests.
 
@@ -227,6 +267,9 @@ def parse_sitemap(
         url: The sitemap URL, used for domain filtering.
         target_lang: Optional two-letter language code for URL filtering.
         external: Include links from other domains.
+        since: Optional ISO date (e.g. "2026-11-01"), skip the entries
+               whose <lastmod> is earlier. Entries without a readable
+               <lastmod> are kept.
 
     Returns:
         Sorted unique links. For an index, these are nested sitemap URLs;
@@ -234,22 +277,37 @@ def parse_sitemap(
 
     Raises:
         TypeError: If content is not a string.
+        ValueError: If since is not an ISO date.
     """
     if not isinstance(content, str):
         raise TypeError("content must be a string")
+    since_date = parse_since(since)
     domainname, baseurl = get_hostinfo(url)
     if domainname is None:
         LOGGER.warning("invalid URL: %s", url)
         return []
-    sitemap = SitemapObject(baseurl, domainname, [], target_lang, external)
+    sitemap = SitemapObject(baseurl, domainname, [], target_lang, external, since=since_date)
     sitemap.current_url = url
-    sitemap.content = content.lstrip(LEADING_SPACE)
+    sitemap.content = content
     try:
         sitemap.process()
     except UnicodeEncodeError:
         LOGGER.warning("invalid Unicode in sitemap: %s", url)
         return []
     return filter_urls(sitemap.urls + sitemap.sitemap_urls, None)
+
+
+def is_sitemap_url(url: str) -> bool:
+    "Check if the URL points directly to a sitemap."
+    path = urlsplit(url).path.rstrip("/")
+    return path.endswith((".gz", "sitemap", ".xml", ".txt")) or "/sitemap/" in path
+
+
+def filter_by_prefix(links: list[str], prefix: str | None) -> list[str]:
+    "Keep the links starting with the prefix, regardless of scheme and www."
+    if prefix is None:
+        return links
+    return [u for u in links if SCHEME_AND_WWW.sub("", u).startswith(prefix)]
 
 
 def sitemap_search(
@@ -259,6 +317,7 @@ def sitemap_search(
     sleep_time: float | None = None,
     max_sitemaps: int = MAX_SITEMAPS_SEEN,
     config: ConfigParser = DEFAULT_CONFIG,
+    since: str | None = None,
 ) -> list[str]:
     """Look for sitemaps for the given URL and gather links.
 
@@ -273,11 +332,19 @@ def sitemap_search(
                     (defaults to SLEEP_TIME in the config).
         max_sitemaps: Maximum number of sitemaps to process.
         config: Pass configuration values for download control.
+        since: Optional ISO date (e.g. "2026-11-01"), skip the entries
+               whose <lastmod> is earlier. Entries without a readable
+               <lastmod> are kept. Child sitemaps are skipped based on
+               the dates in the index, which some websites do not update.
 
     Returns:
         The extracted links as a list (sorted list of unique links).
 
+    Raises:
+        ValueError: If since is not an ISO date.
+
     """
+    since_date = parse_since(since)
     domainname, baseurl = get_hostinfo(url)
     if domainname is None:
         LOGGER.warning("invalid URL: %s", url)
@@ -292,8 +359,7 @@ def sitemap_search(
 
     urlfilter = None
 
-    path = urlsplit(url).path.rstrip("/")
-    if path.endswith((".gz", "sitemap", ".xml", ".txt")) or "/sitemap/" in path:
+    if is_sitemap_url(url):
         sitemapurls = [url]
     else:
         sitemapurls = []
@@ -310,7 +376,7 @@ def sitemap_search(
         sitemap_config.read_dict(config)
         sitemap_config.set("DEFAULT", "MAX_FILE_SIZE", str(MAX_SITEMAP_SIZE))
 
-    sitemap = SitemapObject(baseurl, domainname, sitemapurls, target_lang, external, sitemap_config)
+    sitemap = SitemapObject(baseurl, domainname, sitemapurls, target_lang, external, sitemap_config, since_date)
 
     # A sitemap can use a different scheme or www. form of the same host.
     prefix = SCHEME_AND_WWW.sub("", urlfilter) if urlfilter is not None else None
@@ -326,7 +392,9 @@ def sitemap_search(
             sitemap.current_url = sitemap.sitemap_urls.pop()
         else:
             next_guess = next((guess for guess in guesses if guess not in sitemap.seen), None)
-            if next_guess is None or any(prefix is None or SCHEME_AND_WWW.sub("", u).startswith(prefix) for u in sitemap.urls):
+            # entries skipped by date also mean that a sitemap was found
+            found = [*sitemap.urls, *sitemap.skipped]
+            if next_guess is None or any(prefix is None or SCHEME_AND_WWW.sub("", u).startswith(prefix) for u in found):
                 break
             sitemap.current_url = next_guess
 
@@ -337,24 +405,36 @@ def sitemap_search(
         # sanity check: keep track of visited sitemaps and exclude them
         sitemap.sitemap_urls = [s for s in sitemap.sitemap_urls if s not in sitemap.seen]
 
-    if prefix is not None:
-        sitemap.urls = [u for u in sitemap.urls if SCHEME_AND_WWW.sub("", u).startswith(prefix)]
+    sitemap.urls = filter_by_prefix(sitemap.urls, prefix)
     sitemap.urls = filter_urls(sitemap.urls, None)
 
     LOGGER.debug("%s sitemap links found for %s", len(sitemap.urls), domainname)
     return sitemap.urls
 
 
+def parse_since(since: str | None) -> date | None:
+    "Convert the since argument to a date, raise a ValueError if it is not an ISO date."
+    if since is None:
+        return None
+    try:
+        return date.fromisoformat(since)
+    except (TypeError, ValueError) as err:
+        raise ValueError(f"since must be an ISO date such as 2026-11-01: {since!r}") from err
+
+
 def is_plausible_sitemap(url: str, contents: str | None) -> bool:
     """Check if the sitemap corresponds to an expected format,
-    i.e. TXT or XML."""
+    i.e. TXT, XML, or a feed listed as a sitemap."""
     if contents is None:
         return False
 
     # strip query and fragments
     url = SCRUB_REGEX.sub("", url)
     if isinstance(contents, str):
-        contents = contents.lstrip(LEADING_SPACE)
+        contents = _strip_leading_prolog(contents)
+        # an RSS, Atom or RDF document is usable even when it has no <urlset>
+        if has_rss_root(contents, FEED_ROOT):
+            return True
 
     # check content
     if (
@@ -378,6 +458,8 @@ def extract_robots_sitemaps(robotstxt: str | None, baseurl: str, config: ConfigP
     # sanity check on length (cause: redirections)
     if robotstxt is None or len(robotstxt) > config.getint("DEFAULT", "MAX_FILE_SIZE"):
         return []
+    # a leading BOM is not whitespace, so it would hide a Sitemap line
+    robotstxt = robotstxt.lstrip("\ufeff")
 
     candidates = []
     # source: https://github.com/python/cpython/blob/3.12/Lib/urllib/robotparser.py

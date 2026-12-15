@@ -14,7 +14,7 @@ import hashlib
 import json
 import os
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_common import (
     RUNNERS,
     ConfusionMatrix,
+    canonical,
     load_evaldata,
     norm,
     read_corpus,
@@ -40,19 +41,13 @@ BASELINE_PATH = os.path.join(HERE, "eval_baseline.json")
 META_BASELINE_PATH = os.path.join(HERE, "eval_meta_baseline.json")
 # fields with enough annotations, empty gold values are not annotated and skipped
 META_FIELDS = ("title", "author", "date", "tags", "categories")
-
-# one flipped segment moves F1 by ~0.0002; don't fail on measurement noise
-EPSILON = 0.0005
+# smaller languages are pooled as "other" in the per-language report
+MIN_LANG_PAGES = 10
 
 
 def measured_f1(cm: ConfusionMatrix) -> float:
     "F1 at the floors' grain."
     return round(cm.f1(), 4)
-
-
-def regressed(f1: float, floor: float) -> bool:
-    "Below the floor by more than measurement noise."
-    return f1 < floor - EPSILON
 
 
 def load_baseline(path: str | None = None) -> dict[str, Any]:
@@ -94,8 +89,19 @@ def corpus_pins(evaldata: dict[str, dict[str, Any]], docs: dict[str, tuple[str, 
     }
 
 
-def score(evaldata: dict[str, dict[str, Any]], docs: dict[str, tuple[str, bytes]]) -> dict[str, ConfusionMatrix]:
+def language_groups(evaldata: dict[str, dict[str, Any]]) -> dict[str, str]:
+    "Report group per URL: its language, or 'other' if the language has too few pages for a stable F1."
+    pages = Counter(item["lang"] for item in evaldata.values())
+    return {url: item["lang"] if pages[item["lang"]] >= MIN_LANG_PAGES else "other" for url, item in evaldata.items()}
+
+
+def score(
+    evaldata: dict[str, dict[str, Any]], docs: dict[str, tuple[str, bytes]]
+) -> tuple[dict[str, ConfusionMatrix], dict[str, dict[str, ConfusionMatrix]]]:
+    "Matrices per runner, for the whole corpus and per language group."
     matrices = {name: ConfusionMatrix() for name in RUNNERS}
+    by_lang: defaultdict[str, dict[str, ConfusionMatrix]] = defaultdict(lambda: {n: ConfusionMatrix() for n in RUNNERS})
+    groups = language_groups(evaldata)
     reported: set[str] = set()  # runners whose first exception was printed
     for url, item in evaldata.items():
         relpath, htmlbinary = docs[url]
@@ -104,18 +110,30 @@ def score(evaldata: dict[str, dict[str, Any]], docs: dict[str, tuple[str, bytes]
             if err is not None:
                 report_first_error(reported, name, relpath, err)
             matrices[name].add(counts)
-    return matrices
+            by_lang[groups[url]][name].add(counts)
+    return matrices, dict(by_lang)
+
+
+def language_report(evaldata: dict[str, dict[str, Any]], by_lang: dict[str, dict[str, ConfusionMatrix]]) -> list[str]:
+    "One line per language group, largest first and 'other' last."
+    pages = Counter(language_groups(evaldata).values())
+    order = sorted(by_lang, key=lambda lang: (lang == "other", -pages[lang], lang))
+    lines = [f"per language, report only ({' / '.join(RUNNERS)}):"]
+    for lang in order:
+        f1s = " / ".join(f"{measured_f1(cm):.4f}" for cm in by_lang[lang].values())
+        lines.append(f"{lang:>9}: {f1s} ({pages[lang]} pages)")
+    return lines
 
 
 def meta_values(field: str, value: Any) -> list[str]:
-    "Comparable form: case- and whitespace-insensitive, authors and lists as sorted items."
+    "Comparable form: canonical, case- and whitespace-insensitive, authors and lists as sorted items."
     if not value:
         return []
     if field == "author":
         value = AUTHOR_SPLIT.split("; ".join(value) if isinstance(value, list) else value)
     elif not isinstance(value, list):
         value = [value]
-    return sorted(item for item in (norm(v).casefold() for v in value) if item)
+    return sorted(item for item in (norm(canonical(v)).casefold() for v in value) if item)
 
 
 def meta_scores(evaldata: dict[str, dict[str, Any]], docs: dict[str, tuple[str, bytes]]) -> dict[str, float]:
@@ -146,7 +164,7 @@ def repin_meta(measured: dict[str, float], allow_regression: bool = False) -> in
     drops = [
         f"meta {name}: {measured[name]:.4f} vs floor {floors[name]:.4f}"
         for name in measured
-        if name in floors and regressed(measured[name], floors[name])
+        if name in floors and measured[name] < floors[name]
     ]
     if drops and not allow_regression:
         print("\n".join(["refusing to lower a metadata floor:", *drops]))
@@ -168,7 +186,7 @@ def repin(
     drops = [
         f"{name}: F1={f1:.4f} vs floor {floors[name]:.4f} ({f1 - floors[name]:+.4f})"
         for name, f1 in measured.items()
-        if name in floors and regressed(f1, floors[name])
+        if name in floors and f1 < floors[name]
     ]
 
     baseline.update(pins)
@@ -194,7 +212,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     evaldata = load_evaldata(HERE)
-    validate(evaldata)
+    validate(evaldata, require_lang=True)
     baseline = load_baseline()
 
     docs = read_corpus(HERE, evaldata)
@@ -208,7 +226,7 @@ def main(argv: list[str]) -> int:
         if set(META_FIELDS) != set(meta_floors):
             sys.exit("metadata fields and pinned floors disagree — re-pin:\n    python tests/eval_gate.py --update")
 
-    matrices = score(evaldata, docs)
+    matrices, by_lang = score(evaldata, docs)
     meta = meta_scores(evaldata, docs)
     if args.update:
         code = repin(baseline, matrices, pins, allow_regression=args.allow_regression)
@@ -217,11 +235,12 @@ def main(argv: list[str]) -> int:
     regression = False
     for name, cm in matrices.items():
         f1, floor = measured_f1(cm), baseline["floors"][name]
-        regression = regression or regressed(f1, floor)
+        regression = regression or f1 < floor
         print(f"{name:>9}: F1={f1:.4f} (floor {floor:.4f})")
     for field, value in meta.items():
-        regression = regression or regressed(value, meta_floors[field])
+        regression = regression or value < meta_floors[field]
         print(f"{field:>10}: {value:.4f} (floor {meta_floors[field]:.4f})")
+    print("\n".join(language_report(evaldata, by_lang)))
     return int(regression)
 
 

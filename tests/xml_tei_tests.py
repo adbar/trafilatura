@@ -198,14 +198,14 @@ def test_unwanted_siblings_of_div_removed():
     )
     cleaned = check_tei(xml_doc, "fake_url")
     result_str = tostring(cleaned.find(".//body"), encoding="unicode")
-    expected_str = "<body><div><div><p>text1</p></div><div><list/></div></div></body>"
+    expected_str = "<body><div><div><p>text1</p></div><div><list/><p>text2</p></div></div></body>"
     assert result_str == expected_str
     xml_doc = fromstring(
         "<TEI><text><body><div><div><p>text1</p></div><ul><li>text2</li></ul><list/></div></body></text></TEI>"
     )
     cleaned = check_tei(xml_doc, "fake_url")
     result_str = tostring(cleaned.find(".//body"), encoding="unicode")
-    expected_str = "<body><div><div><p>text1</p></div><div><list/></div></div></body>"
+    expected_str = "<body><div><div><p>text1 text2</p></div><div><list/></div></div></body>"
     assert result_str == expected_str
     xml_str = "<TEI><text><body><div><p/><div/></div></body></text></TEI>"
     result = tostring(check_tei(fromstring(xml_str), "fake_url"), encoding="unicode")
@@ -543,4 +543,18 @@ def test_graphic_src_converted_to_url():
     </article></body></html>"""
     result = extract(htmlstring, output_format="xmltei", include_images=True)
     assert '<graphic url="https://example.org/chart.png"/>' in result
+    assert validate_tei(fromstring(result.encode()))
+
+
+def test_space_before_inline_element_in_head():
+    "A heading turned into <ab> keeps the space between its text and an inline child."
+    htmlstring = """<html><body><article>
+    <h2>The <em>best</em> option</h2>
+    <p>A first paragraph that is long enough to be kept as the main text of the article.</p>
+    <h2>Read the <a href="https://example.org/guide">guide</a></h2>
+    <p>A second paragraph that is long enough to be kept as the main text of the article.</p>
+    </article></body></html>"""
+    result = extract(htmlstring, output_format="xmltei", include_formatting=True, include_links=True)
+    assert '<ab rend="h2" type="header">The <hi rend="#i">best</hi> option</ab>' in result
+    assert '<ab rend="h2" type="header">Read the <ref target="https://example.org/guide">guide</ref></ab>' in result
     assert validate_tei(fromstring(result.encode()))
