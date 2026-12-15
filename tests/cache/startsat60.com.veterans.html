@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+	<meta charset="utf-8">
+	<!-- Prime the GPT command queue before gpt.js (and before GTM/any injected ad script) so
+	     early callers such as in-content ad insertion queue via googletag.cmd instead of
+	     throwing "googletag is not defined". Must stay first in <head> and ungated by env. -->
+	<script data-cfasync="false">window.googletag = window.googletag || { cmd: [] };</script>
+	<link rel="dns-prefetch" href="//fastlane.rubiconproject.com/">
+	<script data-cfasync="false" async src="//securepubads.g.doubleclick.net/tag/js/gpt.js"></script>
+	<script data-cfasync="false" async src="//js-sec.indexww.com/ht/p/187397-274207220154922.js"></script>
+	<!-- Universal Analytics (UA-35387715-1) removed: Google sunset UA in July 2023, so analytics.js loaded and fired on every pageview for no benefit. GA4 (G-56FH2H3RJT) below is the active property. -->
+
+<!-- Google Tag Manager -->
+<script data-cfasync="false">
+  (function(w, d, s, l, i) {
+    w[l] = w[l] || [];
+    w[l].push({
+      'gtm.start': new Date().getTime(),
+      event: 'gtm.js'
+    });
+    var f = d.getElementsByTagName(s)[0],
+      j = d.createElement(s),
+      dl = l != 'dataLayer' ? '&l=' + l : '';
+    j.async = true;
+    j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+    f.parentNode.insertBefore(j, f);
+  })(window, document, 'script', 'dataLayer', 'GTM-5HTFWP');
+</script>
+<!-- End Google Tag Manager -->
+
+<!-- Global Analytics site tag (gtag.js) - GA4: G-56FH2H3RJT -->
+<script data-cfasync="false" src="https://www.googletagmanager.com/gtag/js?id=G-56FH2H3RJT"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  let userDataObject = undefined;
+  try {
+    console.log('Raw cookies:', { authCookie: '', cookie: 'eyJpc19yZXR1cm5pbmciOmZhbHNlLCJhbm9ueW1vdXNfdXVpZCI6IjBlMTVhZTk4LWE1Y2UtNGQ3NC1iOTRkLTRiZTAiLCJ2ZXJzaW9uIjoxLCJhdXRoX3N0YXR1cyI6ImFub255bW91cyIsImxhc3Rfc2VlbiI6MTc5NzM3NTk4Nn0=' });
+    const decodedJsonString = atob(decodeURIComponent('eyJpc19yZXR1cm5pbmciOmZhbHNlLCJhbm9ueW1vdXNfdXVpZCI6IjBlMTVhZTk4LWE1Y2UtNGQ3NC1iOTRkLTRiZTAiLCJ2ZXJzaW9uIjoxLCJhdXRoX3N0YXR1cyI6ImFub255bW91cyIsImxhc3Rfc2VlbiI6MTc5NzM3NTk4Nn0='));
+    userDataObject = JSON.parse(decodedJsonString);
+    const authCookie = ''; // auth cookie for GTM
+    let authCookieParsed = '' ? JSON.parse(decodeURIComponent(atob(authCookie.split('.')[1]))) : {};
+    // console.log('Decoded cookie:', { userDataObject, decodedJsonString, authCookieParsed });
+    window.sas_tracking_cookie_set = true;
+  } catch (error) {
+    console.info('Error processing session cookie, probably waiting on next page load.', {
+      error
+    });
+  };
+
+  const user_properties = userDataObject ? {
+    anonymous_uuid: userDataObject?.anonymous_uuid || 'unknown',
+    auth_status: userDataObject?.auth_status || 'anonymous',
+    is_returning: userDataObject?.is_returning || false,
+  } : undefined;
+
+  console.log('Analytics:', { user_properties, });
+
+  function gtag() { dataLayer.push(arguments); };
+  gtag('js', new Date());
+  // page_title set explicitly from PHP (SA60-1461) so the page_view no longer
+  // records "(not set)" when the <title> is streamed after this tag.
+  const ga_page_title = "A little Christmas magic for 550 Aussie veterans - Starts at 60";
+  if (user_properties) {
+    gtag('config', 'G-56FH2H3RJT', {
+      user_properties,
+      page_title: ga_page_title,
+    });
+  } else {
+    gtag('config', 'G-56FH2H3RJT', {
+      page_title: ga_page_title,
+    });
+  }
+</script>
+<!-- End GA4 -->
+
+<!-- Taboola Implementation -->
+<script type="text/javascript">
+  window._taboola = window._taboola || [];
+  _taboola.push({
+    article: 'auto'
+  });
+  ! function(e, f, u, i) {
+    if (!document.getElementById(i)) {
+      e.setAttribute('data-cfasync', 'false');
+      e.async = 1;
+      e.src = u;
+      e.id = i;
+      f.parentNode.insertBefore(e, f);
+    }
+  }(document.createElement('script'),
+    document.getElementsByTagName('script')[0],
+    '//cdn.taboola.com/libtrc/startsat60/loader.js',
+    'tb_loader_script');
+  if (window.performance && typeof window.performance.mark == 'function') {
+    window.performance.mark('tbl_ic');
+  }
+</script>
+	<!-- //Connect Container: startsat60 - licensing tag-->
+	<script src="//get.s-onetag.com/d920343a-5316-4adc-a257-9e9500a60bd5/tag.min.js" async defer></script>
+	<link rel="apple-touch-icon" sizes="57x57" href="/apple-touch-icon-57x57.png">
+	<link rel="apple-touch-icon" sizes="60x60" href="/apple-touch-icon-60x60.png">
+	<link rel="apple-touch-icon" sizes="72x72" href="/apple-touch-icon-72x72.png">
+	<link rel="apple-touch-icon" sizes="76x76" href="/apple-touch-icon-76x76.png">
+	<link rel="apple-touch-icon" sizes="114x114" href="/apple-touch-icon-114x114.png">
+	<link rel="apple-touch-icon" sizes="120x120" href="/apple-touch-icon-120x120.png">
+	<link rel="apple-touch-icon" sizes="144x144" href="/apple-touch-icon-144x144.png">
+	<link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon-152x152.png">
+	<link rel="apple-touch-icon-precomposed" href="/apple-touch-precomposed.png">
+	<link rel="icon" type="image/png" href="https://startsat60.com/app/themes/startsat60v7/favicons/favicon-32x32.png" sizes="32x32">
+	<link rel="icon" type="image/png" href="https://startsat60.com/app/themes/startsat60v7/favicons/android-chrome-192x192.png" sizes="192x192">
+	<link rel="icon" type="image/png" href="https://startsat60.com/app/themes/startsat60v7/favicons/favicon-96x96.png" sizes="96x96">
+	<link rel="icon" type="image/png" href="https://startsat60.com/app/themes/startsat60v7/favicons/favicon-16x16.png" sizes="16x16">
+	<link rel="manifest" href="https://startsat60.com/app/themes/startsat60v7/favicons/manifest.webmanifest">
+	<meta name="apple-mobile-web-app-title" content="Starts at 60">
+	<meta name="application-name" content="Starts at 60">
+	<meta name="msapplication-TileColor" content="#651FFF">
+	<meta name="msapplication-TileImage" content="https://startsat60.com/app/themes/startsat60v7/favicons/mstile-144x144.png">
+	<meta name="theme-color" content="#651fff">
+	<meta name="mobile-web-app-capable" content="yes">
+	<link rel="shortcut icon" sizes="16x16" href="https://startsat60.com/app/themes/startsat60v7/favicons/favicon-16x16.png">
+	<link rel="shortcut icon" sizes="196x196" href="https://startsat60.com/app/themes/startsat60v7/favicons/android-chrome-192x192.png">
+	<!-- Always force latest IE rendering engine or request Chrome Frame -->
+	<meta content="IE=edge,chrome=1" http-equiv="X-UA-Compatible">
+	<!-- tag used for Facebook Instant Articles -->
+	<meta property="fb:pages" content="168468997266730, 478381098862584" />
+	<!-- Use title if it's in the page YAML frontmatter -->
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2, user-scalable=yes">
+	<meta name="fo-verify" content="47a8c372-540f-4bbf-9b44-bc7f322a54d5">
+		
+    <title data-react-helmet="true">A little Christmas magic for 550 Aussie veterans - Starts at 60</title>
+    <meta data-react-helmet="true" name="robots" content="noodp,noydir"/><meta data-react-helmet="true" name="keywords" content="News"/><meta data-react-helmet="true" property="og:title" content="A little Christmas magic for 550 Aussie veterans"/><meta data-react-helmet="true" name="twitter:title" content="A little Christmas magic for 550 Aussie veterans"/><meta data-react-helmet="true" name="description" content="An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative..."/><meta data-react-helmet="true" property="og:description" content="An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative..."/><meta data-react-helmet="true" name="twitter:description" content="An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative..."/><meta data-react-helmet="true" property="fb:app_id" content="552529641544731"/><meta data-react-helmet="true" property="og:site_name" content="Starts at 60"/><meta data-react-helmet="true" property="og:image" content="https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg"/><meta data-react-helmet="true" property="og:image:url" content="https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg"/><meta data-react-helmet="true" property="og:image:secure_url" content="https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg"/><meta data-react-helmet="true" name="twitter:image" content="https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg"/><meta data-react-helmet="true" name="twitter:image:width" content="770"/><meta data-react-helmet="true" name="twitter:image:height" content="405"/><meta data-react-helmet="true" property="og:url" content="https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans"/><meta data-react-helmet="true" property="og:type" content="article"/><meta data-react-helmet="true" property="og:locale" content="en_US"/><meta data-react-helmet="true" property="og:updated_time" content="2026-12-15T08:59:47+10:00"/><meta data-react-helmet="true" property="article:publisher" content="https://www.facebook.com/startsat60/"/><meta data-react-helmet="true" property="article:author" content="https://www.facebook.com/startsat60/"/><meta data-react-helmet="true" property="article:published_time" content="2026-12-15T08:59:47+10:00"/><meta data-react-helmet="true" property="article:modified_time" content="2026-12-15T08:59:47+10:00"/><meta data-react-helmet="true" name="twitter:card" content="summary_large_image"/><meta data-react-helmet="true" name="twitter:site" content="@Startsatsixty"/>
+    <link data-react-helmet="true" rel="canonical" href="https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans"/><link data-react-helmet="true" rel="amphtml" href="https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans/amp"/>
+    <style data-emotion-css="1d12pwz 1632eew 11ocgag 1x8df5d 1b80wxc gppbgy qkfhcu 1eg2hym ei4482 q7gmuv 4vl3gu 1datcrq okec0h yb9eso bykvrv 1w9jkyu fiscsb f24fnv 1s200m2 xead2f 993fs5 1ezt5pr 87tws ygg8o0 6owlhx xv7zdx mwagbb 1d8ke06 1sj1jgb c7fqci 1s9pscz nbo9jy 5gayrl 1sjivx6 10893d0 rn3kmx 120n41a 1usptnf n45syi fzszu9">.css-1d12pwz{display:inline;width:1px;height:1px;position:absolute;}.css-1632eew{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;background-color:#ffffff;color:#263238;font-family:'Poppins',Arial;padding:21px 0 55px;}.css-11ocgag{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:1160px;width:100%;}@media screen and (max-width:1159px){.css-11ocgag{max-width:100% !important;width:100% !important;}}.css-1x8df5d{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:static;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;margin-left:-13px;margin-right:-13px;border-radius:0 !important;background-color:transparent !important;}.css-1x8df5d > div{padding:0 !important;}@media screen and (min-width:576px){.css-1x8df5d{margin-left:0;margin-right:0;border-radius:5px;}}.css-1b80wxc{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;padding-left:13px;padding-right:13px;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}.css-1b80wxc > * + *{margin-top:34px;}@media screen and (max-width:1159px){.css-1b80wxc{max-width:100% !important;width:100% !important;}}.css-gppbgy{-webkit-text-decoration:none !important;text-decoration:none !important;}.css-gppbgy:hover{-webkit-text-decoration:underline !important;text-decoration:underline !important;color:#651fff !important;}.css-qkfhcu{margin-bottom:-13px;}.css-1eg2hym{display:inline-block;margin-right:13px;margin-bottom:13px;padding:5px;background-color:#f4f5f6;color:#651fff;border-radius:5px;font-size:0.875rem;font-weight:700;-webkit-text-decoration:none;text-decoration:none;}.css-1eg2hym:hover{-webkit-text-decoration:underline;text-decoration:underline;}.css-ei4482{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:row;-ms-flex-direction:row;flex-direction:row;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;-ms-flex-pack:justify;justify-content:space-between;}.css-ei4482 > *{width:auto!important;}.css-q7gmuv > *{margin-top:21px;}.css-q7gmuv > *:first-child{margin-top:0;}@media screen and (min-width:576px){.css-q7gmuv{-webkit-align-items:flex-start;-webkit-box-align:flex-start;-ms-flex-align:flex-start;align-items:flex-start;-webkit-box-pack:justify;-webkit-justify-content:space-between;-ms-flex-pack:justify;justify-content:space-between;}.css-q7gmuv > *{margin-left:21px;margin-top:0;}.css-q7gmuv > *:first-child{margin-left:0;}}.css-4vl3gu{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:1160px;width:100%;}.css-4vl3gu > * + *{margin-top:21px;}@media screen and (max-width:1159px){.css-4vl3gu{max-width:100% !important;width:100% !important;}}.css-1datcrq{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:100%;width:1160px;}.css-1datcrq > * + *{margin-top:34px;}@media screen and (max-width:1159px){.css-1datcrq{max-width:100% !important;width:1160px;}}.css-okec0h{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:row;-ms-flex-direction:row;flex-direction:row;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:1160px;width:100%;}.css-okec0h > * + *{margin-left:34px;}@media screen and (max-width:1159px){.css-okec0h{max-width:100% !important;width:100% !important;}}.css-yb9eso{-webkit-flex:auto;-ms-flex:auto;flex:auto;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:820px;width:100%;}.css-yb9eso > * + *{margin-top:55px;}@media screen and (max-width:1159px){.css-yb9eso{max-width:100% !important;width:100% !important;}}.css-bykvrv{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}.css-bykvrv > * + *{margin-top:21px;}@media screen and (max-width:1159px){.css-bykvrv{max-width:100% !important;width:100% !important;}}.css-1w9jkyu{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}.css-1w9jkyu > * + *{margin-top:13px;}@media screen and (max-width:1159px){.css-1w9jkyu{max-width:100% !important;width:100% !important;}}.css-fiscsb{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}.css-fiscsb > * + *{margin-top:3px;}@media screen and (max-width:1159px){.css-fiscsb{max-width:100% !important;width:100% !important;}}.css-f24fnv{color:#651fff;font-size:1rem;font-family:'Poppins',Arial;font-weight:400;line-height:1.375rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-f24fnv > *{margin-bottom:0;}.css-f24fnv h1{font-size:2.5rem;font-weight:700;line-height:3rem;}@media screen and (max-width:575px){.css-f24fnv h1{font-size:1.75rem;line-height:2.25rem;}}.css-f24fnv h2{font-size:1.75rem;font-weight:700;line-height:2.25rem;}@media screen and (max-width:575px){.css-f24fnv h2{font-size:1.3125rem;line-height:1.75rem;}}.css-f24fnv h3{font-size:1.3125rem;font-weight:700;line-height:1.75rem;}@media screen and (max-width:575px){.css-f24fnv h3{font-size:1.125rem;line-height:1.5rem;}}.css-f24fnv h4{font-size:1.125rem;line-height:1.5rem;font-weight:400;}.css-f24fnv h5{font-size:1rem;line-height:1.375rem;font-weight:400;}.css-f24fnv h6{font-size:0.875rem;line-height:1.25rem;font-weight:400;}.css-f24fnv h1,.css-f24fnv h2,.css-f24fnv h3,.css-f24fnv h4,.css-f24fnv h5,.css-f24fnv h6{margin-bottom:8px;}.css-f24fnv h1:last-child,.css-f24fnv h2:last-child,.css-f24fnv h3:last-child,.css-f24fnv h4:last-child,.css-f24fnv h5:last-child,.css-f24fnv h6:last-child{margin-bottom:0;}.css-f24fnv img{width:100%;height:auto;}.css-f24fnv a{cursor:pointer;-webkit-text-decoration:underline;text-decoration:underline;color:#651fff;-webkit-transition:all 150ms linear;transition:all 150ms linear;}.css-f24fnv a:hover{color:#ffb0e6;}.css-f24fnv small{font-size:0.875rem;line-height:1.25rem;}.css-f24fnv strong{font-weight:700;}.css-f24fnv p{margin-bottom:21px;}.css-f24fnv p:last-child{margin-bottom:0;}.css-f24fnv blockquote{font-weight:400;font-style:italic;font-size:1rem;line-height:1.375rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;margin:0 0 21px 0;}.css-f24fnv hr{height:3px;background-color:#c3c4c6;width:100%;margin-top:34px;margin-bottom:34px;}.css-f24fnv iframe{max-width:100%;}.css-f24fnv iframe + *{margin-top:21px;}.css-f24fnv twitterwidget + *{margin-top:21px;}.css-f24fnv figure{margin:0 0 21px;max-width:100%;}.css-f24fnv figure img{margin:0;}.css-f24fnv figcaption{margin-top:8px;color:#263238;font-size:0.875rem;line-height:1.25rem;font-weight:400;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-f24fnv td{border:1px solid #f4f5f6;padding:5px 8px;}.css-1s200m2{color:#263238;font-size:1rem;font-family:'Poppins',Arial;font-weight:400;line-height:1.375rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-1s200m2 > *{margin-bottom:0;}.css-1s200m2 h1{font-size:2.5rem;font-weight:700;line-height:3rem;}@media screen and (max-width:575px){.css-1s200m2 h1{font-size:1.75rem;line-height:2.25rem;}}.css-1s200m2 h2{font-size:1.75rem;font-weight:700;line-height:2.25rem;}@media screen and (max-width:575px){.css-1s200m2 h2{font-size:1.3125rem;line-height:1.75rem;}}.css-1s200m2 h3{font-size:1.3125rem;font-weight:700;line-height:1.75rem;}@media screen and (max-width:575px){.css-1s200m2 h3{font-size:1.125rem;line-height:1.5rem;}}.css-1s200m2 h4{font-size:1.125rem;line-height:1.5rem;font-weight:400;}.css-1s200m2 h5{font-size:1rem;line-height:1.375rem;font-weight:400;}.css-1s200m2 h6{font-size:0.875rem;line-height:1.25rem;font-weight:400;}.css-1s200m2 h1,.css-1s200m2 h2,.css-1s200m2 h3,.css-1s200m2 h4,.css-1s200m2 h5,.css-1s200m2 h6{margin-bottom:8px;}.css-1s200m2 h1:last-child,.css-1s200m2 h2:last-child,.css-1s200m2 h3:last-child,.css-1s200m2 h4:last-child,.css-1s200m2 h5:last-child,.css-1s200m2 h6:last-child{margin-bottom:0;}.css-1s200m2 img{width:100%;height:auto;}.css-1s200m2 a{cursor:pointer;-webkit-text-decoration:underline;text-decoration:underline;color:#651fff;-webkit-transition:all 150ms linear;transition:all 150ms linear;}.css-1s200m2 a:hover{color:#ffb0e6;}.css-1s200m2 small{font-size:0.875rem;line-height:1.25rem;}.css-1s200m2 strong{font-weight:700;}.css-1s200m2 p{margin-bottom:21px;}.css-1s200m2 p:last-child{margin-bottom:0;}.css-1s200m2 blockquote{font-weight:400;font-style:italic;font-size:1rem;line-height:1.375rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;margin:0 0 21px 0;}.css-1s200m2 hr{height:3px;background-color:#c3c4c6;width:100%;margin-top:34px;margin-bottom:34px;}.css-1s200m2 iframe{max-width:100%;}.css-1s200m2 iframe + *{margin-top:21px;}.css-1s200m2 twitterwidget + *{margin-top:21px;}.css-1s200m2 figure{margin:0 0 21px;max-width:100%;}.css-1s200m2 figure img{margin:0;}.css-1s200m2 figcaption{margin-top:8px;color:#263238;font-size:0.875rem;line-height:1.25rem;font-weight:400;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-1s200m2 td{border:1px solid #f4f5f6;padding:5px 8px;}.css-xead2f{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:row;-ms-flex-direction:row;flex-direction:row;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;}.css-xead2f > *{margin-left:13px;margin-top:0;}.css-xead2f > *:first-child{margin-left:0;}.css-993fs5{display:inherit;background-color:#ffffff;border-style:solid;border-width:2px;border-color:#c3c4c6;}.css-1ezt5pr{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;margin:8px 0 8px 8px;-webkit-text-decoration:none!important;text-decoration:none!important;cursor:pointer;}.css-87tws{box-sizing:content-box;width:24px;height:24px;}.css-ygg8o0{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:row;-ms-flex-direction:row;flex-direction:row;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:100%;width:auto!important;}@media screen and (max-width:1159px){.css-ygg8o0{max-width:100% !important;width:auto!important;}}.css-6owlhx{margin-left:-13px;margin-right:-13px;padding-left:13px;padding-right:13px;border:none;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:row;-ms-flex-direction:row;flex-direction:row;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:100%;width:auto!important;}@media screen and (min-width:576px){.css-6owlhx{margin-left:0;margin-right:0;padding-left:0;padding-right:0;}}@media screen and (max-width:1159px){.css-6owlhx{max-width:100% !important;width:auto!important;}}.css-xv7zdx{position:relative;padding-bottom:56.25%;overflow-y:hidden;}.css-mwagbb{padding:8px 0;color:#263238;font-size:0.875rem;font-family:Poppins,serif;line-heights:1.25rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-mwagbb > a{-webkit-text-decoration:underline;text-decoration:underline;}.css-1d8ke06{position:absolute;top:0;width:100%;border-radius:5px;background-color:#c3c4c6;display:inherit;}.css-1sj1jgb{color:#263238;font-size:1.125rem;font-family:Poppins,serif;font-weight:400;line-height:1.5rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-1sj1jgb > *{margin-bottom:0;}.css-1sj1jgb h1{font-size:2.5rem;font-weight:700;line-height:3rem;}@media screen and (max-width:575px){.css-1sj1jgb h1{font-size:1.75rem;line-height:2.25rem;}}.css-1sj1jgb h2{font-size:1.75rem;font-weight:700;line-height:2.25rem;}@media screen and (max-width:575px){.css-1sj1jgb h2{font-size:1.3125rem;line-height:1.75rem;}}.css-1sj1jgb h3{font-size:1.3125rem;font-weight:700;line-height:1.75rem;}@media screen and (max-width:575px){.css-1sj1jgb h3{font-size:1.125rem;line-height:1.5rem;}}.css-1sj1jgb h4{font-size:1.125rem;line-height:1.5rem;font-weight:400;}.css-1sj1jgb h5{font-size:1rem;line-height:1.375rem;font-weight:400;}.css-1sj1jgb h6{font-size:0.875rem;line-height:1.25rem;font-weight:400;}.css-1sj1jgb h1,.css-1sj1jgb h2,.css-1sj1jgb h3,.css-1sj1jgb h4,.css-1sj1jgb h5,.css-1sj1jgb h6{margin-bottom:8px;}.css-1sj1jgb h1:last-child,.css-1sj1jgb h2:last-child,.css-1sj1jgb h3:last-child,.css-1sj1jgb h4:last-child,.css-1sj1jgb h5:last-child,.css-1sj1jgb h6:last-child{margin-bottom:0;}.css-1sj1jgb img{width:100%;height:auto;}.css-1sj1jgb a{cursor:pointer;-webkit-text-decoration:underline;text-decoration:underline;color:#651fff;-webkit-transition:all 150ms linear;transition:all 150ms linear;}.css-1sj1jgb a:hover{color:#ffb0e6;}.css-1sj1jgb small{font-size:0.875rem;line-height:1.25rem;}.css-1sj1jgb strong{font-weight:700;}.css-1sj1jgb p{margin-bottom:21px;}.css-1sj1jgb p:last-child{margin-bottom:0;}.css-1sj1jgb blockquote{font-weight:400;font-style:italic;font-size:1rem;line-height:1.375rem;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;margin:0 0 21px 0;}.css-1sj1jgb hr{height:3px;background-color:#c3c4c6;width:100%;margin-top:34px;margin-bottom:34px;}.css-1sj1jgb iframe{max-width:100%;}.css-1sj1jgb iframe + *{margin-top:21px;}.css-1sj1jgb twitterwidget + *{margin-top:21px;}.css-1sj1jgb figure{margin:0 0 21px;max-width:100%;}.css-1sj1jgb figure img{margin:0;}.css-1sj1jgb figcaption{margin-top:8px;color:#263238;font-size:0.875rem;line-height:1.25rem;font-weight:400;-webkit-letter-spacing:0.00625rem;-moz-letter-spacing:0.00625rem;-ms-letter-spacing:0.00625rem;letter-spacing:0.00625rem;}.css-1sj1jgb td{border:1px solid #f4f5f6;padding:5px 8px;}.css-c7fqci{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:100%;width:340px;}@media screen and (max-width:991px){.css-c7fqci{display:none !important;}}@media screen and (max-width:1159px){.css-c7fqci{max-width:100% !important;width:340px;}}.css-1s9pscz{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:flex-end;-webkit-box-align:flex-end;-ms-flex-align:flex-end;align-items:flex-end;position:-webkit-sticky;position:sticky;top:0;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;margin-left:-13px;margin-right:-13px;border-radius:0 !important;background-color:transparent !important;}.css-1s9pscz > div{padding:21px 0;}@media screen and (min-width:576px){.css-1s9pscz{margin-left:0;margin-right:0;border-radius:5px;}}.css-nbo9jy{composes:$standardArticleContentWrap;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}.css-nbo9jy > * + *{margin-top:21px;}@media screen and (max-width:1159px){.css-nbo9jy{max-width:100% !important;width:100% !important;}}.css-5gayrl{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:row;-ms-flex-direction:row;flex-direction:row;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}.css-5gayrl > * + *{margin-left:34px;}@media screen and (max-width:1159px){.css-5gayrl{max-width:100% !important;width:100% !important;}}.css-1sjivx6{-webkit-flex:auto;-ms-flex:auto;flex:auto;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:100%;width:100%;}.css-1sjivx6 > * + *{margin-top:34px;}@media screen and (max-width:1159px){.css-1sjivx6{max-width:100% !important;width:100%;}}.css-10893d0{position:fixed;bottom:0;left:0;margin:0;width:100vw;overflow:unset;height:50px;opacity:1;-webkit-transition:all 150ms ease;transition:all 150ms ease;box-shadow:0 -3px 8px rgba(0,0,0,0.1);z-index:1000;background:rgba(255,255,255,0.5);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:100%;width:100%;}@media screen and (min-width:768px){.css-10893d0{height:90px;}}@media screen and (max-width:1159px){.css-10893d0{max-width:100% !important;width:100% !important;}}.css-rn3kmx{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:static;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;margin-left:-13px;margin-right:-13px;border-radius:0 !important;background-color:#f4f5f6b3 !important;height:100%;}.css-rn3kmx > div{padding:0 !important;}@media screen and (min-width:576px){.css-rn3kmx{margin-left:0;margin-right:0;border-radius:5px;}}.css-120n41a{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:stretch;-webkit-box-align:stretch;-ms-flex-align:stretch;align-items:stretch;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:1160px;width:100%;}.css-120n41a > * + *{margin-top:55px;}@media screen and (max-width:1159px){.css-120n41a{max-width:100% !important;width:100% !important;}}.css-1usptnf{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;width:100%;}@media screen and (max-width:1159px){.css-1usptnf{max-width:100% !important;width:100% !important;}}.css-n45syi{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;padding-left:34px;padding-right:34px;padding-top:34px;-webkit-box-pack:start;-webkit-justify-content:flex-start;-ms-flex-pack:start;justify-content:flex-start;max-width:1160px;width:100%;}.css-n45syi > * + *{margin-top:34px;}@media screen and (max-width:1159px){.css-n45syi{max-width:100% !important;width:100% !important;}}.css-fzszu9{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:static;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;margin-left:-13px;margin-right:-13px;border-radius:0 !important;background-color:#f4f5f6b3 !important;padding:13px;border-radius:12px;width:100%;margin-top:0 !important;margin:0 0 21px 0;}.css-fzszu9 > div{padding:21px 0;}@media screen and (min-width:576px){.css-fzszu9{margin-left:0;margin-right:0;border-radius:5px;}}@media screen and (max-width:575px){.css-fzszu9{margin-left:-13px !important;margin-right:-13px !important;}}</style>
+  			
+	<meta name="instaread-version" content="4.5.7" data-partner="startsat60">
+<link rel='dns-prefetch' href='//cdn.jsdelivr.net' />
+<link rel="alternate" type="application/rss+xml" title="Starts at 60 &raquo; A little Christmas magic for 550 Aussie veterans Comments Feed" href="https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans/feed" />
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://startsat60.com/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fstartsat60.com%2Fmedia%2Fnews%2Fa-little-christmas-magic-for-550-aussie-veterans" />
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://startsat60.com/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fstartsat60.com%2Fmedia%2Fnews%2Fa-little-christmas-magic-for-550-aussie-veterans&#038;format=xml" />
+<style id='wp-img-auto-sizes-contain-inline-css' type='text/css'>
+img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
+/*# sourceURL=wp-img-auto-sizes-contain-inline-css */
+</style>
+<style id='classic-theme-styles-inline-css' type='text/css'>
+/*! This file is auto-generated */
+.wp-block-button__link{color:#fff;background-color:#32373c;border-radius:9999px;box-shadow:none;text-decoration:none;padding:calc(.667em + 2px) calc(1.333em + 2px);font-size:1.125em}.wp-block-file__button{background:#32373c;color:#fff;text-decoration:none}
+/*# sourceURL=/wp-includes/css/classic-themes.min.css */
+</style>
+<style id='global-styles-inline-css' type='text/css'>
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgb(255, 255, 255), 6px 6px rgb(0, 0, 0);--wp--preset--shadow--crisp: 6px 6px 0px rgb(0, 0, 0);}:where(.is-layout-flex){gap: 0.5em;}:where(.is-layout-grid){gap: 0.5em;}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}:where(.wp-block-columns.is-layout-flex){gap: 2em;}:where(.wp-block-columns.is-layout-grid){gap: 2em;}:where(.wp-block-post-template.is-layout-flex){gap: 1.25em;}:where(.wp-block-post-template.is-layout-grid){gap: 1.25em;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}
+/*# sourceURL=global-styles-inline-css */
+</style>
+
+<style id='instaread-local-style-inline-css' type='text/css'>
+@media only screen and (max-width: 646px) {
+    .instaread-player-slot {
+        height: 236px !important;
+        width: 100%;
+    }
+}
+
+@media only screen and (min-width: 647px) {
+    .instaread-player-slot {
+        height: 160px !important;
+    }
+}
+/*# sourceURL=instaread-local-style-inline-css */
+</style>
+<link rel='stylesheet' id='bootstrap-css' href='https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css?ver=4.6.2' type='text/css' media='all' />
+<link rel='stylesheet' id='m60-calculator-css-css' href='https://startsat60.com/app/plugins/money-at-60-reverse-mortgage-calculator/assets/css/calculator.min.css?ver=1.0.0' type='text/css' media='all' />
+<link rel='stylesheet' id='starlord/bootstrap-css' href='https://startsat60.com/app/themes/startsat60v7/assets/static/bootstrap.min.css?ver=4.6.2' type='text/css' media='all' />
+<link rel='stylesheet' id='theme/css-css' href='https://startsat60.com/app/themes/startsat60v7/style.css?ver=1.0' type='text/css' media='all' />
+<link rel='stylesheet' id='starlord/css-css' href='https://startsat60.com/app/themes/startsat60v7/dist/styles/starlord.min.css?v=9a3ca5fa4b986537531707684b6913c0&#038;ver=6.9.10' type='text/css' media='all' />
+<link rel='stylesheet' id='sage/css-css' href='https://startsat60.com/app/themes/startsat60v7/dist/styles/article.min.css?v=9cda200267eee5d3fae524f0ccc191f9' type='text/css' media='all' />
+<link rel='stylesheet' id='sas-comments/css-css' href='https://startsat60.com/app/themes/startsat60v7/dist/styles/comments.min.css?v=7051fc3b8eb21e4a89e869f27c85f437' type='text/css' media='all' />
+<link rel='stylesheet' id='sas-gravityforms/css-css' href='https://startsat60.com/app/themes/startsat60v7/dist/styles/gravity-forms.min.css?v=7f70ff0f851a1cecb06b54fc143fdb6f' type='text/css' media='all' />
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/jquery.min.js?ver=3.7.1" id="jquery-core-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.4.1" id="jquery-migrate-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/ui/core.min.js?ver=1.13.3" id="jquery-ui-core-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/ui/mouse.min.js?ver=1.13.3" id="jquery-ui-mouse-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/ui/sortable.min.js?ver=1.13.3" id="jquery-ui-sortable-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/ui/resizable.min.js?ver=1.13.3" id="jquery-ui-resizable-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/plugins/advanced-custom-fields/assets/build/js/acf.min.js?ver=6.3.9" id="acf-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/dist/dom-ready.min.js?ver=f77871ff7694fffea381" id="wp-dom-ready-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/dist/hooks.min.js?ver=dd5603f07f9220ed27f1" id="wp-hooks-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/dist/i18n.min.js?ver=c26c3dc7bed366793375" id="wp-i18n-js"></script>
+<script type="text/javascript" id="wp-i18n-js-after">
+/* <![CDATA[ */
+wp.i18n.setLocaleData( { 'text direction\u0004ltr': [ 'ltr' ] } );
+//# sourceURL=wp-i18n-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/dist/a11y.min.js?ver=cb460b4676c94bd228ed" id="wp-a11y-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/plugins/advanced-custom-fields/assets/build/js/acf-input.min.js?ver=6.3.9" id="acf-input-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/plugins/advanced-custom-fields/assets/build/js/pro/acf-pro-ui-options-page.min.js?ver=6.3.9" id="acf-pro-ui-options-page-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/ui/draggable.min.js?ver=1.13.3" id="jquery-ui-draggable-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/ui/slider.min.js?ver=1.13.3" id="jquery-ui-slider-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-includes/js/jquery/jquery.ui.touch-punch.js?ver=0.2.2" id="jquery-touch-punch-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-admin/js/iris.min.js?ver=1.0.7" id="iris-js"></script>
+<script type="text/javascript" src="https://startsat60.com/wp/wp-admin/js/color-picker.min.js?ver=6.9.10" id="wp-color-picker-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/plugins/advanced-custom-fields/assets/inc/color-picker-alpha/wp-color-picker-alpha.js?ver=3.0.0" id="acf-color-picker-alpha-js"></script>
+<link rel="https://api.w.org/" href="https://startsat60.com/wp-json/" /><link rel="alternate" title="JSON" type="application/json" href="https://startsat60.com/wp-json/wp/v2/posts/872988" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://startsat60.com/wp/xmlrpc.php?rsd" />
+<meta name="categories_1" content="News" />
+<meta name="keywords" content="News, " />
+
+    <style id="starlord_base_css">
+  body{margin:0;overflow-x:hidden;width:100%;max-width:100vw;}html.starlord_modal_open body{overflow:hidden}*{box-sizing:border-box}table{border-collapse:collapse;border-spacing:0}input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}input{font:inherit}input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}input[type=number]{-moz-appearance:textfield}h1,h2,h3,h4,h5,h6,p{margin:0;}#starlord_container{background:#fff;}.__typeform-embed-mobile-modal-open [data-qa="mobile-modal"]{z-index:999999;}
+</style>
+    <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://fonts.googleapis.com/css?family=Poppins:400,400i,500,500i,700,700i|Material+Icons&display=swap">
+    <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://maxst.icons8.com/vue-static/landings/line-awesome/line-awesome/1.3.0/css/line-awesome.min.css">
+    <script data-cfasync="false" src="//r3-t.trackedlink.net/_dmpt.js"></script>
+    <script type="text/javascript">window._dmSetDomain("startsat60.com,travelat60.com");</script>
+  
+    
+    
+    
+    <style data-emotion-css="xq0brj 1noufqw 14aj951 10cke3n v2b6rs y8bxd3 dobsqu">.css-xq0brj{border:0!important;background-color:#651fff;}.css-1noufqw{position:fixed;top:0;left:100%;width:100%;height:100%;z-index:999999;display:none;}.css-1noufqw.show{display:-webkit-box !important;display:-webkit-flex !important;display:-ms-flexbox !important;display:flex !important;left:0;-webkit-animation:500ms animation-1v41d9h linear;animation:500ms animation-1v41d9h linear;}.css-14aj951{display:none;width:100%;right:100vw;-webkit-align-items:flex-start !important;-webkit-box-align:flex-start !important;-ms-flex-align:flex-start !important;align-items:flex-start !important;-webkit-box-pack:end;-webkit-justify-content:flex-end;-ms-flex-pack:end;justify-content:flex-end;top:0;}.css-14aj951.show{z-index:999999;width:500px;right:0;padding:0;display:-webkit-box !important;display:-webkit-flex !important;display:-ms-flexbox !important;display:flex !important;}@media screen and (max-width:767px){.css-14aj951.show{width:100%;}}.css-14aj951.show > ul,.css-14aj951.show > i{z-index:999999;}.css-14aj951 > i{-webkit-flex:0 0 40px;-ms-flex:0 0 40px;flex:0 0 40px;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:center;-webkit-justify-content:center;-ms-flex-pack:center;justify-content:center;}.css-10cke3n{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;width:100%;-webkit-box-pack:end;-webkit-justify-content:flex-end;-ms-flex-pack:end;justify-content:flex-end;}@media screen and (min-width:992px){.css-10cke3n{display:-webkit-box!important;display:-webkit-flex!important;display:-ms-flexbox!important;display:flex!important;}}.css-v2b6rs{list-style:none;-webkit-flex:0 0 calc(100% - 40px);-ms-flex:0 0 calc(100% - 40px);flex:0 0 calc(100% - 40px);height:100%;background-color:#f8f8f8;padding:0;overflow-y:auto;}.css-v2b6rs > li.nav-item{background-color:#ffffff;width:100%;padding:0;}.css-v2b6rs > li.nav-item > ul{list-style:none;padding:0;}.css-v2b6rs > li.nav-item > ul > li{padding:0.65rem 0 !important;border-bottom:1px solid #c3c4c6;}.css-v2b6rs > li.nav-item > ul > li > a{color:#263238;font-weight:500;padding:0 0 0 1rem;cursor:pointer;}.css-v2b6rs > li.nav-item > ul > li > a:hover{color:#651fff;-webkit-text-decoration:none !important;text-decoration:none !important;}.css-v2b6rs > li.nav-item > ul > li > a:focus,.css-v2b6rs > li.nav-item > ul > li > a:selected{background-color:#c3c4c6;color:#651fff;-webkit-text-decoration:none !important;text-decoration:none !important;}.css-y8bxd3{vertical-align:middle;font-style:normal;display:inline-block;line-height:1;text-transform:none;-webkit-letter-spacing:normal;-moz-letter-spacing:normal;-ms-letter-spacing:normal;letter-spacing:normal;white-space:nowrap;font-size:1rem !important;width:1rem !important;height:1rem !important;fill:currentColor;color:currentColor;-webkit-text-decoration:none;text-decoration:none;-webkit-animation:none;animation:none;-webkit-animation-iteration-count:none;animation-iteration-count:none;}.css-dobsqu{vertical-align:middle;font-style:normal;display:inline-block;line-height:1;text-transform:none;-webkit-letter-spacing:normal;-moz-letter-spacing:normal;-ms-letter-spacing:normal;letter-spacing:normal;white-space:nowrap;font-size:2.5rem !important;width:2.5rem !important;height:2.5rem !important;fill:#263238;color:#263238;-webkit-text-decoration:none;text-decoration:none;-webkit-animation:none;animation:none;-webkit-animation-iteration-count:none;animation-iteration-count:none;}</style>
+  
+    <script defer type='text/javascript' src='https://render.startsat60.com/static/bootstrap.4766ae.js'></script><script defer type='text/javascript' src='https://render.startsat60.com/static/vendor.f5a067.js'></script>
+  </head><body class="wp-singular post-template-default single single-post postid-872988 single-format-standard wp-custom-logo wp-theme-startsat60v7 starlord_navbar_open wp-media ">
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HTFWP"
+  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
+
+  <div id="starlord_container" style="">
+<style>
+	* {
+		font-family: 'Poppins', sans-serif;
+	}
+	body.sas-takeover-active .navbar {
+		position: relative; z-index: 1; max-width: 1200px; margin: 250px auto 1em auto!important;
+	}
+	.site-logo {
+		height: 60px;
+		width: auto;
+		/* Keep any uploaded Customizer logo within the header: height bounds it,
+		   max-width stops a wide image overflowing the logo cell, and contain
+		   preserves the aspect ratio if both bounds engage. */
+		max-width: 100%;
+		object-fit: contain;
+		@media (min-width: 501px) and (max-width: 768px) {
+			height: 30px!important;
+		}
+	}
+	.content-width {
+		max-width: 1200px;
+		margin: 0 auto;
+	}
+	.nav-content {
+		display: flex;
+		width: 100%;
+		align-items: center;
+		justify-content: space-between;
+		padding: 1em 0 0.25em 0;
+		gap: 1em;
+	}
+	.nav-sections {
+		display: flex;
+	}
+	
+	.nav-section {
+		border-bottom: 2px solid transparent; 
+	}
+	.nav-section.active {
+		border-bottom: 2px solid #b898ff; 
+	}
+	.section-title-nav-link {
+		color: rgba(0, 0, 0, 0.6);
+		font-weight: 700;
+		font-size: 0.9em;
+		text-transform: uppercase;
+		text-decoration: none;
+		transition: color 0.3s ease;
+	}
+	.section-title-nav-link:hover {
+		color: #b898ff;
+		text-decoration: none;
+	}
+	.nav-banner-content > div {
+		justify-content: flex-start;
+	}
+
+	@media (max-width: 1200px) {
+		.nav-content {
+			padding: 1em;
+		}
+		.nav-sections {
+			padding-left: 1em;
+		}
+	}
+	@media (max-width: 768px) {
+		body.sas-takeover-active .navbar {
+			margin: 150px auto 1em auto!important;
+		}
+
+		.nav-content {
+			padding: 1em 1em 0 1em;
+		}
+
+		.nav-sections {
+			display: none!important;
+		}
+		.navbar-nav-sections-wrap {
+			justify-content: flex-end;
+		}
+	}
+	@media (max-width: 768px) {
+		.nav-content {
+			gap: 0.5em;
+		}
+		.nav-content #gpt-ad-21875548389-header_sas_navigation-0 {
+			justify-content: center!important;
+		}
+	}
+	@media (max-width: 500px) {
+		.nav-content {
+			gap: 0.5em;
+			flex-direction: column;
+			justify-content: center!important;
+			align-items: center!important;
+		}
+		.nav-content #gpt-ad-21875548389-header_sas_navigation-0 {
+			justify-content: center!important;
+			align-items: center!important;
+		}
+		.nav-banner-content {
+			flex-direction: column-reverse;
+			align-items: center;
+			justify-content: center;
+			gap: 0.25em;
+		}
+
+		.nav-banner-content > div {
+			justify-content: center;
+		}
+		.nav-banner-meta {
+			width: 100%;
+			justify-content: space-between!important;
+		}
+	}
+	.sas-ad {
+		display: flex;
+		position: relative;
+		justify-content: center;
+		align-items: center;
+	}
+	.sas-ad > div {
+		z-index: 1;
+	}
+	.sas-ad:before {
+		content: '-Advertisement loading-';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		color: #999;
+		font-size: 12px;
+		z-index: 0;
+	}
+	.sas-ad[data-gpt-state="loading"]::before {
+		content: "-Advertisement loading-";
+		opacity: 1;
+	}
+
+	.sas-ad[data-gpt-state="loaded"]::before {
+		content: "";
+		opacity: 0;
+	}
+	.ad-728-90-728-50 {
+		min-width: 728px; min-height: 90px;
+	}
+	@media (max-width: 1024px) {
+		.ad-728-90-728-50 {
+			min-width: 320px; min-height: 50px;
+		}
+	}
+	.nav-banner-links a:hover {
+		text-decoration: underline!important;
+	}
+	.nav-banner-links a:hover i {
+		text-decoration: none!important;
+	}
+	.nav-banner-socials a i {
+		text-decoration: none!important;
+	}
+	.nav-banner-socials a:hover, a:hover i {
+		text-decoration: none!important;
+	}
+</style>
+<script>
+  window.googletag = window.googletag || {cmd: []};
+  googletag.cmd.push(function() {
+		// setConfig({centering}) replaces the deprecated PubAdsService.setCentering.
+		googletag.setConfig({ centering: true });
+		googletag.pubads().collapseEmptyDivs();
+		googletag.pubads().enableSingleRequest();
+
+    const header_sas_navigation_size_mapping = googletag.sizeMapping()
+      .addSize([1025, 0], [[728, 90]])
+      .addSize([0, 0], [[320, 50]])
+      .build();
+    // Slot-level targeting is deliberately kept (not just set page-level): header
+    // bidders read it directly off the slot. Index Exchange's wrapper builds its
+    // bid request from slot.getTargetingKeys()/getTargeting() and never looks at
+    // page-level targeting, so an empty slot config would make IX bid blind on
+    // this unit. It previously carried the WRONG values (see above), which meant
+    // IX was bidding on the header using a random article's identity.
+    //
+    // setConfig({targeting}) is also the non-deprecated form of setTargeting.
+    googletag.defineSlot('/21875548389/header_sas_navigation', [[320,50],[728, 90]], 'gpt-ad-21875548389-header_sas_navigation-0')
+			.defineSizeMapping(header_sas_navigation_size_mapping)
+			.setConfig({
+				targeting: {
+					'page_id': "872988",
+					'page_path': "https:\/\/startsat60.com\/media\/news\/a-little-christmas-magic-for-550-aussie-veterans",
+					'slug': "a-little-christmas-magic-for-550-aussie-veterans",
+				}
+			})
+			.addService(googletag.pubads());
+
+		googletag.pubads().setTargeting('page_id', "872988");
+		googletag.pubads().setTargeting('page_path', "https:\/\/startsat60.com\/media\/news\/a-little-christmas-magic-for-550-aussie-veterans");
+		googletag.pubads().setTargeting('slug', "a-little-christmas-magic-for-550-aussie-veterans");
+		googletag.pubads().setTargeting('page_type', "post");
+
+		// Load slots for later display
+		window.sas_google_slots = window.sas_google_slots || [];
+		window.sas_google_slots.push('gpt-ad-21875548389-header_sas_navigation-0');
+  });
+</script>
+<div 
+	class="navbar bg-white w-100 p-0 pb-2 m-0 d-flex" 
+	style="box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);"
+>
+	<div class="nav-banner-container d-flex bg-black text-white justify-content-center align-items-center w-100">
+		<div class="nav-banner-content d-flex w-100 py-1 content-width justify-content-center align-items-center" style="font-size: 12px; padding: 10px;">
+			<div class="d-flex align-items-center w-100 align-items-center" style="gap: 1em;">
+				<div class="nav-banner-links d-flex justify-content-between align-items-center" style="gap: 1em;">
+					<span class="d-flex align-items-center" style="gap: 0.5em;">
+												<a 
+							class="text-white d-flex align-items-center" 
+							href="/membercentre" 
+							aria-label="Sign In/Join"
+							title="Sign In/Join"
+						>
+							Sign In/Join						</a>
+					</span>
+					<a class="text-white d-flex align-items-center" href="/memberdeals" aria-label="Deals" title="Deals">Deals</a>
+					<a target="_blank" class="text-white d-flex align-items-center" href="https://travelat60.com" aria-label="Travel at 60" title="Travel at 60">Travel at 60</a>
+					<a target="_blank" class="text-white d-flex align-items-center" href="https://www.travelcentral.com.au" aria-label="Travel Central" title="Travel Central">Travel Central</a>
+				</div>
+			</div>
+			<div class="nav-banner-meta d-flex align-items-center" style="gap: 0.5em;">
+				<div class="date-display" style="color:rgb(207, 207, 213); font-size: 12px; text-wrap: nowrap">Wednesday, December 16, 2026</div>
+				<div class="nav-banner-socials d-flex justify-content-between align-items-center" style="gap: 0.5em;">
+					<a class="text-white d-flex align-items-center" href="https://facebook.com/startsat60au" target="_blank" rel="noopener noreferrer"
+						title="Facebook">
+						<i style="font-size:24px;" class="Icon css-hqm82 lab la-facebook" aria-label="Facebook"></i>
+					</a>
+					<a class="text-white d-flex align-items-center" href="https://instagram.com/startsat60" target="_blank" rel="noopener noreferrer"
+						title="Instagram">
+						<i style="font-size:24px;" class="Icon css-hqm82 lab la-instagram" aria-label="Instagram"></i>
+					</a>
+					<a class="text-white d-flex align-items-center" href="https://www.youtube.com/@StartsatsixtyAu" target="_blank" rel="noopener noreferrer"
+						title="YouTube">
+						<i style="font-size:24px;" class="Icon css-hqm82 lab la-youtube" aria-label="YouTube"></i>
+					</a>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div class="nav-banner d-flex w-100 flex-column justify-content-between align-items-center">
+		<div class="nav-content bg-white content-width">
+						<div class="logo d-flex flex-column align-items-center justify-content-center flex-grow-1 flex-shrink-0" style="flex: 1 0 30%;">
+				<a href="/" class="d-flex align-items-center" alt="Home" title="Home">
+					<img class="site-logo"
+						src="https://images.startsat60.com/wp-content/uploads/20261207203124/cropped-startsat60-christmas-transparent.png"
+						alt="Starts at 60 Logo"
+						style="height: 60px; width: auto;">
+				</a>
+			</div>
+							<!-- /21875548389/collection_header_sas_navigation -->
+				<div id='gpt-ad-21875548389-header_sas_navigation-0'
+					class="d-flex align-items-center justify-content-center flex-grow-1 flex-shrink-0 sas-ad ad-728-90-728-50" 
+				></div>
+					</div>
+	</div>
+		<div class="navbar-nav-sections-wrap px-2 d-flex flex-grow-1 content-width">
+			<div class="nav-sections justify-content-start align-items-center w-100" style="gap: 1em;">
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="/" class="section-title-nav-link"
+								aria-label="Home" title="Home">
+								Home							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/category/media/news" class="section-title-nav-link"
+								aria-label="News" title="News">
+								News							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/category/media/health" class="section-title-nav-link"
+								aria-label="Health" title="Health">
+								Health							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/category/media/lifestyle" class="section-title-nav-link"
+								aria-label="Lifestyle" title="Lifestyle">
+								Lifestyle							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/category/media/money" class="section-title-nav-link"
+								aria-label="Money" title="Money">
+								Money							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/games" class="section-title-nav-link"
+								aria-label="Games" title="Games">
+								Games							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/category/media/travel" class="section-title-nav-link"
+								aria-label="Travel" title="Travel">
+								Travel							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+									<div class="nav-section d-flex flex-column align-items-start ">
+						<div class="section-title">
+							<a href="https://startsat60.com/advertising-and-partnerships" class="section-title-nav-link"
+								aria-label="Advertise" title="Advertise">
+								Advertise							</a>
+						</div>
+						<ul class="d-none nav-links list-unstyled">
+													</ul>
+					</div>
+							</div>
+			<div class="d-flex align-items-center flex-nowrap nav-section-right">
+				
+    <div id="starlord_navbar"><button class="navbar-toggler p-0 pr-1 css-xq0brj collapsed" style="background-color:transparent !important" type="button" data-toggle="collapse" data-target="#TASNavbarContent" aria-controls="TASNavbarContent" aria-expanded="true" aria-label="Toggle navigation"><span class="las la-bars text-black navbar-toggler-icon d-flex align-items-center justify-content-center" style="font-size:1.2em"></span></button><div class="slideTray d-none css-1noufqw"><div class="navbarMobile css-10cke3n"><div class="navbarCollapse position-relative css-14aj951" id="TASNavbarContent"><ul class="navMobile css-v2b6rs" style="box-shadow:-7px 6px 7px 2px rgba(0, 0, 0, 0.3)"><li class="nav-item"><ul><li data-objectid="706082" data-parentobjectid="0"><a href="/" class="mobile-nav-item d-flex justify-content-between align-items-center">Home</a></li><li data-objectid="816358" data-parentobjectid="0"><a class="mobile-nav-item d-flex justify-content-between align-items-center">News<i class="Icon css-y8bxd3 las la-angle-right mr-2 font-weight-bold" aria-label=""></i></a></li><li data-objectid="816359" data-parentobjectid="0"><a class="mobile-nav-item d-flex justify-content-between align-items-center">Health<i class="Icon css-y8bxd3 las la-angle-right mr-2 font-weight-bold" aria-label=""></i></a></li><li data-objectid="693785" data-parentobjectid="0"><a class="mobile-nav-item d-flex justify-content-between align-items-center">Lifestyle<i class="Icon css-y8bxd3 las la-angle-right mr-2 font-weight-bold" aria-label=""></i></a></li><li data-objectid="693759" data-parentobjectid="0"><a class="mobile-nav-item d-flex justify-content-between align-items-center">Money<i class="Icon css-y8bxd3 las la-angle-right mr-2 font-weight-bold" aria-label=""></i></a></li><li data-objectid="724792" data-parentobjectid="0"><a class="mobile-nav-item d-flex justify-content-between align-items-center">Games<i class="Icon css-y8bxd3 las la-angle-right mr-2 font-weight-bold" aria-label=""></i></a></li><li data-objectid="801734" data-parentobjectid="0"><a class="mobile-nav-item d-flex justify-content-between align-items-center">Travel<i class="Icon css-y8bxd3 las la-angle-right mr-2 font-weight-bold" aria-label=""></i></a></li><li data-objectid="802873" data-parentobjectid="0"><a href="https://startsat60.com/advertising-and-partnerships" class="mobile-nav-item d-flex justify-content-between align-items-center">Advertise</a></li></ul></li></ul><span role="button" class="position-absolute" style="z-index:999999"><i class="Icon css-dobsqu las la-times-circle" aria-label="Close navigation"></i></span></div></div></div></div>
+    <script type="application/json" id="STARLORD_NAVBAR_STATE">{"user":{},"trackingData":{"email":null,"given_names":null,"last_name":null,"auth_status":"anonymous","anonymous_uuid":null,"uuid":null,"is_returning":true,"last_updated":"2026-11-22T02:47:23.984Z","isLoaded":false},"navbar":{"brand":"sas","links":{"contactUsNav":[{"id":704351,"object_id":704351,"queried_id":276972,"title":"Sign up","href":"/membercentre","parentMenuId":0,"links":[],"classes":["showAsButton"],"attrTitle":"","iconClass":"las la-envelope","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":654726,"object_id":705436,"queried_id":276972,"title":"Deals","href":"https://startsat60.com/memberdeals-2","parentMenuId":0,"links":[],"classes":["showAsButton"],"attrTitle":"","iconClass":"las la-piggy-bank","tile_configuration":null}],"socialsNav":[{"id":704354,"object_id":704354,"queried_id":276972,"title":"Facebook","href":"https://facebook.com/startsat60au","parentMenuId":0,"links":[],"classes":["showNoLabel"],"attrTitle":"","iconClass":"lab la-facebook","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":704355,"object_id":704355,"queried_id":276972,"title":"Instagram","href":"https://instagram.com/startsat60","parentMenuId":0,"links":[],"classes":["showNoLabel"],"attrTitle":"","iconClass":"lab la-instagram","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":724941,"object_id":724941,"queried_id":276972,"title":"Youtube","href":"https://www.youtube.com/@StartsatsixtyAu","parentMenuId":0,"links":[],"classes":["showNoLabel"],"attrTitle":"","iconClass":"lab la-youtube","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"mainNav":[{"id":706082,"object_id":706082,"queried_id":0,"title":"Home","href":"/","parentMenuId":0,"links":[],"classes":["showNoLabel"],"attrTitle":"","iconClass":"las la-home","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":56,"object_id":816358,"queried_id":0,"title":"News","href":"https://startsat60.com/category/media/news","parentMenuId":0,"links":[{"id":56,"object_id":744428,"queried_id":0,"title":"Latest news","href":"https://startsat60.com/category/media/news","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":744426,"object_id":744426,"queried_id":0,"title":"Celebrity","href":"https://startsat60.com/category/media/news/celebrity","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":744435,"object_id":744435,"queried_id":0,"title":"Crime","href":"https://startsat60.com/category/media/news/crime","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":9,"object_id":744433,"queried_id":0,"title":"Entertainment","href":"https://startsat60.com/category/media/entertainment","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":744437,"object_id":744437,"queried_id":0,"title":"Health","href":"https://startsat60.com/category/media/news/health-news","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":23420,"object_id":744434,"queried_id":0,"title":"Politics","href":"https://startsat60.com/category/media/news/politics","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":744431,"object_id":744431,"queried_id":0,"title":"Royals","href":"https://startsat60.com/category/media/news/royals","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":826830,"object_id":826830,"queried_id":0,"title":"Sport","href":"https://startsat60.com/category/media/lifestyle/sport","parentMenuId":816358,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":12,"object_id":816359,"queried_id":0,"title":"Health","href":"https://startsat60.com/category/media/health","parentMenuId":0,"links":[{"id":28477,"object_id":747081,"queried_id":0,"title":"Common health conditions","href":"https://startsat60.com/category/media/health/common-health-conditions","parentMenuId":816359,"links":[{"id":747199,"object_id":747199,"queried_id":0,"title":"All common health conditions stories","href":"/category/media/health/common-health-conditions","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747117,"object_id":747117,"queried_id":0,"title":"Dementia","href":"https://startsat60.com/category/media/health/common-health-conditions/dementia","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747116,"object_id":747116,"queried_id":0,"title":"Alzheimers","href":"https://startsat60.com/category/media/health/common-health-conditions/alzheimers","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747118,"object_id":747118,"queried_id":0,"title":"Cancer","href":"https://startsat60.com/category/media/health/common-health-conditions/cancer","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747119,"object_id":747119,"queried_id":0,"title":"Arthritis and joint pain","href":"https://startsat60.com/category/media/health/common-health-conditions/arthritis-and-joint-pain","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747120,"object_id":747120,"queried_id":0,"title":"Diabetes","href":"https://startsat60.com/category/media/health/common-health-conditions/diabetes","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747121,"object_id":747121,"queried_id":0,"title":"Back pain","href":"https://startsat60.com/category/media/health/common-health-conditions/back-pain","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747124,"object_id":747124,"queried_id":0,"title":"Sleep apnea","href":"https://startsat60.com/category/media/health/common-health-conditions/sleep-apnea","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747122,"object_id":747122,"queried_id":0,"title":"Shingles","href":"https://startsat60.com/category/media/health/common-health-conditions/shingles","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747126,"object_id":747126,"queried_id":0,"title":"COVID-19","href":"https://startsat60.com/category/media/health/common-health-conditions/covid-19","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747123,"object_id":747123,"queried_id":0,"title":"Heart disease and hypertension","href":"https://startsat60.com/category/media/health/common-health-conditions/heart-disease-and-hypertension","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747128,"object_id":747128,"queried_id":0,"title":"Incontinence","href":"https://startsat60.com/category/media/health/common-health-conditions/incontinence","parentMenuId":747081,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":747133,"object_id":747133,"queried_id":0,"title":"Healthy ageing","href":"https://startsat60.com/category/media/health/healthy-ageing","parentMenuId":816359,"links":[{"id":747197,"object_id":747197,"queried_id":0,"title":"Tips to stay healthy","href":"/category/media/health/healthy-ageing","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747141,"object_id":747141,"queried_id":0,"title":"Exercise","href":"https://startsat60.com/category/media/health/healthy-ageing/exercise","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28462,"object_id":747143,"queried_id":0,"title":"Preventing falls","href":"https://startsat60.com/category/media/health/healthy-ageing/preventing-falls","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":747148,"object_id":747148,"queried_id":0,"title":"Anti-ageing","href":"https://startsat60.com/category/media/health/healthy-ageing/anti-ageing","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747149,"object_id":747149,"queried_id":0,"title":"Diet and nutrition","href":"https://startsat60.com/category/media/health/healthy-ageing/diet-and-nutrition","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28466,"object_id":747150,"queried_id":0,"title":"Mental health and wellness","href":"https://startsat60.com/category/media/health/healthy-ageing/mental-health-and-wellness","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":747151,"object_id":747151,"queried_id":0,"title":"Sexual health","href":"https://startsat60.com/category/media/health/healthy-ageing/sexual-health","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747153,"object_id":747153,"queried_id":0,"title":"Healthy sleeping","href":"https://startsat60.com/category/media/health/healthy-ageing/healthy-sleeping","parentMenuId":747133,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747132,"object_id":747132,"queried_id":0,"title":"Physical health","href":"https://startsat60.com/category/media/health/physical-health","parentMenuId":816359,"links":[{"id":747200,"object_id":747200,"queried_id":0,"title":"All physical health stories","href":"/category/media/health/physical-health","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747158,"object_id":747158,"queried_id":0,"title":"Foot health","href":"https://startsat60.com/category/media/health/physical-health/foot-health","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747159,"object_id":747159,"queried_id":0,"title":"Eye health","href":"https://startsat60.com/category/media/health/physical-health/eye-health","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747160,"object_id":747160,"queried_id":0,"title":"Skin and hair health","href":"https://startsat60.com/category/media/health/physical-health/skin-and-hair-health","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747161,"object_id":747161,"queried_id":0,"title":"Hearing health","href":"https://startsat60.com/category/media/health/physical-health/hearing-health","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747162,"object_id":747162,"queried_id":0,"title":"Weight management","href":"https://startsat60.com/category/media/health/physical-health/weight-management","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747163,"object_id":747163,"queried_id":0,"title":"Heart health","href":"https://startsat60.com/category/media/health/physical-health/heart-health","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":747164,"object_id":747164,"queried_id":0,"title":"Respiratory","href":"https://startsat60.com/category/media/health/physical-health/respiratory","parentMenuId":747132,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":693785,"object_id":693785,"queried_id":0,"title":"Lifestyle","href":"https://startsat60.com/category/media/lifestyle","parentMenuId":0,"links":[{"id":751057,"object_id":751057,"queried_id":0,"title":"Popular","href":"#","parentMenuId":693785,"links":[{"id":693797,"object_id":693797,"queried_id":0,"title":"Jokes","href":"https://startsat60.com/category/media/lifestyle/jokes","parentMenuId":751057,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":27589,"object_id":693798,"queried_id":0,"title":"Life hacks","href":"https://startsat60.com/category/media/lifestyle/tips","parentMenuId":751057,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":28130,"object_id":750970,"queried_id":0,"title":"Travel","href":"https://startsat60.com/category/media/travel","parentMenuId":751057,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751827,"object_id":751827,"queried_id":0,"title":"Events","href":"https://startsat60.com/category/events","parentMenuId":693785,"links":[{"id":796321,"object_id":798427,"queried_id":0,"title":"Australia's Funniest Boomer","href":"https://startsat60.com/australias-funniest-boomer-2025","parentMenuId":751827,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":637226,"object_id":693805,"queried_id":0,"title":"Monthly Meet Ups","href":"https://startsat60.com/starts-at-60-meetups","parentMenuId":751827,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":751828,"object_id":751828,"queried_id":0,"title":"Monthly Live Trivia","href":"/virtual-trivia","parentMenuId":751827,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751829,"object_id":751829,"queried_id":0,"title":"Social Group Holidays","href":"https://travelat60.com/over-60-getaways/","parentMenuId":751827,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751830,"object_id":751830,"queried_id":0,"title":"Christmas in July","href":"https://travelat60.com/?s=christmas%20in%20july","parentMenuId":751827,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":9,"object_id":693786,"queried_id":0,"title":"Entertainment","href":"https://startsat60.com/category/media/entertainment","parentMenuId":693785,"links":[{"id":751041,"object_id":751041,"queried_id":0,"title":"All stories","href":"/category/media/entertainment","parentMenuId":693786,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750961,"object_id":750961,"queried_id":0,"title":"Nostalgia","href":"https://startsat60.com/category/media/entertainment/nostalgia","parentMenuId":693786,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750962,"object_id":750962,"queried_id":0,"title":"Movies & TV","href":"https://startsat60.com/category/media/entertainment/movies-and-tv","parentMenuId":693786,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750964,"object_id":750964,"queried_id":0,"title":"Books","href":"https://startsat60.com/category/media/entertainment/books","parentMenuId":693786,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750965,"object_id":750965,"queried_id":0,"title":"Music","href":"https://startsat60.com/category/media/entertainment/music","parentMenuId":693786,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":752014,"object_id":752014,"queried_id":0,"title":"Opinion","href":"#","parentMenuId":693785,"links":[{"id":693803,"object_id":693803,"queried_id":0,"title":"Experts","href":"https://startsat60.com/category/media/opinion/experts","parentMenuId":752014,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28110,"object_id":693802,"queried_id":0,"title":"Bloggers","href":"https://startsat60.com/category/media/opinion/bloggers","parentMenuId":752014,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":751936,"object_id":752017,"queried_id":0,"title":"Q&A Videos","href":"https://startsat60.com/qa-videos","parentMenuId":752014,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":694743,"object_id":694743,"queried_id":0,"title":"Write for us","href":"/category/about/submissions","parentMenuId":752014,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693787,"object_id":693787,"queried_id":0,"title":"Style","href":"https://startsat60.com/category/media/lifestyle/style","parentMenuId":693785,"links":[{"id":751039,"object_id":751039,"queried_id":0,"title":"All stories","href":"/category/media/lifestyle/style","parentMenuId":693787,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750971,"object_id":750971,"queried_id":0,"title":"Advice","href":"https://startsat60.com/category/media/lifestyle/style/style-advice","parentMenuId":693787,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751036,"object_id":751036,"queried_id":0,"title":"Beauty","href":"https://startsat60.com/category/media/lifestyle/style/beauty-style","parentMenuId":693787,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751035,"object_id":751035,"queried_id":0,"title":"Fashion","href":"https://startsat60.com/category/media/lifestyle/style/fashion","parentMenuId":693787,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693789,"object_id":693789,"queried_id":0,"title":"Relationships","href":"https://startsat60.com/category/media/lifestyle/relationships","parentMenuId":693785,"links":[{"id":751045,"object_id":751045,"queried_id":0,"title":"All stories","href":"/relationships","parentMenuId":693789,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28103,"object_id":693790,"queried_id":0,"title":"Grandparenting","href":"https://startsat60.com/category/media/lifestyle/relationships/grandparenting","parentMenuId":693789,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":751042,"object_id":751042,"queried_id":0,"title":"Divorce","href":"https://startsat60.com/category/media/lifestyle/relationships/divorce","parentMenuId":693789,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28530,"object_id":751043,"queried_id":0,"title":"Dating","href":"https://startsat60.com/category/media/lifestyle/relationships/dating","parentMenuId":693789,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750955,"object_id":750955,"queried_id":0,"title":"Hobbies","href":"https://startsat60.com/category/lab/hobbies","parentMenuId":693785,"links":[{"id":750973,"object_id":750973,"queried_id":0,"title":"All stories","href":"/hobbies-lifestyle","parentMenuId":750955,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750957,"object_id":750957,"queried_id":0,"title":"Volunteering","href":"https://startsat60.com/category/media/lifestyle/hobbies-lifestyle/volunteering","parentMenuId":750955,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693791,"object_id":693791,"queried_id":0,"title":"Arts & Crafts","href":"https://startsat60.com/category/media/lifestyle/hobbies-lifestyle/artscrafts","parentMenuId":750955,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693795,"object_id":693795,"queried_id":0,"title":"Home decorating","href":"https://startsat60.com/category/media/lifestyle/hobbies-lifestyle/home-decorating","parentMenuId":750955,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":695963,"object_id":695963,"queried_id":0,"title":"Gardening","href":"https://startsat60.com/category/media/lifestyle/hobbies-lifestyle/gardening","parentMenuId":750955,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750951,"object_id":750951,"queried_id":0,"title":"Food & Drink","href":"https://startsat60.com/category/media/lifestyle/fooddrink","parentMenuId":693785,"links":[{"id":32,"object_id":693796,"queried_id":0,"title":"Recipes","href":"https://startsat60.com/category/media/lifestyle/recipes","parentMenuId":750951,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28325,"object_id":693799,"queried_id":0,"title":"Pets","href":"https://startsat60.com/category/media/lifestyle/pets","parentMenuId":693785,"links":[{"id":750974,"object_id":750974,"queried_id":0,"title":"All stories","href":"/pets","parentMenuId":693799,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750949,"object_id":750949,"queried_id":0,"title":"Cats","href":"https://startsat60.com/category/media/lifestyle/pets/cats","parentMenuId":693799,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750950,"object_id":750950,"queried_id":0,"title":"Dogs","href":"https://startsat60.com/category/media/lifestyle/pets/dogs","parentMenuId":693799,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":693800,"object_id":693800,"queried_id":0,"title":"Technology","href":"https://startsat60.com/category/media/lifestyle/tech","parentMenuId":693785,"links":[{"id":750975,"object_id":750975,"queried_id":0,"title":"All stories","href":"/tech","parentMenuId":693800,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750946,"object_id":750946,"queried_id":0,"title":"Keeping safe online","href":"https://startsat60.com/category/media/lifestyle/tech/keepingsafeonline","parentMenuId":693800,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":750947,"object_id":750947,"queried_id":0,"title":"Gadgets","href":"https://startsat60.com/category/media/lifestyle/tech/gadgets","parentMenuId":693800,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693759,"object_id":693759,"queried_id":0,"title":"Money","href":"https://startsat60.com/category/media/money","parentMenuId":0,"links":[{"id":693767,"object_id":693767,"queried_id":0,"title":"End-of-life planning","href":"https://startsat60.com/category/media/money/end-of-life-planning","parentMenuId":693759,"links":[{"id":748084,"object_id":748084,"queried_id":0,"title":"All stories","href":"https://startsat60.com/category/media/money/end-of-life-planning","parentMenuId":693767,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693768,"object_id":693768,"queried_id":0,"title":"Estate planning","href":"https://startsat60.com/category/media/money/end-of-life-planning/estate-planning","parentMenuId":693767,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28459,"object_id":744787,"queried_id":0,"title":"Funeral Planning","href":"https://startsat60.com/category/media/money/end-of-life-planning/funeral-planning","parentMenuId":693767,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":28463,"object_id":744831,"queried_id":0,"title":"Bereavement","href":"https://startsat60.com/category/media/money/end-of-life-planning/bereavement","parentMenuId":693767,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28112,"object_id":693764,"queried_id":0,"title":"Financial planning","href":"https://startsat60.com/category/media/money/financial-planning","parentMenuId":693759,"links":[{"id":28112,"object_id":748091,"queried_id":0,"title":"All stories","href":"https://startsat60.com/category/media/money/financial-planning","parentMenuId":693764,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":693765,"object_id":693765,"queried_id":0,"title":"Investment","href":"https://startsat60.com/category/media/money/financial-planning/investment","parentMenuId":693764,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693760,"object_id":693760,"queried_id":0,"title":"Everyday money","href":"https://startsat60.com/category/media/money/financial-planning/everyday-money","parentMenuId":693764,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28333,"object_id":693761,"queried_id":0,"title":"Money questions","href":"https://startsat60.com/category/media/money/financial-planning/money-questions","parentMenuId":693764,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":772202,"object_id":772202,"queried_id":0,"title":"Insurance","href":"#","parentMenuId":693759,"links":[{"id":693766,"object_id":693766,"queried_id":0,"title":"Insurance stories","href":"https://startsat60.com/category/media/money/insurances","parentMenuId":772202,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":772210,"object_id":772210,"queried_id":0,"title":"Travel insurance","href":"http://travelat60.com/insurance","parentMenuId":772202,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693773,"object_id":693773,"queried_id":0,"title":"Property","href":"https://startsat60.com/category/media/money/property-and-home","parentMenuId":693759,"links":[{"id":753432,"object_id":753432,"queried_id":0,"title":"Real Estate","href":"#","parentMenuId":693773,"links":[{"id":28339,"object_id":693774,"queried_id":0,"title":"Downsizing & decluttering","href":"https://startsat60.com/category/media/money/property-and-home/downsizing-and-decluttering","parentMenuId":753432,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":693775,"object_id":693775,"queried_id":0,"title":"Selling your home","href":"https://startsat60.com/category/retirement-guide/selling-your-home-retirement-guide","parentMenuId":753432,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":753433,"object_id":753433,"queried_id":0,"title":"Retirement Living","href":"#","parentMenuId":693773,"links":[{"id":693776,"object_id":693776,"queried_id":0,"title":"Lifestyle communities","href":"https://startsat60.com/category/retirement-guide/considering-a-lifestyle-community","parentMenuId":753433,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":28370,"object_id":693777,"queried_id":0,"title":"Retirement villages","href":"https://startsat60.com/category/retirement-guide/considering-a-retirement-village","parentMenuId":753433,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":693778,"object_id":693778,"queried_id":0,"title":"Aged care","href":"https://startsat60.com/category/media/money/property-and-home/aged-care","parentMenuId":753433,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":753436,"object_id":753436,"queried_id":0,"title":"Home Improvement","href":"#","parentMenuId":693773,"links":[{"id":28457,"object_id":744425,"queried_id":0,"title":"Home hints and DIY","href":"https://startsat60.com/category/media/money/property-and-home/home-hints-and-diy","parentMenuId":753436,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":753435,"object_id":753435,"queried_id":0,"title":"Home decorating","href":"https://startsat60.com/category/media/lifestyle/hobbies-lifestyle/home-decorating","parentMenuId":753436,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":693763,"object_id":693763,"queried_id":0,"title":"Retirement income","href":"https://startsat60.com/category/media/money/retirement-income","parentMenuId":693759,"links":[{"id":748094,"object_id":748094,"queried_id":0,"title":"All stories","href":"https://startsat60.com/category/media/money/retirement-income","parentMenuId":693763,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":24817,"object_id":693762,"queried_id":0,"title":"Age pension","href":"https://startsat60.com/category/media/money/retirement-income/age-pension","parentMenuId":693763,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":744419,"object_id":744419,"queried_id":0,"title":"Superannuation","href":"https://startsat60.com/category/media/money/retirement-income/superannuation","parentMenuId":693763,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":724752,"object_id":724792,"queried_id":0,"title":"Games","href":"https://startsat60.com/games","parentMenuId":0,"links":[{"id":753043,"object_id":753043,"queried_id":0,"title":"Crosswords","href":"/games/crossword","parentMenuId":724792,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751818,"object_id":751818,"queried_id":0,"title":"Sudoku","href":"/games/sudoku-new","parentMenuId":724792,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":753042,"object_id":753042,"queried_id":0,"title":"Trivia","href":"/games/trivia","parentMenuId":724792,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":751817,"object_id":751817,"queried_id":0,"title":"All games","href":"/games","parentMenuId":724792,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":28130,"object_id":801734,"queried_id":0,"title":"Travel","href":"https://startsat60.com/category/media/travel","parentMenuId":0,"links":[{"id":801735,"object_id":801735,"queried_id":0,"title":"Top travel deals","href":"https://travelat60.com/deals","parentMenuId":801734,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":801736,"object_id":801736,"queried_id":0,"title":"Over 60s Social Getaways","href":"https://travelat60.com/over-60-getaways/","parentMenuId":801734,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":801737,"object_id":801737,"queried_id":0,"title":"Cruise deals","href":"http://travelat60.com/cruises","parentMenuId":801734,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":801738,"object_id":801738,"queried_id":0,"title":"Save on travel insurance","href":"https://travelat60.com/insurance/","parentMenuId":801734,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}},{"id":801739,"object_id":801739,"queried_id":0,"title":"Travel news, stories and tips","href":"/category/media/travel","parentMenuId":801734,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":{"title":"","excerpt":"","background_image":false,"background_colour":"","text_colour":""}}],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null},{"id":601674,"object_id":802873,"queried_id":0,"title":"Advertise","href":"https://startsat60.com/advertising-and-partnerships","parentMenuId":0,"links":[],"classes":[""],"attrTitle":"","iconClass":"","tile_configuration":null}]},"logo":"https://images.startsat60.com/wp-content/uploads/20261207203124/cropped-startsat60-christmas-transparent.png","logos":[{"logo_image":"https://images.startsat60.com/wp-content/uploads/20231205215909/sas-logo-1.png","display_as_active":true,"link":{"title":"","url":"/","target":""}},{"logo_image":"https://images.startsat60.com/wp-content/uploads/20231205215909/tas-logo-white.png","display_as_active":false,"link":{"title":"","url":"https://travelat60.com","target":""}}],"actions":[{"icon":"search","title":"Search","href":"https://startsat60.com/?s="}]}}</script>
+    <script defer type='text/javascript' src='https://render.startsat60.com/static/navbar.1eecb8.js'></script>
+    
+  				<a href="/?s=" class="section-title-nav-link d-flex align-items-center justify-content-center"
+					aria-label="Search" title="Search"
+				>
+					<i style="font-size:24px" class="Icon css-hqm82 las la-search mr-2" aria-label="Search"></i>
+				</a>
+			</div>
+		</div>
+	</div>
+
+    <div id="starlord_top_adhesion"></div>
+
+    <div id="starlord_body">
+
+    <div id="starlord_article"><div class="PageBody css-1632eew"><script data-cfasync="false">
+    window.googletag = window.googletag || {cmd: []};
+    window.localStorage.setItem('sas_page-level-targeting', '[{"key":"page_type","value":"article"},{"key":"page_path","value":"/media/news/a-little-christmas-magic-for-550-aussie-veterans"},{"key":"page_category","value":"article"},{"key":"slug","value":"a-little-christmas-magic-for-550-aussie-veterans"},{"key":"page_id","value":"872988"},{"key":"section","value":"news"},{"key":"categories","value":["news"]},{"key":"author","value":"starts-at-sixty-writers"}]');
+    window.localStorage.setItem('sas_predefine-ads', '{"standard_high_impact":{"sizeMapping":[{"viewport":[0,0],"slot":[[1,1]]}],"adUnitPath":"/21875548389/article_standard_high_impact","targeting":{"author":"starts-at-sixty-writers","categories":["news"],"section":"news","page_id":"872988","page_type":"article","slug":"a-little-christmas-magic-for-550-aussie-veterans"}},"standard_adhesion":{"sizeMapping":[{"viewport":[0,0],"slot":[[320,50]]},{"viewport":[768,0],"slot":[[728,90]]}],"adUnitPath":"/21875548389/article_standard_adhesion","targeting":{"author":"starts-at-sixty-writers","categories":["news"],"section":"news","page_id":"872988","page_type":"article","slug":"a-little-christmas-magic-for-550-aussie-veterans"}}}');
+    
+    googletag.cmd.push(function() {
+      if (window.STARLORD_ADS_SETUP) return;
+      var uuid = window.localStorage.getItem('sas_uuid');
+      if (uuid) {
+        googletag
+          .pubads()
+          .setPublisherProvidedId(uuid);
+      }
+
+      //  Page level googletag targeting
+      googletag.pubads().setTargeting('author', "starts-at-sixty-writers");
+googletag.pubads().setTargeting('categories', ["news"]);
+googletag.pubads().setTargeting('section', "news");
+googletag.pubads().setTargeting('page_id', "872988");
+googletag.pubads().setTargeting('slug', "a-little-christmas-magic-for-550-aussie-veterans");
+googletag.pubads().setTargeting('page_category', "article");
+googletag.pubads().setTargeting('page_path', "/media/news/a-little-christmas-magic-for-550-aussie-veterans");
+googletag.pubads().setTargeting('page_type', "article");
+
+      
+      
+    googletag
+      .defineSlot(
+        '/21875548389/article_standard_adhesion',
+        [[320,50],[728,90]],
+        'starlord_ad_article_standard_adhesion'
+      )
+      .defineSizeMapping(
+        googletag
+          .sizeMapping()
+          .addSize([768,0], [[728,90]])
+.addSize([0,0], [[320,50]])
+.build()
+      )
+      .addService(googletag.pubads())
+      ;
+  
+
+    googletag
+      .defineSlot(
+        '/21875548389/article_standard_high_impact',
+        [[1,1]],
+        'starlord_ad_article_standard_high_impact'
+      )
+      .defineSizeMapping(
+        googletag
+          .sizeMapping()
+          .addSize([0,0], [[1,1]])
+.build()
+      )
+      .addService(googletag.pubads())
+      ;
+  
+
+
+      googletag.pubads();
+      googletag.pubads().setCentering(true);
+      googletag.pubads().collapseEmptyDivs();
+      googletag.enableServices();
+      window.STARLORD_ADS_SETUP = true;
+    });
+  </script><div class="css-11ocgag"><div class="css-1d12pwz"><div class="Ad css-1x8df5d"><div
+            
+            id="starlord_ad_article_standard_high_impact"
+          ></div></div><script data-cfasync="false">
+          window.googletag = window.googletag || {cmd: []};
+          window.STARLORD_INLINE_ADS_DISPLAYED = window.STARLORD_INLINE_ADS_DISPLAYED || {};
+          googletag.cmd.push(function() {
+            if (STARLORD_INLINE_ADS_DISPLAYED['starlord_ad_article_standard_high_impact']) return;
+
+            
+            
+
+            STARLORD_INLINE_ADS_DISPLAYED['starlord_ad_article_standard_high_impact'] = true;
+            googletag.display('starlord_ad_article_standard_high_impact');
+          });
+        </script></div><div class="css-1b80wxc"><div class="standard-layout css-4vl3gu"><div class="css-1datcrq"><div class="css-okec0h"><div class="css-yb9eso"><div class="css-bykvrv"><div class="css-bykvrv"><div class="css-1w9jkyu"><div class="css-fiscsb"><div class="css-f24fnv"><h5><a href="https://startsat60.com/category/media/news" title="News" class="css-gppbgy"><strong>News</strong></a></h5></div><div class="css-1s200m2"><h1>A little Christmas magic for 550 Aussie veterans</h1></div></div><div class="css-ei4482"><div class="StoryByline css-xead2f"><a href="https://startsat60.com/author/starts-at-sixty-writers" title="Starts at 60 Writers"><img class="Image css-993fs5" style="width:40px;height:40px" src="https://images.startsat60.com/wp-content/uploads/20170616031142/19105610_1630986553602027_6878155112111356803_n-170x170.png?w=40&amp;h=40" width="40" height="40"/></a><div><div class="css-1s200m2"><small><a href="https://startsat60.com/author/starts-at-sixty-writers" title="Starts at 60 Writers">Starts at 60 Writers</a></small></div><div class="css-1s200m2"><small>Dec 15, 2026</small></div></div></div><div class="css-6owlhx"><div class="css-1s200m2"><small>Share:</small></div><div class="css-ygg8o0"><a class="css-1ezt5pr" href="/cdn-cgi/l/email-protection#153a3a2a6660777f70766128567d70767e3027257a6061302725617d7c6630272565747270302725617d74613027255c302725737a607b71302725383027257d61616566302654302753302753666174676166746123253b767a783027537870717c743027537b7062663027537438797c6161797038767d677c6661787466387874727c7638737a673820202538746066667c70386370617067747b66302653667a60677670302651627077667c61703027236061784a667a60677670302651717c673027236061784a7870717c6078302651717c663027236061784a76747865747c727b30265146544638467d7467703027236061784a7c713026517870713026547a617d3026547a617d3026547865302654302654" title="Share via email" target="_blank" rel="noreferrer noopener"><img class="css-87tws" src="//images.startsat60.com/frontend/social/email.png" width="24" alt="Share via email"/></a><a class="css-1ezt5pr" href="//www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fstartsat60.com%2Fmedia%2Fnews%2Fa-little-christmas-magic-for-550-aussie-veterans%3Fsource%3Dfacebook%26utm_source%3Ddir%26utm_medium%3Ddis%26utm_campaign%3DSAS-Share%26utm_id%3Dmed%3Aoth%3Aoth%3Amp%3A%3A" title="Share on Facebook" target="_blank" rel="noreferrer noopener"><img class="css-87tws" src="//images.startsat60.com/frontend/social/facebook.png" width="24" alt="Share on Facebook"/></a></div></div></div></div><div><div class="css-xv7zdx"><img class="Image css-1d8ke06" src="https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg?w=720&amp;h=405"/></div><div class="css-mwagbb">Helping hands: RSL Queensland’s Stephen Day, Arran Hassell, Leigh Goldsmith and Robert Skoda packing last year’s Christmas hampers.</div></div></div><div class="css-bykvrv"><div class="Typography css-1sj1jgb"><p><strong>An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative with very handy prize.</strong></p>
+<p>At 87, Gold Coast veteran Peter Marsden has had his share of health troubles of late, but a recent knock at his front door gave him something to smile about.</p>
+<p>Standing on the doorstep was North Gold Coast RSL Sub-Branch vice-president Bob Aley, armed with a Christmas hamper and a personal thank you for Peter’s service to his country.</p>
+<p>It was a delivery Peter certainly wasn’t expecting. He described the gift as a wonderful surprise and a thoughtful way to support veterans at what can be a particularly challenging time of year, and for Bob, who personally delivered the hamper, the joy of seeing the smiles on recipients’ faces was indescribable.</p></div></div></div></div><div class="css-c7fqci"><div class="Ad css-1s9pscz"><div
+            style="min-width: 300px; min-height: 250px;"
+            id="starlord_ad_article_standard_siderail1"
+          ></div></div><script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script data-cfasync="false">
+          window.googletag = window.googletag || {cmd: []};
+          window.STARLORD_INLINE_ADS_DISPLAYED = window.STARLORD_INLINE_ADS_DISPLAYED || {};
+          googletag.cmd.push(function() {
+            if (STARLORD_INLINE_ADS_DISPLAYED['starlord_ad_article_standard_siderail1']) return;
+
+            if (!window.matchMedia('(min-width: 992px)').matches) return;
+            
+    googletag
+      .defineSlot(
+        '/21875548389/article_standard_siderail1',
+        [[300,600],[300,250]],
+        'starlord_ad_article_standard_siderail1'
+      )
+      .defineSizeMapping(
+        googletag
+          .sizeMapping()
+          .addSize([728,0], [[300,600],[300,250]])
+.addSize([0,0], [])
+.build()
+      )
+      .addService(googletag.pubads())
+      ;
+  
+
+            STARLORD_INLINE_ADS_DISPLAYED['starlord_ad_article_standard_siderail1'] = true;
+            googletag.display('starlord_ad_article_standard_siderail1');
+          });
+        </script></div></div></div><div class="css-1datcrq"><div class="css-okec0h"><div class="css-yb9eso"><div class="css-bykvrv"><div class="css-bykvrv"><div class="Typography css-1sj1jgb"><p>Peter is one of 550 Queensland veterans receiving a special Christmas delivery from RSL Queensland this festive season, with the initiative supporting former servicemen and women facing health battles and hardship.</p>
+<h3><img decoding="async" class="alignnone size-full wp-image-872992" src="https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg" alt="" srcset="https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=1024 1024w, https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=768 768w, https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=480 480w, https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=320 320w," sizes="(max-width: 1920px) 100vw, 1920px"></h3><h3>A handwritten thank you</h3><p>Each hamper contains festive treats, homewares, gifts and a supermarket gift card to help ease some of the expense of Christmas.</p>
+<p>Many of the goodies have been sourced from Australian businesses owned by veterans, extending the benefits of the initiative to others who have served.</p>
+<p>Tucked inside each hamper is also something you won’t find on a supermarket shelf – a handwritten Christmas card thanking the recipient for their service.</p>
+<p>For older people who may be spending Christmas without a partner, living away from family or dealing with ill health, a visit from a friendly face can be every bit as welcome as the goodies being delivered.</p>
+<p>The Christmas hamper initiative is funded through money raised by RSL Queensland’s Dream Home Art Union prize draws and this year’s Christmas prize is quite something.</p>
+<h3>Four beachfront apartments, a Range Rover and $150,000 in gold</h3><p>Imagine having to decide which of your four beachfront apartments to spend Christmas in. That’s the predicament facing the winner of this year’s $14.7 million Dream Home Art Union Christmas draw.</p>
+<p>The prize includes an entire apartment complex at Palm Beach on Queensland’s Gold Coast, complete with four fully furnished apartments, including a luxury penthouse with sweeping water views. There’s also a Range Rover Evoque and $150,000 in gold bullion.</p></div><div class="adVideoAd"><div class="lazyload-placeholder"></div></div><div class="Typography css-1sj1jgb"><p>The property, just a stone’s throw from the popular Tallebudgera Creek, has even been given a festive makeover ahead of the draw, with Christmas lights synchronised to carols across all four levels, a snow machine and fireworks.</p>
+<p>With tickets starting at $10, the draw is scheduled to close at 8pm Queensland time (9pm AEDT) on Wednesday, December 16, with the winner drawn at 3pm Queensland time on Thursday, December 17.</p>
+<p>While one lucky ticket holder will have a Christmas to remember, hundreds of veterans like Peter have already received a little festive cheer. And in Peter’s case, it came with a knock at the front door.</p>
+<p><em><strong>For tickets, a look inside the apartments and full terms and conditions, visit <a href="https://www.dreamhomeartunion.com.au/prize-home/draw/4125" target="_blank" rel="noopener">Dream Home Art Union</a>.</strong></em></p>
+    <section class="sas-comments"
+             data-post-id="872988"
+             data-rest-url="https://startsat60.com/wp-json/sas/v1/comment"
+             data-nonce="8f77ec1ddd"
+             data-cookie-domain="startsat60.com"
+             data-max-depth="5">
+      <div class="sas-comments__inner">
+        <header class="sas-comments__header">
+          <h2 class="sas-comments__title">
+            Comments
+            <span class="sas-comments__count">2</span>
+          </h2>
+          <p class="sas-comments__intro">Join the conversation. Comments are reviewed before they appear.</p>
+        </header>
+
+        <form class="sas-comments__form" novalidate>
+          <input type="hidden" name="comment_parent" value="0">
+          <div class="sas-comments__reply-context" hidden>
+            Replying to <span class="sas-comments__reply-name"></span>
+            <button type="button" class="sas-comments__reply-cancel" aria-label="Cancel reply">&times;</button>
+          </div>
+          <textarea class="sas-comments__textarea"
+                    name="comment"
+                    rows="4"
+                    maxlength="3000"
+                    placeholder="Share your thoughts…"
+                    required></textarea>
+          <div class="sas-comments__form-footer">
+            <span class="sas-comments__as" hidden>Commenting as <strong class="sas-comments__as-name"></strong></span>
+            <button type="submit" class="sas-comments__submit">Post comment</button>
+          </div>
+          <p class="sas-comments__feedback" role="status" aria-live="polite" hidden></p>
+        </form>
+
+        <ol class="sas-comments__list">
+              <li class="sas-comments__item"
+        id="sas-comment-8885"
+        data-comment-id="8885">
+      <article class="sas-comments__body">
+        <div class="sas-comments__avatar" aria-hidden="true">RB</div>
+        <div class="sas-comments__content">
+          <div class="sas-comments__meta">
+            <span class="sas-comments__author">Roger B.</span>
+            <span class="sas-comments__date">15 Dec 2026</span>
+                      </div>
+          <div class="sas-comments__text"><p>Congratulations to RSL Queensland for such a campaign!!!  Three cheers and to all veterans reading my best wishes to you all and thank you for your service!!</p>
+</div>
+                      <button type="button" class="sas-comments__reply-btn"
+                    data-comment-id="8885"
+                    data-author="Roger B.">Reply</button>
+                  </div>
+      </article>
+    </li>
+        <li class="sas-comments__item"
+        id="sas-comment-8890"
+        data-comment-id="8890">
+      <article class="sas-comments__body">
+        <div class="sas-comments__avatar" aria-hidden="true">NL</div>
+        <div class="sas-comments__content">
+          <div class="sas-comments__meta">
+            <span class="sas-comments__author">Natalie L.</span>
+            <span class="sas-comments__date">15 Dec 2026</span>
+                      </div>
+          <div class="sas-comments__text"><p>Agree with Roger.   Thankyou to all Veterans and enjoy a lovely Christmas.</p>
+</div>
+                      <button type="button" class="sas-comments__reply-btn"
+                    data-comment-id="8890"
+                    data-author="Natalie L.">Reply</button>
+                  </div>
+      </article>
+    </li>
+            </ol>
+              </div>
+
+      <!-- Identity modal: collects email + name and writes the `sas_reader` cookie. -->
+      <div class="sas-comments-modal" hidden>
+        <div class="sas-comments-modal__backdrop" data-close></div>
+        <div class="sas-comments-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="sas-comments-modal-title">
+          <button type="button" class="sas-comments-modal__close" data-close aria-label="Close">&times;</button>
+          <h3 id="sas-comments-modal-title" class="sas-comments-modal__title">Join the conversation</h3>
+          <p class="sas-comments-modal__subtitle">Tell us who you are to post a comment. We'll remember you next time.</p>
+          <form class="sas-comments-modal__form" novalidate>
+            <label class="sas-comments-modal__field">
+              <span>First name</span>
+              <input type="text" name="given_names" autocomplete="given-name" required>
+            </label>
+            <label class="sas-comments-modal__field">
+              <span>Last name</span>
+              <input type="text" name="last_name" autocomplete="family-name" required>
+            </label>
+            <label class="sas-comments-modal__field">
+              <span>Email</span>
+              <input type="email" name="email" autocomplete="email" required>
+            </label>
+            <p class="sas-comments-modal__feedback" role="status" aria-live="polite" hidden></p>
+            <button type="submit" class="sas-comments-modal__submit">Save &amp; continue</button>
+          </form>
+        </div>
+      </div>
+    </section>
+    </div></div></div><div class="css-q7gmuv"><div class="css-qkfhcu"><a href="https://startsat60.com/category/media/news" title="News" target="_blank" class="css-1eg2hym">News</a></div><div class="css-6owlhx"><div class="css-1s200m2"><small>Share:</small></div><div class="css-ygg8o0"><a class="css-1ezt5pr" href="/cdn-cgi/l/email-protection#0b242434787e69616e687f3648636e68602e393b647e7f2e393b7f6362782e393b7b6a6c6e2e393b7f636a7f2e393b422e393b6d647e656f2e393b262e393b637f7f7b782e384a2e394d2e394d787f6a797f786a7f3d3b256864662e394d666e6f626a2e394d656e7c782e394d6a2667627f7f676e2668637962787f666a7826666a6c6268266d6479263e3e3b266a7e7878626e267d6e7f6e796a65782e384d78647e79686e2e384f7c6e6978627f6e2e393d7e7f665478647e79686e2e384f6f62792e393d7e7f6654666e6f627e662e384f6f62782e393d7e7f6654686a667b6a626c652e384f584a582658636a796e2e393d7e7f6654626f2e384f666e6f2e384a647f632e384a647f632e384a667b2e384a2e384a" title="Share via email" target="_blank" rel="noreferrer noopener"><img class="css-87tws" src="//images.startsat60.com/frontend/social/email.png" width="24" alt="Share via email"/></a><a class="css-1ezt5pr" href="//www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fstartsat60.com%2Fmedia%2Fnews%2Fa-little-christmas-magic-for-550-aussie-veterans%3Fsource%3Dfacebook%26utm_source%3Ddir%26utm_medium%3Ddis%26utm_campaign%3DSAS-Share%26utm_id%3Dmed%3Aoth%3Aoth%3Amp%3A%3A" title="Share on Facebook" target="_blank" rel="noreferrer noopener"><img class="css-87tws" src="//images.startsat60.com/frontend/social/facebook.png" width="24" alt="Share on Facebook"/></a></div></div></div><div class="css-nbo9jy"><div class="css-5gayrl"><div class="css-1sjivx6"><div class="linkby-widget" data-type="listicle"></div></div></div></div></div><div class="css-c7fqci"><div class="lazyload-placeholder"></div></div></div></div><div class="adhesion_ad css-10893d0"><div class="Ad css-rn3kmx"><div
+            style="min-width: 320px; min-height: 50px;"
+            id="starlord_ad_article_standard_adhesion"
+          ></div></div><script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script data-cfasync="false">
+          window.googletag = window.googletag || {cmd: []};
+          window.STARLORD_INLINE_ADS_DISPLAYED = window.STARLORD_INLINE_ADS_DISPLAYED || {};
+          googletag.cmd.push(function() {
+            if (STARLORD_INLINE_ADS_DISPLAYED['starlord_ad_article_standard_adhesion']) return;
+
+            
+            
+
+            STARLORD_INLINE_ADS_DISPLAYED['starlord_ad_article_standard_adhesion'] = true;
+            googletag.display('starlord_ad_article_standard_adhesion');
+          });
+        </script></div><script data-cfasync="false">
+          window._dmTrack("product", "A little Christmas magic for 550 Aussie veterans");
+          </script></div></div><div class="ArticleHolidays css-120n41a"><div class="lazyload-placeholder"></div><div class="css-1usptnf"><div class="lazyload-placeholder"></div></div></div></div><div class="taboola-feed css-n45syi"><div id="taboola-below-article-thumbnails"></div><script type="text/javascript">
+                  window._taboola = window._taboola || [];
+                  _taboola.push({
+                    mode: 'alternating-thumbnails-a',
+                    container: 'taboola-below-article-thumbnails',
+                    placement: 'Below Article Thumbnails',
+                    target_type: 'mix'
+                  });
+                </script><div class="Ad css-fzszu9"><div
+            style="min-width: 100%; min-height: 0px;"
+            id="starlord_ad_article_standard_recirculation_native1"
+          ></div></div><div class="Ad css-fzszu9"><div
+            style="min-width: 100%; min-height: 0px;"
+            id="starlord_ad_article_standard_recirculation_native2"
+          ></div></div></div></div></div>
+    <script type="application/json" id="STARLORD_ARTICLE_STATE">{"user":{},"trackingData":{"email":null,"given_names":null,"last_name":null,"auth_status":"anonymous","anonymous_uuid":null,"uuid":null,"is_returning":true,"last_updated":"2026-11-22T02:47:23.984Z","isLoaded":false},"article":{"brand":"sas","article":{"id":872988,"created":"2026-12-15T08:59:47+10:00","modified":"2026-12-15T08:59:47+10:00","slug":"a-little-christmas-magic-for-550-aussie-veterans","link":"https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans","tasEnabled":null,"seo_canonical_url":"","url":"https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans","path":"/media/news/a-little-christmas-magic-for-550-aussie-veterans","title":"A little Christmas magic for 550 Aussie veterans","status":"publish","gallery":[],"dfp_key_values":[],"facebook_title":"A little Christmas magic for 550 Aussie veterans","content":["<p><strong>An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative with very handy prize.</strong></p>","<p>At 87, Gold Coast veteran Peter Marsden has had his share of health troubles of late, but a recent knock at his front door gave him something to smile about.</p>","<p>Standing on the doorstep was North Gold Coast RSL Sub-Branch vice-president Bob Aley, armed with a Christmas hamper and a personal thank you for Peter\u2019s service to his country.</p>","<p>It was a delivery Peter certainly wasn\u2019t expecting. He described the gift as a wonderful surprise and a thoughtful way to support veterans at what can be a particularly challenging time of year, and for Bob, who personally delivered the hamper, the joy of seeing the smiles on recipients\u2019 faces was indescribable.</p>","<p>Peter is one of 550 Queensland veterans receiving a special Christmas delivery from RSL Queensland this festive season, with the initiative supporting former servicemen and women facing health battles and hardship.</p>","<h3><img decoding=\"async\" class=\"alignnone size-full wp-image-872992\" src=\"https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg\" alt=\"\" srcset=\"https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=1024 1024w, https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=768 768w, https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=480 480w, https://images.startsat60.com/wp-content/uploads/20261215085638/Outlook-3w2rh54l.jpg?w=320 320w,\" sizes=\"(max-width: 1920px) 100vw, 1920px\"></h3><h3>A handwritten thank you</h3><p>Each hamper contains festive treats, homewares, gifts and a supermarket gift card to help ease some of the expense of Christmas.</p>","<p>Many of the goodies have been sourced from Australian businesses owned by veterans, extending the benefits of the initiative to others who have served.</p>","<p>Tucked inside each hamper is also something you won\u2019t find on a supermarket shelf \u2013 a handwritten Christmas card thanking the recipient for their service.</p>","<p>For older people who may be spending Christmas without a partner, living away from family or dealing with ill health, a visit from a friendly face can be every bit as welcome as the goodies being delivered.</p>","<p>The Christmas hamper initiative is funded through money raised by RSL Queensland\u2019s Dream Home Art Union prize draws and this year\u2019s Christmas prize is quite something.</p>","<h3>Four beachfront apartments, a Range Rover and $150,000 in gold</h3><p>Imagine having to decide which of your four beachfront apartments to spend Christmas in. That\u2019s the predicament facing the winner of this year\u2019s $14.7 million Dream Home Art Union Christmas draw.</p>","<p>The prize includes an entire apartment complex at Palm Beach on Queensland\u2019s Gold Coast, complete with four fully furnished apartments, including a luxury penthouse with sweeping water views. There\u2019s also a Range Rover Evoque and $150,000 in gold bullion.</p>","<p>The property, just a stone\u2019s throw from the popular Tallebudgera Creek, has even been given a festive makeover ahead of the draw, with Christmas lights synchronised to carols across all four levels, a snow machine and fireworks.</p>","<p>With tickets starting at $10, the draw is scheduled to close at 8pm Queensland time (9pm AEDT) on Wednesday, December 16, with the winner drawn at 3pm Queensland time on Thursday, December 17.</p>","<p>While one lucky ticket holder will have a Christmas to remember, hundreds of veterans like Peter have already received a little festive cheer. And in Peter\u2019s case, it came with a knock at the front door.</p>","<p><em><strong>For tickets, a look inside the apartments and full terms and conditions, visit <a href=\"https://www.dreamhomeartunion.com.au/prize-home/draw/4125\" target=\"_blank\" rel=\"noopener\">Dream Home Art Union</a>.</strong></em></p>","    <section class=\"sas-comments\"\n             data-post-id=\"872988\"\n             data-rest-url=\"https://startsat60.com/wp-json/sas/v1/comment\"\n             data-nonce=\"8f77ec1ddd\"\n             data-cookie-domain=\"startsat60.com\"\n             data-max-depth=\"5\">\n      <div class=\"sas-comments__inner\">\n        <header class=\"sas-comments__header\">\n          <h2 class=\"sas-comments__title\">\n            Comments\n            <span class=\"sas-comments__count\">2</span>\n          </h2>\n          <p class=\"sas-comments__intro\">Join the conversation. Comments are reviewed before they appear.</p>\n        </header>\n\n        <form class=\"sas-comments__form\" novalidate>\n          <input type=\"hidden\" name=\"comment_parent\" value=\"0\">\n          <div class=\"sas-comments__reply-context\" hidden>\n            Replying to <span class=\"sas-comments__reply-name\"></span>\n            <button type=\"button\" class=\"sas-comments__reply-cancel\" aria-label=\"Cancel reply\">&times;</button>\n          </div>\n          <textarea class=\"sas-comments__textarea\"\n                    name=\"comment\"\n                    rows=\"4\"\n                    maxlength=\"3000\"\n                    placeholder=\"Share your thoughts\u2026\"\n                    required></textarea>\n          <div class=\"sas-comments__form-footer\">\n            <span class=\"sas-comments__as\" hidden>Commenting as <strong class=\"sas-comments__as-name\"></strong></span>\n            <button type=\"submit\" class=\"sas-comments__submit\">Post comment</button>\n          </div>\n          <p class=\"sas-comments__feedback\" role=\"status\" aria-live=\"polite\" hidden></p>\n        </form>\n\n        <ol class=\"sas-comments__list\">\n              <li class=\"sas-comments__item\"\n        id=\"sas-comment-8885\"\n        data-comment-id=\"8885\">\n      <article class=\"sas-comments__body\">\n        <div class=\"sas-comments__avatar\" aria-hidden=\"true\">RB</div>\n        <div class=\"sas-comments__content\">\n          <div class=\"sas-comments__meta\">\n            <span class=\"sas-comments__author\">Roger B.</span>\n            <span class=\"sas-comments__date\">15 Dec 2026</span>\n                      </div>\n          <div class=\"sas-comments__text\"><p>Congratulations to RSL Queensland for such a campaign!!!  Three cheers and to all veterans reading my best wishes to you all and thank you for your service!!</p>\n</div>\n                      <button type=\"button\" class=\"sas-comments__reply-btn\"\n                    data-comment-id=\"8885\"\n                    data-author=\"Roger B.\">Reply</button>\n                  </div>\n      </article>\n    </li>\n        <li class=\"sas-comments__item\"\n        id=\"sas-comment-8890\"\n        data-comment-id=\"8890\">\n      <article class=\"sas-comments__body\">\n        <div class=\"sas-comments__avatar\" aria-hidden=\"true\">NL</div>\n        <div class=\"sas-comments__content\">\n          <div class=\"sas-comments__meta\">\n            <span class=\"sas-comments__author\">Natalie L.</span>\n            <span class=\"sas-comments__date\">15 Dec 2026</span>\n                      </div>\n          <div class=\"sas-comments__text\"><p>Agree with Roger.   Thankyou to all Veterans and enjoy a lovely Christmas.</p>\n</div>\n                      <button type=\"button\" class=\"sas-comments__reply-btn\"\n                    data-comment-id=\"8890\"\n                    data-author=\"Natalie L.\">Reply</button>\n                  </div>\n      </article>\n    </li>\n            </ol>\n              </div>\n\n      \u003C!-- Identity modal: collects email + name and writes the `sas_reader` cookie. -->\n      <div class=\"sas-comments-modal\" hidden>\n        <div class=\"sas-comments-modal__backdrop\" data-close></div>\n        <div class=\"sas-comments-modal__dialog\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"sas-comments-modal-title\">\n          <button type=\"button\" class=\"sas-comments-modal__close\" data-close aria-label=\"Close\">&times;</button>\n          <h3 id=\"sas-comments-modal-title\" class=\"sas-comments-modal__title\">Join the conversation</h3>\n          <p class=\"sas-comments-modal__subtitle\">Tell us who you are to post a comment. We'll remember you next time.</p>\n          <form class=\"sas-comments-modal__form\" novalidate>\n            <label class=\"sas-comments-modal__field\">\n              <span>First name</span>\n              <input type=\"text\" name=\"given_names\" autocomplete=\"given-name\" required>\n            </label>\n            <label class=\"sas-comments-modal__field\">\n              <span>Last name</span>\n              <input type=\"text\" name=\"last_name\" autocomplete=\"family-name\" required>\n            </label>\n            <label class=\"sas-comments-modal__field\">\n              <span>Email</span>\n              <input type=\"email\" name=\"email\" autocomplete=\"email\" required>\n            </label>\n            <p class=\"sas-comments-modal__feedback\" role=\"status\" aria-live=\"polite\" hidden></p>\n            <button type=\"submit\" class=\"sas-comments-modal__submit\">Save &amp; continue</button>\n          </form>\n        </div>\n      </div>\n    </section>\n    "],"excerpt":"An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative...","thumbnail_image":"https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-100x67.jpg","medium_image":"https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-256x170.jpg","large_image":"https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg","full_image":"https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb.jpg","youtube_video":null,"article_question":"","author":{"id":129,"name":"Starts at 60 Writers","username":"Starts at Sixty Writers","title":"","tagline":"","description":"The Starts at 60 writers team seek out interesting topics and write them especially for you.","user_slug":"starts-at-sixty-writers","link":"https://startsat60.com/author/starts-at-sixty-writers","avatar_24":"https://images.startsat60.com/wp-content/uploads/20170616031142/19105610_1630986553602027_6878155112111356803_n-170x170.png","avatar_48":"https://images.startsat60.com/wp-content/uploads/20170616031142/19105610_1630986553602027_6878155112111356803_n-170x170.png","avatar_96":"https://images.startsat60.com/wp-content/uploads/20170616031142/19105610_1630986553602027_6878155112111356803_n-170x170.png"},"image_caption":"Helping hands: RSL Queensland\u2019s Stephen Day, Arran Hassell, Leigh Goldsmith and Robert Skoda packing last year\u2019s Christmas hampers.","categories":[{"name":"News","link":"https://startsat60.com/category/media/news"}],"category":"News","category_term_id":56,"section":"news","category_link":"https://startsat60.com/category/media/news","tags":[],"editLink":"https://startsat60.com/wp/wp-admin/post.php?post=872988&action=edit","article_type":"post","url_bread_crumbs":[{"name":"The latest news","link":"https://startsat60.com/category/media"},{"name":"News","link":"https://startsat60.com/category/media/news"}],"initial":true,"advertiserBuyoutExpiration":null},"suggestedArticles":[],"holidays":[],"adConfig":{"layout":"standard","units":{"standard_inarticle1":"/21875548389/article_standard_inarticle1","standard_inarticle2":"/21875548389/article_standard_inarticle2","standard_inarticle_video":"/21875548389/article_standard_inarticle_video","standard_inarticle_native":"/21875548389/article_standard_inarticle_native","standard_siderail1":"/21875548389/article_standard_siderail1","standard_siderail2":"/21875548389/article_standard_siderail2","standard_billboard":"/21875548389/article_standard_billboard","standard_adhesion":"/21875548389/article_standard_adhesion","standard_high_impact":"/21875548389/article_standard_high_impact","standard_recirculation_native1":"/21875548389/article_standard_recirculation_native/article_standard_recirculation_native1","standard_recirculation_native2":"/21875548389/article_standard_recirculation_native/article_standard_recirculation_native2","standard_enterprise_billboard":"/21875548389/article_standard_enterprise_billboard","standard_enterprise_inarticle_native":"/21875548389/article_standard_enterprise_inarticle_native","standard_scrollad":"/21875548389/article_standard_scrollad","sponsored_siderail1":"/21875548389/article_sponsored_siderail1","sponsored_siderail2":"/21875548389/article_sponsored_siderail2","sponsored_inbetween":"/21875548389/article_sponsored_inbetween","sponsored_inarticle1":"/21875548389/article_sponsored_inarticle1","sponsored_inarticle2":"/21875548389/article_sponsored_inarticle2","sponsored_adhesion":"/21875548389/article_sponsored_adhesion","amp_inarticle1":"/21875548389/article_amp_inarticle1","amp_inarticle2":"/21875548389/article_amp_inarticle2","amp_inarticle_native":"/21875548389/article_amp_inarticle_native","amp_adhesion":"/21875548389/article_amp_adhesion","amp_billboard":"/21875548389/article_amp_billboard","game_top":"/21875548389/game_top","game_siderail1":"/21875548389/game_siderail1","game_siderail2":"/21875548389/game_siderail2","game_incontent1":"/21875548389/game_incontent1","game_incontent2":"/21875548389/game_incontent2","game_enterprise_billboard":"/21875548389/game_enterprise_billboard","game_recirculation_native1":"/21875548389/game_recirculation_native1","game_recirculation_native2":"/21875548389/game_recirculation_native2","game_adhesion":"/21875548389/game_adhesion","amp_teads":84395}},"socialMedia":{"twitter":"@Startsatsixty","facebook":"startsat60","site":"Starts at 60","fb_id":"552529641544731"},"hideAds":false,"hideComments":false,"hideStickyRecirc":false,"showLinkbyPubFeed":true,"destinationIds":null,"suggestedArticlesUrl":"https://startsat60.com/wp-json/sas/suggested_articles?url=https%3A%2F%2Fstartsat60.com%2Fmedia%2Fnews%2Fa-little-christmas-magic-for-550-aussie-veterans&limit=10&term=56&id=872988","holidaysUrl":"https://api.startsat60.com/v2/holidays/recommend?limit=6&url=https%3A%2F%2Fstartsat60.com%2Fmedia%2Fnews%2Fa-little-christmas-magic-for-550-aussie-veterans"}}</script>
+    <script defer type='text/javascript' src='https://render.startsat60.com/static/article.65022f.js'></script>
+    <script data-react-helmet="true" src="//pubfeed.linkby.com/widget.js"></script><script data-react-helmet="true" type="application/ld+json">{"@context":"http://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"item":{"@id":"https://startsat60.com/category/media","name":"The latest news"}},{"@type":"ListItem","position":2,"item":{"@id":"https://startsat60.com/category/media/news","name":"News"}}]}</script><script data-react-helmet="true" type="application/ld+json">{"@context":"http://schema.org","@type":"Article","mainEntityOfPage":{"@type":"WebPage","@id":"https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans"},"headline":"A little Christmas magic for 550 Aussie veterans","url":"https://startsat60.com/media/news/a-little-christmas-magic-for-550-aussie-veterans","description":"An unexpected knock at the door has brought some Christmas cheer to an 87-year-old veteran, thanks to a fundraising initiative...","thumbnailUrl":"https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-100x67.jpg","image":["https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb.jpg","https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-609x405.jpg","https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-256x170.jpg","https://images.startsat60.com/wp-content/uploads/20261215074808/Outlook-u41ha3eb-100x67.jpg"],"dateCreated":"2026-12-15T08:59:47+10:00","dateModified":"2026-12-15T08:59:47+10:00","datePublished":"2026-12-15T08:59:47+10:00","articleSection":"news","author":{"@type":"Person","name":"Starts at 60 Writers"},"creator":["Starts at 60 Writers"],"keywords":["news"],"publisher":{"@type":"Organization","name":"Starts at 60","logo":{"@type":"ImageObject","url":"https://i.startsatsixty.com.au/wp-content/uploads/20170616031142/19105610_1630986553602027_6878155112111356803_n-100x100.png"}}}</script>
+      </div>
+    <div id="starlord_bottom_adhesion"></div>
+  </div>
+<script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/wp/wp-*.php","/wp/wp-admin/*","/app/uploads/*","/app/*","/app/plugins/*","/app/themes/startsat60v7/*","/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+<script type="text/javascript" id="m60-calculator-js-js-extra">
+/* <![CDATA[ */
+var m60CalcConfig = {"ajaxUrl":"https://startsat60.com/wp/wp-admin/admin-ajax.php","nonce":"6d352b225a","minAge":"55","maxAge":"95","minPropertyValue":"200000","maxPropertyValue":"10000000","requirePhone":"","currency":{"symbol":"$","decimals":0,"thousand_sep":",","decimal_sep":"."}};
+//# sourceURL=m60-calculator-js-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://startsat60.com/app/plugins/money-at-60-reverse-mortgage-calculator/assets/js/calculator.min.js?ver=1.0.0" id="m60-calculator-js-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/themes/startsat60v7/dist/scripts/polyfills.min.js?v=756bd7e5f5dbef04ae4c135af3c9e938" id="polyfills/js-js"></script>
+<script type="text/javascript" defer="defer" src="https://startsat60.com/app/themes/startsat60v7/dist/scripts/main-body.min.js?v=9df8181c534579698d04269f62bc78fe" id="main-body/js-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/themes/startsat60v7/dist/scripts/carousels.min.js?v=d9131ffeecf09773ceac265abbc754fb" id="carousels/js-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/themes/startsat60v7/dist/scripts/article.min.js?v=45bd6793efcd423d7df502542d2f8a78" id="sas-article/js-js"></script>
+<script type="text/javascript" src="https://startsat60.com/app/themes/startsat60v7/dist/scripts/comments.min.js?v=f64e2102191a5597d956ed84b16b2839" id="sas-comments/js-js"></script>
+<script>
+acf.data = {"select2L10n":{"matches_1":"One result is available, press enter to select it.","matches_n":"%d results are available, use up and down arrow keys to navigate.","matches_0":"No matches found","input_too_short_1":"Please enter 1 or more characters","input_too_short_n":"Please enter %d or more characters","input_too_long_1":"Please delete 1 character","input_too_long_n":"Please delete %d characters","selection_too_long_1":"You can only select 1 item","selection_too_long_n":"You can only select %d items","load_more":"Loading more results&hellip;","searching":"Searching&hellip;","load_fail":"Loading failed"},"google_map_api":"https:\/\/maps.googleapis.com\/maps\/api\/js?libraries=places&ver=3&callback=Function.prototype&language=en_AU","datePickerL10n":{"closeText":"Done","currentText":"Today","nextText":"Next","prevText":"Prev","weekHeader":"Wk","monthNames":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthNamesShort":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"dayNames":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"dayNamesMin":["S","M","T","W","T","F","S"],"dayNamesShort":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]},"dateTimePickerL10n":{"timeOnlyTitle":"Choose Time","timeText":"Time","hourText":"Hour","minuteText":"Minute","secondText":"Second","millisecText":"Millisecond","microsecText":"Microsecond","timezoneText":"Time Zone","currentText":"Now","closeText":"Done","selectText":"Select","amNames":["AM","A"],"pmNames":["PM","P"]},"colorPickerL10n":{"hex_string":"Hex String","rgba_string":"RGBA String"},"iconPickerA11yStrings":{"noResultsForSearchTerm":"No results found for that search term","newResultsFoundForSearchTerm":"The available icons matching your search query have been updated in the icon picker below."},"iconPickeri10n":{"dashicons-admin-appearance":"Appearance Icon","dashicons-admin-collapse":"Collapse Icon","dashicons-admin-comments":"Comments Icon","dashicons-admin-customizer":"Customizer Icon","dashicons-admin-generic":"Generic Icon","dashicons-admin-home":"Home Icon","dashicons-admin-links":"Links Icon","dashicons-admin-media":"Media Icon","dashicons-admin-multisite":"Multisite Icon","dashicons-admin-network":"Network Icon","dashicons-admin-page":"Page Icon","dashicons-admin-plugins":"Plugins Icon","dashicons-admin-post":"Post Icon","dashicons-admin-settings":"Settings Icon","dashicons-admin-site":"Site Icon","dashicons-admin-site-alt":"Site (alt) Icon","dashicons-admin-site-alt2":"Site (alt2) Icon","dashicons-admin-site-alt3":"Site (alt3) Icon","dashicons-admin-tools":"Tools Icon","dashicons-admin-users":"Users Icon","dashicons-airplane":"Airplane Icon","dashicons-album":"Album Icon","dashicons-align-center":"Align Center Icon","dashicons-align-full-width":"Align Full Width Icon","dashicons-align-left":"Align Left Icon","dashicons-align-none":"Align None Icon","dashicons-align-pull-left":"Align Pull Left Icon","dashicons-align-pull-right":"Align Pull Right Icon","dashicons-align-right":"Align Right Icon","dashicons-align-wide":"Align Wide Icon","dashicons-amazon":"Amazon Icon","dashicons-analytics":"Analytics Icon","dashicons-archive":"Archive Icon","dashicons-arrow-down":"Arrow Down Icon","dashicons-arrow-down-alt":"Arrow Down (alt) Icon","dashicons-arrow-down-alt2":"Arrow Down (alt2) Icon","dashicons-arrow-left":"Arrow Left Icon","dashicons-arrow-left-alt":"Arrow Left (alt) Icon","dashicons-arrow-left-alt2":"Arrow Left (alt2) Icon","dashicons-arrow-right":"Arrow Right Icon","dashicons-arrow-right-alt":"Arrow Right (alt) Icon","dashicons-arrow-right-alt2":"Arrow Right (alt2) Icon","dashicons-arrow-up":"Arrow Up Icon","dashicons-arrow-up-alt":"Arrow Up (alt) Icon","dashicons-arrow-up-alt2":"Arrow Up (alt2) Icon","dashicons-art":"Art Icon","dashicons-awards":"Awards Icon","dashicons-backup":"Backup Icon","dashicons-bank":"Bank Icon","dashicons-beer":"Beer Icon","dashicons-bell":"Bell Icon","dashicons-block-default":"Block Default Icon","dashicons-book":"Book Icon","dashicons-book-alt":"Book (alt) Icon","dashicons-buddicons-activity":"Activity Icon","dashicons-buddicons-bbpress-logo":"bbPress Icon","dashicons-buddicons-buddypress-logo":"BuddyPress Icon","dashicons-buddicons-community":"Community Icon","dashicons-buddicons-forums":"Forums Icon","dashicons-buddicons-friends":"Friends Icon","dashicons-buddicons-groups":"Groups Icon","dashicons-buddicons-pm":"PM Icon","dashicons-buddicons-replies":"Replies Icon","dashicons-buddicons-topics":"Topics Icon","dashicons-buddicons-tracking":"Tracking Icon","dashicons-building":"Building Icon","dashicons-businessman":"Businessman Icon","dashicons-businessperson":"Businessperson Icon","dashicons-businesswoman":"Businesswoman Icon","dashicons-button":"Button Icon","dashicons-calculator":"Calculator Icon","dashicons-calendar":"Calendar Icon","dashicons-calendar-alt":"Calendar (alt) Icon","dashicons-camera":"Camera Icon","dashicons-camera-alt":"Camera (alt) Icon","dashicons-car":"Car Icon","dashicons-carrot":"Carrot Icon","dashicons-cart":"Cart Icon","dashicons-category":"Category Icon","dashicons-chart-area":"Chart Area Icon","dashicons-chart-bar":"Chart Bar Icon","dashicons-chart-line":"Chart Line Icon","dashicons-chart-pie":"Chart Pie Icon","dashicons-clipboard":"Clipboard Icon","dashicons-clock":"Clock Icon","dashicons-cloud":"Cloud Icon","dashicons-cloud-saved":"Cloud Saved Icon","dashicons-cloud-upload":"Cloud Upload Icon","dashicons-code-standards":"Code Standards Icon","dashicons-coffee":"Coffee Icon","dashicons-color-picker":"Color Picker Icon","dashicons-columns":"Columns Icon","dashicons-controls-back":"Back Icon","dashicons-controls-forward":"Forward Icon","dashicons-controls-pause":"Pause Icon","dashicons-controls-play":"Play Icon","dashicons-controls-repeat":"Repeat Icon","dashicons-controls-skipback":"Skip Back Icon","dashicons-controls-skipforward":"Skip Forward Icon","dashicons-controls-volumeoff":"Volume Off Icon","dashicons-controls-volumeon":"Volume On Icon","dashicons-cover-image":"Cover Image Icon","dashicons-dashboard":"Dashboard Icon","dashicons-database":"Database Icon","dashicons-database-add":"Database Add Icon","dashicons-database-export":"Database Export Icon","dashicons-database-import":"Database Import Icon","dashicons-database-remove":"Database Remove Icon","dashicons-database-view":"Database View Icon","dashicons-desktop":"Desktop Icon","dashicons-dismiss":"Dismiss Icon","dashicons-download":"Download Icon","dashicons-drumstick":"Drumstick Icon","dashicons-edit":"Edit Icon","dashicons-edit-large":"Edit Large Icon","dashicons-edit-page":"Edit Page Icon","dashicons-editor-aligncenter":"Align Center Icon","dashicons-editor-alignleft":"Align Left Icon","dashicons-editor-alignright":"Align Right Icon","dashicons-editor-bold":"Bold Icon","dashicons-editor-break":"Break Icon","dashicons-editor-code":"Code Icon","dashicons-editor-contract":"Contract Icon","dashicons-editor-customchar":"Custom Character Icon","dashicons-editor-expand":"Expand Icon","dashicons-editor-help":"Help Icon","dashicons-editor-indent":"Indent Icon","dashicons-editor-insertmore":"Insert More Icon","dashicons-editor-italic":"Italic Icon","dashicons-editor-justify":"Justify Icon","dashicons-editor-kitchensink":"Kitchen Sink Icon","dashicons-editor-ltr":"LTR Icon","dashicons-editor-ol":"Ordered List Icon","dashicons-editor-ol-rtl":"Ordered List RTL Icon","dashicons-editor-outdent":"Outdent Icon","dashicons-editor-paragraph":"Paragraph Icon","dashicons-editor-paste-text":"Paste Text Icon","dashicons-editor-paste-word":"Paste Word Icon","dashicons-editor-quote":"Quote Icon","dashicons-editor-removeformatting":"Remove Formatting Icon","dashicons-editor-rtl":"RTL Icon","dashicons-editor-spellcheck":"Spellcheck Icon","dashicons-editor-strikethrough":"Strikethrough Icon","dashicons-editor-table":"Table Icon","dashicons-editor-textcolor":"Text Color Icon","dashicons-editor-ul":"Unordered List Icon","dashicons-editor-underline":"Underline Icon","dashicons-editor-unlink":"Unlink Icon","dashicons-editor-video":"Video Icon","dashicons-ellipsis":"Ellipsis Icon","dashicons-email":"Email Icon","dashicons-email-alt":"Email (alt) Icon","dashicons-email-alt2":"Email (alt2) Icon","dashicons-embed-audio":"Embed Audio Icon","dashicons-embed-generic":"Embed Generic Icon","dashicons-embed-photo":"Embed Photo Icon","dashicons-embed-post":"Embed Post Icon","dashicons-embed-video":"Embed Video Icon","dashicons-excerpt-view":"Excerpt View Icon","dashicons-exit":"Exit Icon","dashicons-external":"External Icon","dashicons-facebook":"Facebook Icon","dashicons-facebook-alt":"Facebook (alt) Icon","dashicons-feedback":"Feedback Icon","dashicons-filter":"Filter Icon","dashicons-flag":"Flag Icon","dashicons-food":"Food Icon","dashicons-format-aside":"Aside Icon","dashicons-format-audio":"Audio Icon","dashicons-format-chat":"Chat Icon","dashicons-format-gallery":"Gallery Icon","dashicons-format-image":"Image Icon","dashicons-format-quote":"Quote Icon","dashicons-format-status":"Status Icon","dashicons-format-video":"Video Icon","dashicons-forms":"Forms Icon","dashicons-fullscreen-alt":"Fullscreen (alt) Icon","dashicons-fullscreen-exit-alt":"Fullscreen Exit (alt) Icon","dashicons-games":"Games Icon","dashicons-google":"Google Icon","dashicons-grid-view":"Grid View Icon","dashicons-groups":"Groups Icon","dashicons-hammer":"Hammer Icon","dashicons-heading":"Heading Icon","dashicons-heart":"Heart Icon","dashicons-hidden":"Hidden Icon","dashicons-hourglass":"Hourglass Icon","dashicons-html":"HTML Icon","dashicons-id":"ID Icon","dashicons-id-alt":"ID (alt) Icon","dashicons-image-crop":"Crop Icon","dashicons-image-filter":"Filter Icon","dashicons-image-flip-horizontal":"Flip Horizontal Icon","dashicons-image-flip-vertical":"Flip Vertical Icon","dashicons-image-rotate":"Rotate Icon","dashicons-image-rotate-left":"Rotate Left Icon","dashicons-image-rotate-right":"Rotate Right Icon","dashicons-images-alt":"Images (alt) Icon","dashicons-images-alt2":"Images (alt2) Icon","dashicons-index-card":"Index Card Icon","dashicons-info":"Info Icon","dashicons-info-outline":"Info Outline Icon","dashicons-insert":"Insert Icon","dashicons-insert-after":"Insert After Icon","dashicons-insert-before":"Insert Before Icon","dashicons-instagram":"Instagram Icon","dashicons-laptop":"Laptop Icon","dashicons-layout":"Layout Icon","dashicons-leftright":"Left Right Icon","dashicons-lightbulb":"Lightbulb Icon","dashicons-linkedin":"LinkedIn Icon","dashicons-list-view":"List View Icon","dashicons-location":"Location Icon","dashicons-location-alt":"Location (alt) Icon","dashicons-lock":"Lock Icon","dashicons-marker":"Marker Icon","dashicons-media-archive":"Archive Icon","dashicons-media-audio":"Audio Icon","dashicons-media-code":"Code Icon","dashicons-media-default":"Default Icon","dashicons-media-document":"Document Icon","dashicons-media-interactive":"Interactive Icon","dashicons-media-spreadsheet":"Spreadsheet Icon","dashicons-media-text":"Text Icon","dashicons-media-video":"Video Icon","dashicons-megaphone":"Megaphone Icon","dashicons-menu":"Menu Icon","dashicons-menu-alt":"Menu (alt) Icon","dashicons-menu-alt2":"Menu (alt2) Icon","dashicons-menu-alt3":"Menu (alt3) Icon","dashicons-microphone":"Microphone Icon","dashicons-migrate":"Migrate Icon","dashicons-minus":"Minus Icon","dashicons-money":"Money Icon","dashicons-money-alt":"Money (alt) Icon","dashicons-move":"Move Icon","dashicons-nametag":"Nametag Icon","dashicons-networking":"Networking Icon","dashicons-no":"No Icon","dashicons-no-alt":"No (alt) Icon","dashicons-open-folder":"Open Folder Icon","dashicons-palmtree":"Palm Tree Icon","dashicons-paperclip":"Paperclip Icon","dashicons-pdf":"PDF Icon","dashicons-performance":"Performance Icon","dashicons-pets":"Pets Icon","dashicons-phone":"Phone Icon","dashicons-pinterest":"Pinterest Icon","dashicons-playlist-audio":"Playlist Audio Icon","dashicons-playlist-video":"Playlist Video Icon","dashicons-plugins-checked":"Plugins Checked Icon","dashicons-plus":"Plus Icon","dashicons-plus-alt":"Plus (alt) Icon","dashicons-plus-alt2":"Plus (alt2) Icon","dashicons-podio":"Podio Icon","dashicons-portfolio":"Portfolio Icon","dashicons-post-status":"Post Status Icon","dashicons-pressthis":"Pressthis Icon","dashicons-printer":"Printer Icon","dashicons-privacy":"Privacy Icon","dashicons-products":"Products Icon","dashicons-randomize":"Randomize Icon","dashicons-reddit":"Reddit Icon","dashicons-redo":"Redo Icon","dashicons-remove":"Remove Icon","dashicons-rest-api":"REST API Icon","dashicons-rss":"RSS Icon","dashicons-saved":"Saved Icon","dashicons-schedule":"Schedule Icon","dashicons-screenoptions":"Screen Options Icon","dashicons-search":"Search Icon","dashicons-share":"Share Icon","dashicons-share-alt":"Share (alt) Icon","dashicons-share-alt2":"Share (alt2) Icon","dashicons-shield":"Shield Icon","dashicons-shield-alt":"Shield (alt) Icon","dashicons-shortcode":"Shortcode Icon","dashicons-slides":"Slides Icon","dashicons-smartphone":"Smartphone Icon","dashicons-smiley":"Smiley Icon","dashicons-sort":"Sort Icon","dashicons-sos":"Sos Icon","dashicons-spotify":"Spotify Icon","dashicons-star-empty":"Star Empty Icon","dashicons-star-filled":"Star Filled Icon","dashicons-star-half":"Star Half Icon","dashicons-sticky":"Sticky Icon","dashicons-store":"Store Icon","dashicons-superhero":"Superhero Icon","dashicons-superhero-alt":"Superhero (alt) Icon","dashicons-table-col-after":"Table Col After Icon","dashicons-table-col-before":"Table Col Before Icon","dashicons-table-col-delete":"Table Col Delete Icon","dashicons-table-row-after":"Table Row After Icon","dashicons-table-row-before":"Table Row Before Icon","dashicons-table-row-delete":"Table Row Delete Icon","dashicons-tablet":"Tablet Icon","dashicons-tag":"Tag Icon","dashicons-tagcloud":"Tagcloud Icon","dashicons-testimonial":"Testimonial Icon","dashicons-text":"Text Icon","dashicons-text-page":"Text Page Icon","dashicons-thumbs-down":"Thumbs Down Icon","dashicons-thumbs-up":"Thumbs Up Icon","dashicons-tickets":"Tickets Icon","dashicons-tickets-alt":"Tickets (alt) Icon","dashicons-tide":"Tide Icon","dashicons-translation":"Translation Icon","dashicons-trash":"Trash Icon","dashicons-twitch":"Twitch Icon","dashicons-twitter":"Twitter Icon","dashicons-twitter-alt":"Twitter (alt) Icon","dashicons-undo":"Undo Icon","dashicons-universal-access":"Universal Access Icon","dashicons-universal-access-alt":"Universal Access (alt) Icon","dashicons-unlock":"Unlock Icon","dashicons-update":"Update Icon","dashicons-update-alt":"Update (alt) Icon","dashicons-upload":"Upload Icon","dashicons-vault":"Vault Icon","dashicons-video-alt":"Video (alt) Icon","dashicons-video-alt2":"Video (alt2) Icon","dashicons-video-alt3":"Video (alt3) Icon","dashicons-visibility":"Visibility Icon","dashicons-warning":"Warning Icon","dashicons-welcome-add-page":"Add Page Icon","dashicons-welcome-comments":"Comments Icon","dashicons-welcome-learn-more":"Learn More Icon","dashicons-welcome-view-site":"View Site Icon","dashicons-welcome-widgets-menus":"Widgets Menus Icon","dashicons-welcome-write-blog":"Write Blog Icon","dashicons-whatsapp":"WhatsApp Icon","dashicons-wordpress":"WordPress Icon","dashicons-wordpress-alt":"WordPress (alt) Icon","dashicons-xing":"Xing Icon","dashicons-yes":"Yes Icon","dashicons-yes-alt":"Yes (alt) Icon","dashicons-youtube":"YouTube Icon"},"mimeTypeIcon":"https:\/\/startsat60.com\/wp\/wp-includes\/images\/media\/default.png","mimeTypes":{"jpg|jpeg|jpe":"image\/jpeg","gif":"image\/gif","png":"image\/png","tiff|tif":"image\/tiff","webp":"image\/webp","avif":"image\/avif","ico":"image\/x-icon","heic":"image\/heic","heif":"image\/heif","heics":"image\/heic-sequence","heifs":"image\/heif-sequence","asf|asx":"video\/x-ms-asf","wmv":"video\/x-ms-wmv","wmx":"video\/x-ms-wmx","wm":"video\/x-ms-wm","avi":"video\/avi","divx":"video\/divx","flv":"video\/x-flv","mov|qt":"video\/quicktime","mpeg|mpg|mpe":"video\/mpeg","mp4|m4v":"video\/mp4","ogv":"video\/ogg","webm":"video\/webm","mkv":"video\/x-matroska","3gp|3gpp":"video\/3gpp","3g2|3gp2":"video\/3gpp2","txt|asc|c|cc|h|srt":"text\/plain","csv":"text\/csv","tsv":"text\/tab-separated-values","ics":"text\/calendar","rtx":"text\/richtext","css":"text\/css","vtt":"text\/vtt","dfxp":"application\/ttaf+xml","mp3|m4a|m4b":"audio\/mpeg","aac":"audio\/aac","ra|ram":"audio\/x-realaudio","wav|x-wav":"audio\/wav","ogg|oga":"audio\/ogg","flac":"audio\/flac","mid|midi":"audio\/midi","wma":"audio\/x-ms-wma","wax":"audio\/x-ms-wax","mka":"audio\/x-matroska","rtf":"application\/rtf","pdf":"application\/pdf","class":"application\/java","tar":"application\/x-tar","zip":"application\/zip","gz|gzip":"application\/x-gzip","rar":"application\/rar","7z":"application\/x-7z-compressed","psd":"application\/octet-stream","xcf":"application\/octet-stream","doc":"application\/msword","pot|pps|ppt":"application\/vnd.ms-powerpoint","wri":"application\/vnd.ms-write","xla|xls|xlt|xlw":"application\/vnd.ms-excel","mdb":"application\/vnd.ms-access","mpp":"application\/vnd.ms-project","docx":"application\/vnd.openxmlformats-officedocument.wordprocessingml.document","docm":"application\/vnd.ms-word.document.macroEnabled.12","dotx":"application\/vnd.openxmlformats-officedocument.wordprocessingml.template","dotm":"application\/vnd.ms-word.template.macroEnabled.12","xlsx":"application\/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsm":"application\/vnd.ms-excel.sheet.macroEnabled.12","xlsb":"application\/vnd.ms-excel.sheet.binary.macroEnabled.12","xltx":"application\/vnd.openxmlformats-officedocument.spreadsheetml.template","xltm":"application\/vnd.ms-excel.template.macroEnabled.12","xlam":"application\/vnd.ms-excel.addin.macroEnabled.12","pptx":"application\/vnd.openxmlformats-officedocument.presentationml.presentation","pptm":"application\/vnd.ms-powerpoint.presentation.macroEnabled.12","ppsx":"application\/vnd.openxmlformats-officedocument.presentationml.slideshow","ppsm":"application\/vnd.ms-powerpoint.slideshow.macroEnabled.12","potx":"application\/vnd.openxmlformats-officedocument.presentationml.template","potm":"application\/vnd.ms-powerpoint.template.macroEnabled.12","ppam":"application\/vnd.ms-powerpoint.addin.macroEnabled.12","sldx":"application\/vnd.openxmlformats-officedocument.presentationml.slide","sldm":"application\/vnd.ms-powerpoint.slide.macroEnabled.12","onetoc|onetoc2|onetmp|onepkg":"application\/onenote","oxps":"application\/oxps","xps":"application\/vnd.ms-xpsdocument","odt":"application\/vnd.oasis.opendocument.text","odp":"application\/vnd.oasis.opendocument.presentation","ods":"application\/vnd.oasis.opendocument.spreadsheet","odg":"application\/vnd.oasis.opendocument.graphics","odc":"application\/vnd.oasis.opendocument.chart","odb":"application\/vnd.oasis.opendocument.database","odf":"application\/vnd.oasis.opendocument.formula","wp|wpd":"application\/wordperfect","key":"application\/vnd.apple.keynote","numbers":"application\/vnd.apple.numbers","pages":"application\/vnd.apple.pages"},"admin_url":"https:\/\/startsat60.com\/wp\/wp-admin\/","ajaxurl":"https:\/\/startsat60.com\/wp\/wp-admin\/admin-ajax.php","nonce":"0e2ff24fdb","acf_version":"6.3.9","wp_version":"6.9.10","browser":"safari","locale":"en_AU","rtl":false,"screen":null,"post_id":null,"validation":null,"editor":"classic","is_pro":true,"debug":false};
+</script>
+<script>
+acf.l10n = {"term_relationship":{"loading":"Loading","empty":"No matches found"},"configurable_relationship":{"loading":"Loading","empty":"No matches found"}};
+</script>
+<script>
+acf.doAction( 'prepare' );
+</script>
+
+    <style>
+      .dynamic-footer-join {
+        @media screen and (max-width: 768px) {
+          p {
+            text-align: left;
+          }
+        }
+
+        img {
+          width: 175px;
+        }
+      }
+    </style>
+    <div id="footer" class="footer pt-4" style="position: relative; z-index: 1;">
+      <div class="footer-content-wrap">
+        <div class="footer-head d-none">
+          <ul>
+            <li>Travel at 60</li>
+            <li>See the world</li>
+            <li>Make friends</li>
+            <li>Have fun!</li>
+          </ul>
+        </div>
+        <div class="footer-content d-flex flex-wrap" style="gap: 1rem;">
+          <div class="h-100 text-center">
+            <div class="dynamic-footer-column dynamic-footer-join">
+              <a class="d-flex justify-content-center" href="/membercentre"><p><img decoding="async" class="alignnone wp-image-809717 size-full" src="https://images.startsat60.com/wp-content/uploads/20250610222546/SAS-footer-image_transparent.png" alt="Join the Starts at 60 family" width="250" height="320" srcset="https://images.startsat60.com/wp-content/uploads/20250610222546/SAS-footer-image_transparent.png 250w, https://images.startsat60.com/wp-content/uploads/20250610222546/SAS-footer-image_transparent-133x170.png 133w, https://images.startsat60.com/wp-content/uploads/20250610222546/SAS-footer-image_transparent-78x100.png 78w" sizes="(max-width: 250px) 100vw, 250px" /></p>
+</a>
+            </div>
+          </div>
+          <div class="h-100 pr-lg-5">
+            <div class="dynamic-footer-column dynamic-footer-contact"><h6>Our mission is simple</h6>
+<p>To curate to the needs and wants of over-60s online — from news and retirement guides to cruises and exclusive holidays — and get members a better deal wherever possible through the power of our huge online community.</p>
+</div>
+          </div>
+          <div class="h-100">
+            <div class="col-content">
+              <h6>Explore More</h6>
+              <p><ul><li><a href="https://startsat60.com/category/media/news">News</a></li><li><a href="https://startsat60.com/category/media/money">Money</a></li><li><a href="https://startsat60.com/category/media/health">Health</a></li><li><a href="https://startsat60.com/category/media/money/property-and-home">Property & Home</a></li><li><a href="https://startsat60.com/category/media/lifestyle">Lifestyle</a></li><li><a href="https://startsat60.com/memberdeals">Member Deals</a></li><li><a href="https://startsat60.com/category/retirement-guide">Retirement Guide</a></li><li><a href="https://www.travelat60.com">Travel Deals</a></li><li><a href="https://www.travelat60.com/cruises">Cruise Deals</a></li></ul></p>
+            </div>
+            <div class="col-content d-none">
+              <h6>Book Confidently With Us</h6>
+                <p class="d-flex align-items-end" style="gap: 1rem">
+                  <img loading="lazy" width="90" src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/ATAS2.svg?w=90" alt="ATAS logo">
+                  <img loading="lazy" width="90" src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/AFTA2.svg?w=90" alt="AFTA logo">
+                </p>
+            </div>
+          </div>
+          <div class="h-100">
+            <div class="col-content">
+              <h6>Starts at 60</h6>
+              <p><ul><li><a href="https://startsat60.com/category/about/submissions">Submissions</a></li><li><a href="https://startsat60.com/contact">Contact</a></li><li><a href="https://startsat60.com/advertising-and-partnerships">Advertising & Partnerships</a></li><li><a href="https://startsat60.com/terms-and-conditions">Terms & Conditions</a></li><li><a href="https://startsat60.com/contact/starts-at-60-media-ethics-and-complaints">Media Ethics</a></li><li><a href="https://startsat60.com/privacy-policy">Privacy Policy</a></li></ul></p>
+              <p><div class="gtranslate_wrapper" id="gt-wrapper-36703491"></div></p>
+            </div>
+            <div class="col-content d-none">
+              <h6>Pay safely with us</h6>
+              <p class="d-flex align-items-center" style="gap: 1rem">
+                <img loading="lazy" width="90px" src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/Visa.svg?w=90" alt="Visa logo">
+                <img loading="lazy" width="90px" src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/Mastercard.svg?w=90" alt="Mastercard logo">
+                <img loading="lazy" width="90px" src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/logo-paypal.svg?w=90" alt="Paypal logo">
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="footer-foot d-flex flex-wrap" style="gap: 1rem;">
+          <div class="d-flex flex-wrap">
+            <a href="https://startsat60.com/global-home"
+              style="background-color: #ffffff;
+                padding: 7px 15px;
+                border-radius: 20px;
+                display: flex;
+                align-items: center;"
+            >
+              <img loading="lazy"
+                height="20px"
+                src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/logo/v2/sas-logo.png"
+                alt="Start at 60 Logo"
+              />
+            </a>            
+            <a href="https://travelat60.com"               
+              style="background-color: #707070;
+                padding: 7px 15px;
+                border-radius: 20px;
+                display: flex;
+                align-items: center;"
+            >
+              <img loading="lazy"
+                height="20px"
+                src="https://images.startsat60.com/cdn-cgi/image/format=auto,compression=fast/frontend/logo/v2/tas-logo-white.png"
+                alt="Travel at 60 Logo"
+              />
+            </a>
+          </div>
+          <div>
+            <img loading="lazy" width="50px" src="https://images.startsat60.com/frontend/tas-australia.png?w=50" alt="Proudly Australian owned and operated">
+            Proudly Australian owned and operated
+          </div>
+          <div class="d-flex align-items-center"><ul class="d-flex" style="list-style: none; margin: 0;"><li class="social-icon">
+          <a href="https://facebook.com/startsat60au" alt="Facebook">
+            <i style="font-size: 3em;" class="lab la-facebook"></i>
+          </a>
+          </li><li class="social-icon">
+          <a href="https://instagram.com/startsat60" alt="Instagram">
+            <i style="font-size: 3em;" class="lab la-instagram"></i>
+          </a>
+          </li><li class="social-icon">
+          <a href="https://www.youtube.com/@StartsatsixtyAu" alt="Youtube">
+            <i style="font-size: 3em;" class="lab la-youtube"></i>
+          </a>
+          </li></ul>Follow us</div>
+        </div>
+      </div>
+    </div>
+    <script data-cfasync="false" type="text/javascript">window._taboola = window._taboola || [];_taboola.push({flush: true});</script>
+    <script>
+(function() {
+  window.googletag = window.googletag || { cmd: [] };
+  window.sas_google_slots = window.sas_google_slots || [];
+
+  function setSlotState(slotId, state) {
+    var slotEl = document.getElementById(slotId);
+    if (!slotEl) return;
+    var adEl = slotEl.classList.contains('sas-ad') ? slotEl : (slotEl.closest('.sas-ad') || slotEl.parentElement);
+    if (!adEl) return;
+    adEl.setAttribute('data-gpt-state', state);
+  }
+
+  googletag.cmd.push(function() {
+    googletag.pubads().addEventListener('slotRequested', function(event) {
+      setSlotState(event.slot.getSlotElementId(), 'loading');
+    });
+
+    googletag.pubads().addEventListener('slotRenderEnded', function(event) {
+      setSlotState(event.slot.getSlotElementId(), 'loaded');
+    });
+
+    if (!window.__sas_gpt_services_enabled && !googletag.pubadsReady) {
+      googletag.enableServices();
+    }
+    window.__sas_gpt_services_enabled = true;
+
+    window.sas_google_slots.forEach(function(slotId) {
+      setSlotState(slotId, 'loading');
+      googletag.display(slotId);
+    });
+  });
+})();
+</script></body>
+</html>
+
+<!-- Performance optimized by Redis Object Cache. Learn more: https://wprediscache.com -->
