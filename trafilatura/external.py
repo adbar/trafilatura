@@ -17,7 +17,7 @@ from .htmlprocessing import convert_tags, prune_unwanted_nodes, tree_cleaning
 from .justext_lite import HEADINGS, extract_paragraphs, tidy_spacing
 from .main_extractor import handle_image
 from .readability_lxml import Document as ReadabilityDocument  # fork
-from .settings import Extractor
+from .settings import COOKIE_CONSENT_XPATH, Extractor
 from .utils import fromstring_bytes, trim
 from .xml import TEI_VALID_TAGS, delete_element
 from .xpaths import OVERALL_DISCARD_XPATH
@@ -87,14 +87,14 @@ def compare_extraction(
     options: Extractor,
 ) -> tuple[_Element, str]:
     """Decide whether to choose own or external extraction based on a series of heuristics.
-    Copies of the raw ``tree`` feed readability (uncleaned) and justext (tree_cleaning'd)."""
+    Copies of the raw ``tree`` feed readability (with cookie banners stripped) and justext (tree_cleaning'd)."""
     len_text = len(text)
     # bypass for recall
     if options.focus == "recall" and len_text > options.min_extracted_size * 10:
         return body, text
 
-    raw_tree = copy(tree)
-    # prior cleaning
+    # strip cookie banners before readability (#1228)
+    raw_tree = prune_unwanted_nodes(copy(tree), (COOKIE_CONSENT_XPATH,))
     if options.focus == "precision":
         raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
 

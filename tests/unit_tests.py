@@ -6152,6 +6152,30 @@ def test_ad_slot_named_adv(page, ad_kept, fast):
     assert ("garden tools" in text) is ad_kept
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({}, id="default"),
+        pytest.param({"favor_recall": True}, id="recall"),
+    ],
+)
+@pytest.mark.parametrize(
+    "banner_cls",
+    ["cmplz-cookiebanner", "onetrust-banner-sdk", "cookie-notice"],
+)
+def test_readability_fallback_prunes_cookie_banner(banner_cls, kwargs):
+    "The readability fallback drops cookie/consent banners (#1228)."
+    banner = (
+        "To provide the best experiences, we use technologies like cookies to store and/or "
+        "access device information. Consenting to these technologies will allow us to process "
+        "data such as browsing behavior or unique IDs on this site. Not consenting or "
+        "withdrawing consent may adversely affect certain features and functions."
+    )
+    links = "".join(f'<li><a href="/s{i}">Headline {i} about the city council budget vote</a></li>' for i in range(30))
+    doc = f'<html><body><ul>{links}</ul><div class="{banner_cls}"><div>{banner}</div></div></body></html>'
+    assert "Consenting to these technologies" not in (extract(doc, **kwargs) or "")
+
+
 @pytest.mark.parametrize("fast", [False, True])
 def test_ad_slot_named_adv_in_a_short_story(fast):
     "A short story keeps the labels of its adv slot otherwise (regional radio sites: chillifm.com.au, wavefm.com.au)."

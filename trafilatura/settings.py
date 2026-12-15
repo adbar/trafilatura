@@ -486,9 +486,13 @@ _COOKIE_CONSENT_RE = (
     "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)|notice[-_]{0,2}cookie"
     "|consent[-_]?(?:banner|manager|sdk)|borlabs|cookiebot|cmplz|onetrust|moove[-_]?gdpr"
 )
+_COOKIE_CONSENT_EXPR = (
+    f".//*[(@class and re:test(@class, '{_COOKIE_CONSENT_RE}', 'i')) or (@id and re:test(@id, '{_COOKIE_CONSENT_RE}', 'i'))]"
+)
+COOKIE_CONSENT_XPATH = XPath(_COOKIE_CONSENT_EXPR, namespaces={"re": "http://exslt.org/regular-expressions"})
 BASIC_CLEAN_XPATH = XPath(
     ".//aside|.//div[contains(@class|@id, 'footer')]|.//fencedframe|.//footer|.//script|.//style|.//svg|.//template"
-    f"|.//*[(@class and re:test(@class, '{_COOKIE_CONSENT_RE}', 'i')) or (@id and re:test(@id, '{_COOKIE_CONSENT_RE}', 'i'))]",
+    f"|{_COOKIE_CONSENT_EXPR}",
     namespaces={"re": "http://exslt.org/regular-expressions"},
 )
 
