@@ -544,3 +544,17 @@ def test_graphic_src_converted_to_url():
     result = extract(htmlstring, output_format="xmltei", include_images=True)
     assert '<graphic url="https://example.org/chart.png"/>' in result
     assert validate_tei(fromstring(result.encode()))
+
+
+def test_space_before_inline_element_in_head():
+    "A heading turned into <ab> keeps the space between its text and an inline child."
+    htmlstring = """<html><body><article>
+    <h2>The <em>best</em> option</h2>
+    <p>A first paragraph that is long enough to be kept as the main text of the article.</p>
+    <h2>Read the <a href="https://example.org/guide">guide</a></h2>
+    <p>A second paragraph that is long enough to be kept as the main text of the article.</p>
+    </article></body></html>"""
+    result = extract(htmlstring, output_format="xmltei", include_formatting=True, include_links=True)
+    assert '<ab rend="h2" type="header">The <hi rend="#i">best</hi> option</ab>' in result
+    assert '<ab rend="h2" type="header">Read the <ref target="https://example.org/guide">guide</ref></ab>' in result
+    assert validate_tei(fromstring(result.encode()))
