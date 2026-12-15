@@ -83,6 +83,8 @@ def _handle_forms(tree: HtmlElement) -> None:
 
 # fallback or embedded copies: paragraphs inside them neither count as removed nor as surviving content
 ALTERNATE_CONTENT = {"noscript", "fencedframe"}
+# non-content elements (scripts, styles, head, noscript) can never hold swallowed article prose
+ALWAYS_CLEANED = {"head", "noscript", "script", "style"}
 UNDO_MAX_WORDS = 50
 
 
@@ -143,6 +145,11 @@ def tree_cleaning(tree: HtmlElement, options: Extractor) -> HtmlElement:
 
     # strip targeted elements
     strip_tags(tree, *stripping_list)
+
+    # remove non-prose elements before snapshotting tcopy so an undo cannot restore scripts/styles (#1231)
+    if non_content := cleaning_list & ALWAYS_CLEANED:
+        strip_elements(tree, *non_content, with_tail=False)
+        cleaning_list -= non_content
 
     # undo the deletions if they remove every paragraph and leave almost no text, e.g. a page swallowed
     # by an unclosed <aside> or <button> (copy only if none can survive)
