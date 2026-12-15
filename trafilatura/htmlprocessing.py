@@ -609,9 +609,18 @@ def convert_tags(tree: HtmlElement, options: Extractor, url: str | None = None) 
     return tree
 
 
+def _html_item_tag(elem: _Element) -> str:
+    "Map an internal <item> to <dt> or <dd> inside a description list, else to <li>."
+    # the parent <list> comes first in document order: its tag is already converted
+    parent = elem.getparent()
+    if parent is None or parent.tag != "dl":
+        return "li"
+    return "dt" if (elem.get("rend") or "").startswith("dt") else "dd"
+
+
 HTML_CONVERSIONS = {
-    "list": lambda elem: "ol" if elem.get("rend") == "ol" else "ul",
-    "item": "li",
+    "list": lambda elem: {"ol": "ol", "dl": "dl"}.get(elem.get("rend") or "", "ul"),
+    "item": _html_item_tag,
     "code": "pre",
     "quote": "blockquote",
     "head": lambda elem: f"h{int(elem.get('rend', 'h3')[1:])}",
