@@ -306,6 +306,45 @@ def handle_other_elements(element: _Element, potential_tags: set[str], options: 
     return processed_element
 
 
+def _append_inline_child(
+    child: _Element,
+    processed_child: _Element,
+    target: _Element,
+    options: Extractor,
+) -> None:
+    "Append an already-probed inline or graphic child onto a paragraph container."
+    newsub = Element(child.tag)
+    if processed_child.tag in INLINE_CONSUMING:
+        # carry inline children verbatim (ref/hi/del wrapping formatting)
+        if _wraps_inline(processed_child):
+            define_newelem(processed_child, target, keep_children=True)
+            return
+        # check depth and clean
+        for item in processed_child:
+            if item.tag == "lb" and item.tail:
+                item.tail = " " + item.tail.lstrip()
+            elif text_chars_test(item.text):
+                item.text = f" {item.text}"
+        strip_tags(processed_child, *{str(item.tag) for item in processed_child})
+        _copy_attrs(child, newsub)
+    newsub.text, newsub.tail = processed_child.text, processed_child.tail
+    if processed_child.tag == "graphic":
+        image_elem = handle_image(processed_child, options)
+        if image_elem is not None:
+            newsub = image_elem
+    target.append(newsub)
+
+
+def _trim_inline_paragraph(paragraph: _Element | None) -> None:
+    "Trim outer whitespace on a paragraph assembled incrementally from loose inline runs."
+    if paragraph is None:
+        return
+    if paragraph.text:
+        paragraph.text = paragraph.text.lstrip() if len(paragraph) > 0 else trim(paragraph.text)
+    if len(paragraph) > 0 and paragraph[-1].tail:
+        paragraph[-1].tail = paragraph[-1].tail.rstrip() or None
+
+
 def handle_paragraphs(element: _Element, potential_tags: set[str], options: Extractor) -> _Element | None:
     "Process paragraphs along with their children, trim and clean the content."
     # attrib.clear() verified unnecessary here (output_diff 0/1501, 2026-08)
@@ -328,29 +367,7 @@ def handle_paragraphs(element: _Element, potential_tags: set[str], options: Extr
                 processed_element.text = " ".join(filter(None, (processed_element.text, processed_child.text)))
                 child.tag = "done"
                 continue
-            # handle formatting
-            newsub = Element(child.tag)
-            if processed_child.tag in INLINE_CONSUMING:
-                # carry inline children verbatim (ref/hi/del wrapping formatting)
-                if _wraps_inline(processed_child):
-                    define_newelem(processed_child, processed_element, keep_children=True)
-                    child.tag = "done"
-                    continue
-                # check depth and clean
-                for item in processed_child:
-                    if item.tag == "lb" and item.tail:
-                        item.tail = " " + item.tail.lstrip()
-                    elif text_chars_test(item.text):
-                        item.text = f" {item.text}"
-                strip_tags(processed_child, *{str(item.tag) for item in processed_child})
-                _copy_attrs(child, newsub)
-            newsub.text, newsub.tail = processed_child.text, processed_child.tail
-
-            if processed_child.tag == "graphic":
-                image_elem = handle_image(processed_child, options)
-                if image_elem is not None:
-                    newsub = image_elem
-            processed_element.append(newsub)
+            _append_inline_child(child, processed_child, processed_element, options)
         child.tag = "done"
     # finish
     if len(processed_element) > 0:
@@ -769,7 +786,7 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
         if subelems != [subtree] and text_chars_test(subtree.text):
             lead = Element("p")
             lead.text = subtree.text
-            lead = process_node(lead, options)
+        inline_p: _Element | None = lead
         # extract content
         for elem in subelems:
             # handle_other_elements() emits a text-bearing div as-is, children and all, and
@@ -777,12 +794,38 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
             # captured above, so revisiting one would emit its text twice -- an <lb> whose tail
             # carries a paragraph turned into a duplicate of that paragraph. handle_paragraphs()
             # marks the children it consumes "done"; this covers the elements it cannot retag.
-            if elem.getroottree().getroot() is result_body:
+            if elem.getroottree().getroot() is result_body or elem.tag == "done":
+                continue
+            # Keep direct inline children of a mixed container in one paragraph with surrounding
+            # loose text rather than wrapping each in an isolated <p> and trimming its tail (#585).
+            if subelems != [subtree] and elem.getparent() is subtree and elem.tag in INLINE_CONSUMING:
+                processed_child = handle_textnode(elem, options, comments_fix=False, preserve_spaces=True)
+                if processed_child is not None:
+                    if inline_p is None:
+                        inline_p = Element("p")
+                        result_body.append(inline_p)
+                    elif inline_p is lead:
+                        result_body.append(lead)
+                        lead = None
+                    _append_inline_child(elem, processed_child, inline_p, options)
+                    for sub in elem.iter("*"):
+                        sub.tag = "done"
+                    elem.tail = None
+                    continue
+            if subelems != [subtree] and elem.getparent() is subtree and elem.tag == "lb" and text_chars_test(elem.tail):
+                _trim_inline_paragraph(inline_p)
+                inline_p = Element("p")
+                inline_p.text = elem.tail
+                result_body.append(inline_p)
+                elem.tag = "done"
+                elem.tail = None
                 continue
             # handlers may rename the element to "done", so read these first
             tag, tail = elem.tag, elem.tail
             processed_elem = handle_textelem(elem, potential_tags, options)
             if processed_elem is not None:
+                _trim_inline_paragraph(inline_p)
+                inline_p = None
                 result_body.append(processed_elem)
                 # a copy leaves its source behind for a later, wider subtree
                 if elem.getroottree().getroot() is not result_body:
@@ -792,8 +835,9 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
             if tag in REBUILT_BLOCKS and text_chars_test(tail) and (processed_elem is None or processed_elem.tail is None):
                 tail_elem = Element("p")
                 tail_elem.text = tail
-                if process_node(tail_elem, options) is not None:
+                if handle_textnode(tail_elem, options, comments_fix=False, preserve_spaces=True) is not None:
                     result_body.append(tail_elem)
+                    inline_p = tail_elem
                     elem.tail = None
             # a tail carried by a copy is taken from the source too
             elif (
@@ -802,13 +846,14 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
                 and elem.getroottree().getroot() is not result_body
             ):
                 elem.tail = None
+        _trim_inline_paragraph(inline_p)
         # remove trailing titles
         while len(result_body) > 0 and (result_body[-1].tag in NOT_AT_THE_END):
             delete_element(result_body[-1], keep_tail=False)
         # exit once there is real content, not just a lone image
         if sum(e.tag != "graphic" for e in result_body) > 1:
             LOGGER.debug(trim(str(expr)))
-            if lead is not None:
+            if lead is not None and (lead := process_node(lead, options)) is not None:
                 result_body.insert(start, lead)
                 subtree.text = None
             break
