@@ -2396,6 +2396,46 @@ def test_extract_div_keeps_inline_link():
     assert link.tail == following
 
 
+def test_extract_mixed_block_div_keeps_inline_links():
+    "Direct inline elements in a mixed-block container stay in one paragraph with surrounding text (#585)."
+    following = (
+        " for Ukrainian to be the subject of my new post. So here you go — below is everything "
+        "you wanted to know about the relationship of Ukrainian and Russian languages. "
+        "More background context follows so the mixed container exceeds the extraction length floor."
+    )
+    document = (
+        '<html><body><div class="post">'
+        'Interestingly, most people <a href="https://t.me/durov/271"><b>voted</b></a>'
+        f" and <i>discussed</i>{following}"
+        "<blockquote>Quoted note</blockquote>"
+        ' After <a href="https://t.me/durov/272">more</a> text.'
+        "</div></body></html>"
+    )
+    expected_md = (
+        "Interestingly, most people [**voted**](https://t.me/durov/271) and *discussed*"
+        f"{following.rstrip()}\n\n> Quoted note\n\nAfter [more](https://t.me/durov/272) text."
+    )
+    assert extract(document, output_format="markdown", include_links=True, include_formatting=True) == expected_md
+    assert extract(document, output_format="markdown", include_links=True, include_formatting=True, fast=True) == expected_md
+    xml_doc = etree.fromstring(extract(document, output_format="xml", include_links=True, include_formatting=True))
+    paragraphs = xml_doc.findall(".//p")
+    assert len(paragraphs) == 2
+    assert paragraphs[0].text == "Interestingly, most people "
+    assert paragraphs[0].find("ref").get("target") == "https://t.me/durov/271"
+    assert paragraphs[1].text == "After "
+    assert paragraphs[1].find("ref").get("target") == "https://t.me/durov/272"
+
+    br_doc = (
+        '<html><body><div class="post">'
+        'First <a href="https://t.me/durov/1">one</a>.<br/><br/>'
+        f'Second <a href="https://t.me/durov/2">two</a>{following}'
+        "<blockquote>Quoted note</blockquote></div></body></html>"
+    )
+    assert extract(br_doc, output_format="markdown", include_links=True) == (
+        f"First [one](https://t.me/durov/1).\n\nSecond [two](https://t.me/durov/2){following.rstrip()}\n\n> Quoted note"
+    )
+
+
 def test_extraction_options():
     """Test the different parameters available in extract() and bare_extraction()"""
     my_html = '<html><head><meta http-equiv="content-language" content="EN"/></head><body><div="article-body"><p>Text.<!-- comment --><?php echo "This is a PHP processing instruction"; ?></p></div></body></html>'
