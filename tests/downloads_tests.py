@@ -991,12 +991,34 @@ def test_pycurl_proxy_skips_ssrf_hook(monkeypatch):
 
 
 def test_proxy_plumbing(monkeypatch):
-    "PROXY_URL is honored: SOCKS manager gets the exact URL; unset -> plain pool."
+    "PROXY_URL is honored: SOCKS vs HTTP(S) manager routing, credentials, and unset -> plain pool."
     seen = {}
     monkeypatch.setattr(dl, "SOCKSProxyManager", lambda **kw: seen.update(kw), raising=False)
     monkeypatch.setattr(dl, "PROXY_URL", "socks5://user:pass@localhost:1080")
     dl.create_pool()
     assert seen["proxy_url"] == "socks5://user:pass@localhost:1080"
+    monkeypatch.setattr(dl, "PROXY_URL", "http://127.0.0.1:8080")
+    http_pool = dl.create_pool()
+    assert isinstance(http_pool, dl.urllib3.ProxyManager)
+    assert http_pool.proxy is not None
+    assert http_pool.proxy.url == "http://127.0.0.1:8080"
+    assert dl._ssrf_active(DEFAULT_CONFIG) is False
+    monkeypatch.setattr(dl, "PROXY_URL", "https://proxy.example.org:8443")
+    https_pool = dl.create_pool()
+    assert isinstance(https_pool, dl.urllib3.ProxyManager)
+    assert https_pool.proxy is not None
+    assert https_pool.proxy.url == "https://proxy.example.org:8443"
+    # HTTP(S) proxies still work even if PySocks is absent, while SOCKS fails clearly
+    monkeypatch.setattr(dl, "SOCKSProxyManager", None, raising=False)
+    monkeypatch.setattr(dl, "PROXY_URL", "http://user:p%40ss@127.0.0.1:8080")
+    auth_pool = dl.create_pool()
+    assert isinstance(auth_pool, dl.urllib3.ProxyManager)
+    assert auth_pool.proxy_headers == dl.urllib3.util.make_headers(proxy_basic_auth="user:p@ss")
+    custom_pool = dl.create_pool(proxy_headers={"proxy-authorization": "Custom token"})
+    assert custom_pool.proxy_headers == {"proxy-authorization": "Custom token"}
+    monkeypatch.setattr(dl, "PROXY_URL", "socks5h://localhost:1080")
+    with pytest.raises(ImportError, match="PySocks"):
+        dl.create_pool()
     monkeypatch.setattr(dl, "PROXY_URL", None)
     assert isinstance(dl.create_pool(), dl.urllib3.PoolManager)
     # proxy disables SSRF filtering on both backends
@@ -1022,6 +1044,7 @@ def test_pycurl_network(monkeypatch):
     rec = options()
     assert rec[pycurl.PROTOCOLS] == pycurl.PROTO_HTTP | pycurl.PROTO_HTTPS
     assert pycurl.PRE_PROXY not in rec
+    assert pycurl.PROXY not in rec
     assert rec[pycurl.OPENSOCKETFUNCTION] is dl._ssrf_opensocket
     monkeypatch.setenv("https_proxy", "http://10.0.0.5:3128")
     assert pycurl.OPENSOCKETFUNCTION not in options()
@@ -1029,6 +1052,12 @@ def test_pycurl_network(monkeypatch):
     monkeypatch.setattr(dl, "PROXY_URL", "socks5://localhost:1080")
     rec = options()
     assert rec[pycurl.PRE_PROXY] == "socks5://localhost:1080"
+    assert pycurl.PROXY not in rec
+    assert pycurl.OPENSOCKETFUNCTION not in rec
+    monkeypatch.setattr(dl, "PROXY_URL", "http://127.0.0.1:8080")
+    rec = options()
+    assert rec[pycurl.PROXY] == "http://127.0.0.1:8080"
+    assert pycurl.PRE_PROXY not in rec
     assert pycurl.OPENSOCKETFUNCTION not in rec
 
 

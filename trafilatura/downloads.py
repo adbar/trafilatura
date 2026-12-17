@@ -17,7 +17,7 @@ from importlib.metadata import version
 from io import BytesIO
 from time import sleep
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin, urlsplit
 from urllib.request import Request
 
 import certifi
@@ -36,10 +36,10 @@ from .utils import (
 
 try:
     from urllib3.contrib.socks import SOCKSProxyManager
-
-    PROXY_URL = os.environ.get("http_proxy")
 except ImportError:
-    PROXY_URL = None
+    SOCKSProxyManager = None  # type: ignore[assignment,misc]
+
+PROXY_URL = os.environ.get("http_proxy")
 
 try:
     import pycurl
@@ -62,10 +62,33 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 _POOLS: dict[tuple[bool, bool, str | None], Any] = {}
 
 
+def _is_socks_proxy(url: str) -> bool:
+    "Return True when url uses a SOCKS scheme."
+    return urlsplit(url).scheme.lower().startswith("socks")
+
+
+def _http_proxy_headers(url: str) -> dict[str, str] | None:
+    "Build Proxy-Authorization headers when an HTTP(S) proxy URL includes credentials."
+    parts = urlsplit(url)
+    if parts.username is None:
+        return None
+    auth = unquote(parts.username)
+    if parts.password is not None:
+        auth = f"{auth}:{unquote(parts.password)}"
+    return urllib3.util.make_headers(proxy_basic_auth=auth)
+
+
 def create_pool(ssrf_protection: bool = True, **args: Any) -> urllib3.PoolManager | Any:
     "Configure urllib3 download pool according to user-defined settings."
     if PROXY_URL:
-        return SOCKSProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
+        if _is_socks_proxy(PROXY_URL):
+            if SOCKSProxyManager is None:
+                msg = "SOCKS proxy support requires PySocks (install urllib3[socks])"
+                raise ImportError(msg)
+            return SOCKSProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
+        if "proxy_headers" not in args and (proxy_headers := _http_proxy_headers(PROXY_URL)):
+            args["proxy_headers"] = proxy_headers
+        return urllib3.ProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
     manager_class = _SafePoolManager if ssrf_protection else urllib3.PoolManager
     return manager_class(num_pools=50, **args)
 
@@ -536,7 +559,7 @@ def _send_pycurl_request(url: str, no_ssl: bool, config: ConfigParser, method: s
     # restrict to HTTP(S), also applies to redirects
     curl.setopt(pycurl.PROTOCOLS, pycurl.PROTO_HTTP | pycurl.PROTO_HTTPS)
     if PROXY_URL:
-        curl.setopt(pycurl.PRE_PROXY, PROXY_URL)
+        curl.setopt(pycurl.PRE_PROXY if _is_socks_proxy(PROXY_URL) else pycurl.PROXY, PROXY_URL)
     # the SSRF hook would vet the proxy address instead of the target
     if _ssrf_active(config) and not any(os.environ.get(var) for var in CURL_PROXY_VARS):
         curl.setopt(pycurl.OPENSOCKETFUNCTION, _ssrf_opensocket)

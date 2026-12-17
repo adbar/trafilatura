@@ -101,14 +101,17 @@ The following variant of multi-threaded downloads with throttling is implemented
 This safe but efficient option consists in throttling requests based on domains/websites from which content is downloaded. It is highly recommended!
 
 
-Using a SOCKS proxy
-~~~~~~~~~~~~~~~~~~~
+Using a proxy
+~~~~~~~~~~~~~
 
-Setting the global environment variable ``http_proxy`` before loading Trafilatura will run all downloads through the specified SOCKS proxy:
+Setting the global environment variable ``http_proxy`` before loading Trafilatura will run all downloads through the specified HTTP(S) or SOCKS proxy:
 
 .. code-block:: bash
 
-    # set socks proxy
+    # set HTTP or HTTPS proxy
+    export http_proxy=http://PROXYHOST:PROXYPORT
+
+    # set SOCKS proxy
     export http_proxy=socks5://PROXYHOST:PROXYPORT
 
     # with user and password
