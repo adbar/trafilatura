@@ -1005,6 +1005,22 @@ def test_proxy_plumbing(monkeypatch):
     assert dl._ssrf_active(DEFAULT_CONFIG) is False
 
 
+def test_proxy_scheme_selects_manager(monkeypatch):
+    "An HTTP proxy URL goes to ProxyManager, a SOCKS URL to SOCKSProxyManager."
+    seen = {}
+    monkeypatch.setattr(dl, "SOCKSProxyManager", lambda **kw: seen.setdefault("socks", kw), raising=False)
+    monkeypatch.setattr(dl.urllib3, "ProxyManager", lambda **kw: seen.setdefault("http", kw))
+
+    monkeypatch.setattr(dl, "PROXY_URL", "http://127.0.0.1:3128")
+    dl.create_pool()
+    assert seen["http"]["proxy_url"] == "http://127.0.0.1:3128"
+    assert "socks" not in seen
+
+    monkeypatch.setattr(dl, "PROXY_URL", "socks5://127.0.0.1:1080")
+    dl.create_pool()
+    assert seen["socks"]["proxy_url"] == "socks5://127.0.0.1:1080"
+
+
 @pytest.mark.skipif(not HAS_PYCURL, reason="pycurl not installed")
 def test_pycurl_network(monkeypatch):
     "HTTP(S) only, PROXY_URL applied, SSRF hook skipped when libcurl reads a proxy from the environment."
