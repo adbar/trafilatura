@@ -700,6 +700,36 @@ def _continues_item(element: _Element) -> bool:
     return False
 
 
+def _strip_line_start(element: _Element) -> bool:
+    """Strip the whitespace before the first text of the element, its descendants or its tail, in document order.
+    Whether that text or an image was reached."""
+    if element.tag == "graphic":
+        return True
+    if text_chars_test(element.text):
+        element.text = element.text.lstrip()  # type: ignore[union-attr]
+        return True
+    element.text = element.text and ""
+    for child in element:
+        if _strip_line_start(child):
+            return True
+    if text_chars_test(element.tail):
+        element.tail = element.tail.lstrip()  # type: ignore[union-attr]
+        return True
+    element.tail = element.tail and ""
+    return False
+
+
+def _strip_item_line_start(element: _Element) -> None:
+    "Strip the source indentation before the item content that follows a heading, markdown reads it as a code block."
+    if text_chars_test(element.tail):
+        element.tail = _escape_block_start(element.tail.lstrip())  # type: ignore[union-attr]
+        return
+    element.tail = element.tail and ""
+    for sibling in element.itersiblings():
+        if sibling.tag in ("lb", "list") or _strip_line_start(sibling):
+            return
+
+
 def _escape_cell(text: str, in_cell: bool = True) -> str:
     """Escape characters that would break a GFM table row: pipes split columns, newlines split rows.
     Serializer only: replace_element_text also runs tree-level (merge_with_parent)."""
@@ -934,8 +964,7 @@ def process_element(
     # (xmltotxt works on a copy of the tree)
     if item_head and _continues_item(element):
         returnlist.append(item_break)
-        if element.tail:
-            element.tail = _escape_block_start(element.tail.lstrip())
+        _strip_item_line_start(element)
 
     if tag != "graphic":  # graphic tail already handled above
         _append_tail(element, returnlist, in_cell, in_item, include_formatting, list_positions)

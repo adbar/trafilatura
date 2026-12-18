@@ -4511,6 +4511,14 @@ def test_markdown_inline_rendering(body, expected):
         ),
         pytest.param("<ol><li><h3>Step title</h3># 1 step</li></ol>", "1. Step title\n   \\# 1 step", id="tail"),
         pytest.param(
+            "<ul><li><h4>Head</h4><a href='/x'>\n      Link\n</a></li></ul>", "- Head\n  [Link](/x)", id="indented-link"
+        ),
+        pytest.param(
+            "<ul><li><h4>Head</h4><span></span>\n      <b>\n   Bold</b> rest</li></ul>",
+            "- Head\n  **Bold** rest",
+            id="indented-after-empty",
+        ),
+        pytest.param(
             "<ul><li>Intro<h3>Step title</h3><p>Step body.</p></li></ul>",
             "- Intro\n  Step title\n  Step body.",
             id="text-before",
@@ -4527,7 +4535,7 @@ def test_markdown_inline_rendering(body, expected):
 )
 def test_markdown_heading_in_item(body, expected):
     "A heading in a list item is a line of the item, the rest of the item continues below it (#1208)."
-    assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
+    assert _md_inline(body, include_links=True) == f"{_INTRO}\n\n{expected}"
 
 
 def test_loose_text_tail_not_squished():
