@@ -662,6 +662,14 @@ def _opens_item(element: _Element) -> bool:
     return True
 
 
+def _renders_content(element: _Element) -> bool:
+    "Whether the element or its tail renders text or an image."
+    # iter() includes the element itself, itertext() excludes its tail
+    return (
+        text_chars_test("".join(element.itertext()) + (element.tail or "")) or next(element.iter("graphic"), None) is not None
+    )
+
+
 def _item_needs_marker(item: _Element) -> bool:
     "Whether the item renders content of its own before any sublist (whose items carry their markers)."
     if text_chars_test(item.text):
@@ -669,10 +677,57 @@ def _item_needs_marker(item: _Element) -> bool:
     for child in item:
         if child.tag == "list":
             return False
-        # iter() includes the child itself, itertext() excludes its tail
-        if text_chars_test("".join(child.itertext()) + (child.tail or "")) or next(child.iter("graphic"), None) is not None:
+        if _renders_content(child):
             return True
     return False
+
+
+def _is_item_head(element: _Element) -> bool:
+    "Whether the element is a heading in a list item, rendered as a line of the item (#1208)."
+    parent = element.getparent() if element.tag == "head" else None
+    return parent is not None and parent.tag == "item"
+
+
+def _continues_item(element: _Element) -> bool:
+    "Whether more item content follows the element, a line break or a sublist start a new line anyway."
+    if text_chars_test(element.tail):
+        return True
+    for sibling in element.itersiblings():
+        if sibling.tag in ("lb", "list"):
+            return False
+        if _renders_content(sibling):
+            return True
+    return False
+
+
+def _strip_line_start(element: _Element) -> bool:
+    """Strip the whitespace before the first text of the element, its descendants or its tail, in document order.
+    Whether that text or an image was reached."""
+    if element.tag == "graphic":
+        return True
+    if text_chars_test(element.text):
+        element.text = element.text.lstrip()  # type: ignore[union-attr]
+        return True
+    element.text = element.text and ""
+    for child in element:
+        if _strip_line_start(child):
+            return True
+    if text_chars_test(element.tail):
+        element.tail = element.tail.lstrip()  # type: ignore[union-attr]
+        return True
+    element.tail = element.tail and ""
+    return False
+
+
+def _strip_item_line_start(element: _Element) -> None:
+    "Strip the source indentation before the item content that follows a heading, markdown reads it as a code block."
+    if text_chars_test(element.tail):
+        element.tail = _escape_block_start(element.tail.lstrip())  # type: ignore[union-attr]
+        return
+    element.tail = element.tail and ""
+    for sibling in element.itersiblings():
+        if sibling.tag in ("lb", "list") or _strip_line_start(sibling):
+            return
 
 
 def _escape_cell(text: str, in_cell: bool = True) -> str:
@@ -692,15 +747,17 @@ def replace_element_text(
         elem_text = _collect_inline_text(element, include_formatting, references)
     else:
         elem_text = element.text or ""
+    # a heading in a list item is a line of the item, not a markdown heading
+    item_head = include_formatting and not in_cell and _is_item_head(element)
     # a fresh paragraph/list-item/quote line must not start with a marker that reads as block
     # syntax; table cells are inline-only in GFM, so this never applies there
-    if include_formatting and elem_text and not in_cell and element.tag in ("p", "quote", "item"):
+    if include_formatting and elem_text and not in_cell and (element.tag in ("p", "quote", "item") or item_head):
         elem_text = _escape_block_start(elem_text)
     # handle formatting: convert to markdown
     if include_formatting and elem_text:
         if element.tag in ("article", "list", "table"):
             elem_text = elem_text.strip()
-        elif element.tag == "head" and not in_cell:
+        elif element.tag == "head" and not in_cell and not item_head:
             elem_text = f"{_heading_prefix(element)} {elem_text}"
         elif element.tag == "del":
             # the tree-wide pass already escaped every '~' in elem_text, so no literal "~~" survives
@@ -825,8 +882,16 @@ def process_element(
     if tag == "cell" and element.getprevious() is None:
         returnlist.append("| ")
 
+    # a heading in a list item gets a line of its own, indented to the item text
+    item_head = include_formatting and not in_cell and _is_item_head(element)
+    item_break = (
+        f"\n{' ' * len(_list_marker(next(element.iterancestors()), list_positions=list_positions))}" if item_head else ""
+    )
+    if item_head:
+        if not _opens_item(element) and _last_char(returnlist) != "\n" and returnlist[-1:] != [item_break]:
+            returnlist.append(item_break)
     # a block element starts on its own line, not mashed onto preceding loose text (#661)
-    if tag in NEWLINE_ELEMS and not in_cell and not in_item and _last_char(returnlist) not in SEPARATORS:
+    elif tag in NEWLINE_ELEMS and not in_cell and not in_item and _last_char(returnlist) not in SEPARATORS:
         returnlist.append("\n")
     # flattened into an item or cell, it still needs a separator
     elif (
@@ -846,7 +911,7 @@ def process_element(
     # whitespace-only item text would split the marker from the content
     if _renders_inline and (tag != "item" or _consumes_children or text_chars_test(element.text)):
         returnlist.append(_escape_cell(replace_element_text(element, include_formatting, in_cell, references), in_cell))
-    elif include_formatting and tag == "head" and not in_cell and len(element):
+    elif include_formatting and tag == "head" and not in_cell and not item_head and len(element):
         # heading starting with an inline child still needs its # prefix (children render below)
         returnlist.append(f"{_heading_prefix(element)} ")
 
@@ -894,6 +959,12 @@ def process_element(
         _append_spaced(returnlist, " ")
     elif tag not in SPECIAL_FORMATTING and not last_in_item and not last_in_cell:
         _append_spaced(returnlist, " ")
+
+    # the rest of the item continues on the next line, whose start must not read as block syntax
+    # (xmltotxt works on a copy of the tree)
+    if item_head and _continues_item(element):
+        returnlist.append(item_break)
+        _strip_item_line_start(element)
 
     if tag != "graphic":  # graphic tail already handled above
         _append_tail(element, returnlist, in_cell, in_item, include_formatting, list_positions)
