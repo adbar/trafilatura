@@ -36,10 +36,14 @@ from .utils import (
 
 try:
     from urllib3.contrib.socks import SOCKSProxyManager
-
-    PROXY_URL = os.environ.get("http_proxy")
 except ImportError:
-    PROXY_URL = None
+    SOCKSProxyManager = None
+
+# SOCKSProxyManager rejects anything that is not a SOCKS URL, so the manager is
+# picked by scheme: an HTTP(S) proxy goes to urllib3.ProxyManager instead.
+SOCKS_PROXY_SCHEMES = ("socks4://", "socks4a://", "socks5://", "socks5h://")
+
+PROXY_URL = os.environ.get("http_proxy")
 
 try:
     import pycurl
@@ -65,7 +69,12 @@ _POOLS: dict[tuple[bool, bool, str | None], Any] = {}
 def create_pool(ssrf_protection: bool = True, **args: Any) -> urllib3.PoolManager | Any:
     "Configure urllib3 download pool according to user-defined settings."
     if PROXY_URL:
-        return SOCKSProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
+        if PROXY_URL.startswith(SOCKS_PROXY_SCHEMES):
+            if SOCKSProxyManager is not None:
+                return SOCKSProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
+            LOGGER.warning("SOCKS proxy configured but PySocks is not installed, connecting directly")
+        else:
+            return urllib3.ProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
     manager_class = _SafePoolManager if ssrf_protection else urllib3.PoolManager
     return manager_class(num_pools=50, **args)
 
