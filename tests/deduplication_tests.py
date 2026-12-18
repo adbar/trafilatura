@@ -5,6 +5,8 @@ Unit tests for the trafilatura's text hashing and cache.
 
 import copy
 import pickle
+import sys
+import threading
 
 import pytest
 from lxml import etree, html
@@ -235,6 +237,31 @@ def test_duplicate_test_boundaries():
     above_limit = html.fromstring("<p>" + "x" * (options.min_duplcheck_size + 1) + "</p>")
     # max_repetitions=2: flagged once the previous count exceeds it
     assert [duplicate_test(above_limit, options) for _ in range(6)] == [False, False, False, True, True, True]
+
+
+def test_lrucache_threads():
+    "Increments on shared keys from several threads lose no count."
+    lru = LRUCache(maxsize=8)
+    keys, threads_count, rounds = ("a", "b", "c"), 8, 300
+    barrier = threading.Barrier(threads_count)
+
+    def work():
+        barrier.wait()
+        for _ in range(rounds):
+            for key in keys:
+                lru.increment(key)
+
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)  # switch threads often so that a missing lock shows
+    try:
+        threads = [threading.Thread(target=work, daemon=True) for _ in range(threads_count)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    finally:
+        sys.setswitchinterval(interval)
+    assert [lru.get(key) for key in keys] == [threads_count * rounds] * len(keys)
 
 
 def test_sample_tokens():

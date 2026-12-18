@@ -1005,6 +1005,26 @@ def test_markdown_metadata_yaml_safe():
     assert 'title: "COP30: a beginner’s guide"' in result
 
 
+@pytest.mark.parametrize(
+    "content,category",
+    [
+        ("Women's &quot;health&quot;", 'Women\'s "health"'),
+        ("C:\\Temp", "C:\\Temp"),
+        ("Editor's picks", "Editor's picks"),
+    ],
+)
+def test_markdown_metadata_yaml_lists(content, category):
+    "Categories in the Markdown header form a flow sequence that keeps their values."
+    my_html = (
+        f'<html><head><title>T</title><meta property="article:section" content="{content}"/></head>'
+        "<body><article><p>Some body text with enough words to be extracted.</p></article></body></html>"
+    )
+    result = extract(my_html, output_format="markdown", config=ZERO_CONFIG, with_metadata=True)
+    line = next(line for line in result.splitlines() if line.startswith("categories: "))
+    # JSON is valid YAML: the double-quoted scalars parse the same way in both
+    assert json.loads(line.removeprefix("categories: ")) == [category]
+
+
 def test_yoast_faq_block():
     "Yoast FAQ block questions are bold but act as headers and must be kept (issue #471)."
     # a long lead paragraph keeps <div> out of the potential tags, as on the reported page
@@ -1783,6 +1803,42 @@ def test_links_javascript_target(href, expected):
     for fmt in ("xml", "html"):
         result = extract(htmlstring, url="https://example.org/a", output_format=fmt, include_links=True)
         assert ("javascript:" in result.lower()) == ("javascript:x" in href)
+
+
+@pytest.mark.parametrize("output_format", ["markdown", "txt"])
+def test_links_reference_format(output_format):
+    "include_links='reference' emits [text][n] references and appends deduplicated definitions."
+    doc = (
+        '<html><body><article><p>See <a href="https://a.org/x">one</a>, '
+        '<a href="https://b.org/y z">two</a>, <a>plain</a> and '
+        '<a href="https://a.org/x">one again</a>.</p></article></body></html>'
+    )
+    expected = "See [one][1], [two][2], plain and [one again][1].\n\n[1]: https://a.org/x\n[2]: <https://b.org/y z>"
+    assert extract(doc, output_format=output_format, include_links="reference", config=ZERO_CONFIG) == expected
+
+
+def test_links_reference_preserves_inline_and_validates():
+    "include_links=True stays inline and invalid link values raise ValueError."
+    doc = '<html><body><article><p>Read <a href="https://a.org/x">one</a>.</p></article></body></html>'
+    assert extract(doc, output_format="markdown", include_links=True, config=ZERO_CONFIG) == "Read [one](https://a.org/x)."
+    for bad in ("invalid", 1):
+        with pytest.raises(ValueError):
+            extract(doc, include_links=bad, config=ZERO_CONFIG)
+
+
+def test_links_reference_block_wrapper():
+    "Block-wrapping links that do not render are skipped without consuming reference numbers."
+    doc = (
+        "<html><body><article>"
+        '<p>Read the <a href="https://a.org/">first link</a> here.</p>'
+        '<a href="https://b.org/"><p><b>Book a demo</b> to see the platform.</p></a>'
+        '<p>Read the <a href="https://c.org/">third link</a> here.</p>'
+        "</article></body></html>"
+    )
+    result = extract(doc, output_format="markdown", include_links="reference", config=ZERO_CONFIG)
+    assert result == (
+        "Read the [first link][1] here.\n\n\nRead the [third link][2] here.\n\n[1]: https://a.org/\n[2]: https://c.org/"
+    )
 
 
 def test_empty_anchor_keeps_heading_text():
@@ -2749,6 +2805,25 @@ def test_overall_discard_matches_both_attributes():
     assert discarded('class="x" id="author-box"')  # token in @id, class written first
     assert discarded('id="x" class="sidebar"')  # token in @class, id written first
     assert not discarded('class="hidden-x" id="cookieBanner"')  # cookie exception: class-first protects
+
+
+def test_overall_discard_attribute_rules():
+    "regression: the discard rules keep their former XPath semantics (written in Python for speed): \
+    @id|@class and @id|@style test only the attribute written first, @role is matched after \
+    translate(@role, 'N', 'n'), and the boilerplate rule only applies to div, p, section, span etc."
+    discarded = partial(_xpath_hits, xp.OVERALL_DISCARD_XPATH)
+    assert discarded('class="reply-box" id="x"')  # starts-with(@id|@class, 'reply-')
+    assert not discarded('id="x" class="reply-box"')
+    assert discarded('id="hidden-box" style="color:red"')  # re:test(@id|@style, 'hidden')
+    assert not discarded('style="color:red" id="hidden-box"')
+    assert discarded('style="display: none"')
+    assert discarded('aria-hidden="true"')
+    assert discarded('role="mainNav"')
+    assert not discarded('role="mainNav"', tag="article")
+    assert discarded('class="sidebar"', tag="section")
+    assert not discarded('class="sidebar"', tag="article")
+    root = etree.fromstring("<html><body><!-- c --><?pi x?><div class='footer'><p>t</p></div></body></html>")
+    assert [e.get("class") for f in xp.OVERALL_DISCARD_XPATH for e in f(root)] == ["footer"]
 
 
 def test_xpath_alt_rejects_empty_group():
@@ -4077,6 +4152,39 @@ _ARTICLE_PARAGRAPHS = "".join(
 
 
 @pytest.mark.parametrize("fast", [False, True], ids=["full", "fast"])
+@pytest.mark.parametrize(
+    ("cls", "boilerplate"),
+    [
+        ("c-article-detail-card js-adchecker-screen is-hidden", "<h2>Ads are disabled</h2><p>Please allow ads.</p>"),
+        ("c-article-detail-card js-adchecker-screen", "<h2>Ads are disabled</h2><p>Please allow ads.</p>"),
+        ("adblock-notice", "<p>Please allow ads.</p>"),
+        (
+            "siu-preferred-source",
+            (
+                '<p>Follow this publication on Google.</p><a href="https://google.com/preferences/source?q=example.org">'
+                "Add as preferred source</a>"
+            ),
+        ),
+    ],
+    ids=["hidden-adchecker", "adchecker", "adblock", "preferred-source"],
+)
+def test_adblock_notices_and_preferred_source_discarded(cls, boilerplate, fast):
+    first = (
+        "The report describes how residents prepared for the opening of a new public park. "
+        "Volunteers from three nearby schools spent the spring planting trees along the paths."
+    )
+    second = (
+        "The park will open on Saturday and will include walking paths and a playground. "
+        "The town council will ask visitors for feedback before starting work on the next section."
+    )
+    doc = (
+        f'<html><body><article><p class="reading is-hidden-print adblock-analysis preferred-source-analysis">{first}</p>'
+        f'<div class="{cls}">{boilerplate}</div><p>{second}</p></article></body></html>'
+    )
+    assert extract(doc, fast=fast) == f"{first}\n{second}"
+
+
+@pytest.mark.parametrize("fast", [False, True], ids=["full", "fast"])
 def test_div_text_comments_captured(fast):
     "comments written straight into divs (no p/list markup inside the comment) went to the main \
     text: extract_comments found no candidate and left the whole thread in the body. User, date \
@@ -4255,6 +4363,37 @@ def test_markdown_preformatted_not_quoted(body, expected):
     assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize("fmt", ["xml", "xmltei"])
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        pytest.param(
+            "<pre>Roses are red,\n  violets are blue.</pre>",
+            '<quote rend="pre">Roses are red,\n  violets are blue.</quote>',
+            id="pre-text",
+        ),
+        pytest.param(
+            "<pre>Roses are <b>red</b>,\n  violets are blue.</pre>",
+            '<quote rend="pre">Roses are <hi rend="#b">red</hi>,\n  violets are blue.</quote>',
+            id="pre-with-child",
+        ),
+        pytest.param(
+            "<ul><li><pre>Roses are red,\n  violets are blue.</pre></li></ul>",
+            "<quote>Roses are red, violets are blue.</quote>",
+            id="pre-in-item",
+        ),
+        pytest.param(
+            "<blockquote>Roses are red,\n  violets are blue.</blockquote>",
+            "<quote>Roses are red, violets are blue.</quote>",
+            id="blockquote",
+        ),
+    ],
+)
+def test_xml_preformatted_keeps_layout(fmt, body, expected):
+    "A <pre> that is not code keeps its line breaks and indentation in the XML and TEI outputs (#1206)."
+    assert expected in _extract_doc(body, output_format=fmt, include_formatting=True)
+
+
 def test_markdown_blockquote_nested():
     assert _md("<doc><quote><p>outer</p><quote><p>inner</p></quote></quote></doc>") == "> outer\n>\n> > inner"
 
@@ -4286,6 +4425,27 @@ def test_txt_blockquote_unmarked():
         pytest.param("<ul><li>a<ol><li>b</li></ol></li></ul>", "- a\n  1. b", id="A5-nested-ordered"),
         pytest.param("<ol><li>a<ol><li>b</li></ol></li><li>c</li></ol>", "1. a\n   1. b\n2. c", id="nested-in-ordered"),
         pytest.param("<ol><li>a<ul><li>b</li></ul></li></ol>", "1. a\n   - b", id="bullets-in-ordered"),
+        pytest.param('<ol start="3"><li>c</li><li>d</li></ol>', "3. c\n4. d", id="ordered-start"),
+        pytest.param('<ol start="0"><li>z</li></ol>', "0. z", id="ordered-start-zero"),
+        pytest.param('<ol start="9"><li>a<ul><li>b</li></ul></li></ol>', "9. a\n   - b", id="ordered-start-nested"),
+        pytest.param(
+            '<ol start="4"><li>a<ol start="7"><li>b</li></ol></li></ol>', "4. a\n   1. b", id="ordered-start-sublist"
+        ),
+        pytest.param('<list rend="ol" start="x"><item>a</item></list>', "1. a", id="ordered-start-raw-list"),
+        pytest.param('<ol start="x"><li>a</li></ol>', "1. a", id="ordered-start-invalid"),
+        pytest.param('<ol start="-2"><li>a</li></ol>', "1. a", id="ordered-start-negative"),
+        pytest.param('<ul start="3"><li>a</li></ul>', "- a", id="unordered-start-ignored"),
+        pytest.param('<list rend="ol" start="5"><item>a</item></list>', "5. a", id="ordered-start-raw-list-valid"),
+        pytest.param('<ol reversed start="5"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-reversed"),
+        pytest.param('<ol start="999999999"><li>a</li></ol>', "999999999. a", id="ordered-start-max"),
+        pytest.param('<ol start="999999999"><li>a</li><li>b</li></ol>', "1. a\n2. b", id="ordered-start-too-large"),
+        pytest.param(
+            '<ol start="999999999"><div><li>a</li><li>b</li></div></ol>', "1. a\n2. b", id="ordered-start-too-large-wrapped"
+        ),
+        pytest.param('<ol start="3">Intro<li>a</li><li>b</li></ol>', "2. Intro\n3. a\n4. b", id="ordered-start-loose-text"),
+        pytest.param('<ol start="2">Intro<li>a</li></ol>', "1. Intro\n2. a", id="ordered-start-loose-text-two"),
+        pytest.param('<ol start="0">Intro<li>a</li></ol>', "0. Intro\n1. a", id="ordered-start-loose-text-zero"),
+        pytest.param("<ol>Intro<li>a</li></ol>", "1. Intro\n2. a", id="ordered-loose-text-default"),
         pytest.param(
             "<ol>" + "<li>x</li>" * 9 + "<li>ten<ul><li>b</li></ul></li></ol>",
             "\n".join(f"{i}. x" for i in range(1, 10)) + "\n10. ten\n    - b",
@@ -4331,6 +4491,7 @@ def test_txt_blockquote_unmarked():
             "> text\n>\n> ![img](x.jpg)",
             id="blockquote-image",
         ),
+        pytest.param("<blockquote><img src='x.jpg' alt='img'/></blockquote>", "> ![img](x.jpg)", id="blockquote-image-only"),
         pytest.param(
             "<ul><li><img src='/i.jpg' alt='a'></li><li>plain</li></ul>", "- ![a](/i.jpg)\n- plain", id="item-image-bullet"
         ),
@@ -4814,6 +4975,50 @@ print(os.getcwd())</code></code></pre></div>"""
     assert "```python\nimport os\nprint(os.getcwd())\n```" in testresult
     testresult = extract(doubly_nested, config=ZERO_CONFIG, output_format="xml")
     assert '<code rend="python">import os\nprint(os.getcwd())</code>' in testresult
+
+
+@pytest.mark.parametrize(
+    "table, expected",
+    [
+        # Pygments linenos="table" (Sphinx, MkDocs, Hugo)
+        (
+            (
+                '<table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre>'
+                '<span class="normal">1</span>\n<span class="normal">2</span></pre></div></td>'
+                '<td class="code"><div class="highlight"><pre><span></span><span class="k">def</span> f():\n'
+                '    <span class="k">return</span> 1\n</pre></div></td></tr></table>'
+            ),
+            "```\ndef f():\n    return 1\n```",
+        ),
+        # Crayon / Urvanov Syntax Highlighter (WordPress), one div per line
+        (
+            (
+                '<table class="crayon-table"><tr><td class="crayon-nums"><div class="crayon-num">1</div>'
+                '<div class="crayon-num">2</div></td><td class="urvanov-syntax-highlighter-code"><div class="crayon-pre">'
+                '<div class="crayon-line">if x:</div><div class="crayon-line">    y = 1</div></div></td></tr></table>'
+            ),
+            "```\nif x:\n    y = 1\n```",
+        ),
+        # a single line
+        (
+            (
+                '<table class="crayon-table"><tr><td class="crayon-nums"><div class="crayon-num">1</div></td>'
+                '<td><div class="crayon-pre"><div class="crayon-line">apt install -y apgdiff</div></div></td></tr></table>'
+            ),
+            "`apt install -y apgdiff`",
+        ),
+        # data tables stay tables
+        ("<table><tr><td>1</td><td><p>Step one</p><p>Step two</p></td></tr></table>", "| 1 |"),
+        ("<table><tr><td>1</td><td>Alice</td></tr><tr><td>2</td><td>Bob</td></tr></table>", "| 2 | Bob |"),
+        # superscript digits are not line numbers and must not break the extraction
+        ("<table><tr><td>²</td><td><p>Note</p></td></tr></table>", "| ² | Note |"),
+    ],
+)
+def test_line_numbered_code_tables(table, expected):
+    "Code laid out as a table of line numbers and code lines becomes a code block."
+    intro = "<p>" + "Some explanatory text about the example below. " * 4 + "</p>"
+    html = f"<html><body><article>{intro}{table}{intro}</article></body></html>"
+    assert expected in extract(html, config=ZERO_CONFIG, output_format="markdown")
 
 
 def test_markdown_escaping():
@@ -5618,6 +5823,45 @@ def test_html_conversion():
     out = extract(doc, output_format="html", config=ZERO_CONFIG)
     assert "<ol>\n      <li>first</li>\n      <li>second</li>\n    </ol>" in out
 
+    # the start number of an ordered list is kept in XML and HTML, not in TEI
+    doc = '<html><body><article><p>Body text here.</p><ol start="3"><li>third</li><li>fourth</li></ol></article></body></html>'
+    assert '<list rend="ol" start="3">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="3">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+    assert "3. third\n4. fourth" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
+    tei = extract(doc, output_format="xmltei", config=ZERO_CONFIG)
+    assert '<list rend="ol">' in tei
+    assert "start=" not in tei
+    # a nested start is kept in XML and HTML, markdown restarts at 1
+    doc = '<html><body><article><p>Body text here.</p><ol start="4"><li>a<ol start="7"><li>b</li></ol></li></ol></article></body></html>'
+    assert '<list rend="ol" start="7">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="7">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+    assert "4. a\n   1. b" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
+    # a raw <list> keeps a valid start
+    doc = '<html><body><article><p>Body text here.</p><list rend="ol" start="5"><item>a</item></list></article></body></html>'
+    assert '<list rend="ol" start="5">' in extract(doc, output_format="xml", config=ZERO_CONFIG)
+    assert '<ol start="5">' in extract(doc, output_format="html", config=ZERO_CONFIG)
+
+
+def test_ordered_list_start_from_fallback(monkeypatch):
+    "The start number is validated for lists coming from readability too."
+    # an empty main extraction lets the fallback output win
+    monkeypatch.setattr(core, "extract_content", lambda tree, options: (etree.Element("body"), ""))
+    items = "".join(f"<li>Item number {i} with enough words to count as real text.</li>" for i in range(4))
+    for start, marker in (("3", "3. "), ("\u00b2", "1. "), ("x", "1. "), ("-2", "1. ")):
+        doc = f'<html><body><article><ol start="{start}">{items}</ol></article></body></html>'
+        markdown = extract(doc, output_format="markdown", config=ZERO_CONFIG)
+        assert markdown.startswith(marker)
+        html = extract(doc, output_format="html", config=ZERO_CONFIG)
+        assert ('<ol start="3">' in html) == (start == "3")
+        assert f'start="{start}"' not in html or start == "3"
+    # only lists keep a start attribute in XML
+    items = items.replace("<li>", '<li start="9">')
+    cells = "".join(f'<tr><td start="9">Cell number {i} with enough words to count as real text.</td></tr>' for i in range(4))
+    for content in (f'<ol start="3">{items}</ol>', f"<table>{cells}</table>"):
+        xml = extract(f"<html><body><article>{content}</article></body></html>", output_format="xml", config=ZERO_CONFIG)
+        assert ('start="3"' in xml) == content.startswith("<ol")
+        assert 'start="9"' not in xml
+
 
 @pytest.mark.parametrize("with_metadata", [False, True])
 def test_html_output_preserves_document(with_metadata):
@@ -5760,6 +6004,46 @@ def test_tree_cleaning_same_tag_after_nested(options):
     assert "".join(cleaned.itertext()) == "tail1texttail2"
 
 
+@pytest.mark.parametrize(
+    ("page", "expected", "unexpected"),
+    [
+        (
+            (
+                '<!doctype html><html lang="de"><body class="cms-page-view page-layout-1column">'
+                '<div class="page-wrapper"><header class="page-header"><div class="header content">'
+                '<span data-action="toggle-nav" class="action nav-toggle"><span>Navigation umschalten</span></span>'
+                '<div data-block="minicart" class="minicart-wrapper">'
+                '<script>window.checkout = {"shoppingCartUrl":"https:\\/\\/shop.example\\/checkout\\/cart\\/",'
+                '"baseUrl":"https:\\/\\/shop.example\\/","storeId":"1","autocomplete":"off",'
+                '"captcha":{"user_login":{"isRequired":false,"timestamp":1796992609}}};</script>'
+                "<style>.hidden-banner { display: none; }</style>"
+                "</div></div></header>"
+                '<footer class="page-footer"><div class="footer content">'
+                "<p>Erhalten Sie regelmässig Informationen zu unseren Produkten.</p>"
+                "</div></footer></div></body></html>"
+            ),
+            (),
+            ("window.checkout", "display: none"),
+        ),
+        (
+            (
+                "<html><body><aside><p>Main article body paragraph here.</p>"
+                "<script>var token = 42;</script><style>.x{color:red}</style></aside></body></html>"
+            ),
+            ("Main article body paragraph here.",),
+            ("var token", "color:red"),
+        ),
+    ],
+)
+def test_extract_undo_drops_script_style(page, expected, unexpected):
+    "Undoing over-aggressive cleaning recovers prose without restoring <script> or <style> text (#1231)."
+    out = extract(page, favor_recall=True) or ""
+    for text in expected:
+        assert text in out
+    for text in unexpected:
+        assert text not in out
+
+
 def test_convert_tags_links_off_keeps_contained_links(options):
     "Without links, only links inside div, li, p (or tables) stay as ref, the tree root does not count."
     doc = "<div><a>root</a><span><a>loose</a></span><p><a>para</a></p><table><tr><td><a>cell</a></td></tr></table></div>"
@@ -5814,6 +6098,19 @@ def test_invalid_charref_pattern():
         INVALID_XML_CHARREFS.sub("", "&#9;&#10;&#13;&#32;&#039;&#x1F600;&#123;&#x10000;&#xFFFF0;&#1x")
         == "&#9;&#10;&#13;&#32;&#039;&#x1F600;&#123;&#x10000;&#xFFFF0;x"
     )
+
+
+def test_double_encoded_form_feed_does_not_crash_xmltotxt_or_extract():
+    body = etree.Element("body")
+    p = etree.SubElement(body, "p")
+    p.text = "Page 1 &#12; Page 2"
+    assert xml.xmltotxt(body, False) == "Page 1  Page 2"
+    text = "Some article text. " * 25
+    page = f"<html><body><article><p>{text}&amp;#12; more text.</p></article></body></html>"
+    for output_format in ("txt", "markdown", "json", "csv"):
+        result = extract(page, output_format=output_format)
+        assert result is not None
+        assert "more text." in result
 
 
 _TREE_FILLER = "Filler text. " * 30
@@ -5900,6 +6197,30 @@ def test_ad_slot_named_adv(page, ad_kept, fast):
     text = extract(f"<html><body>{page}</body></html>", fast=fast)
     assert "Paragraph 5 of the story" in text
     assert ("garden tools" in text) is ad_kept
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param({}, id="default"),
+        pytest.param({"favor_recall": True}, id="recall"),
+    ],
+)
+@pytest.mark.parametrize(
+    "banner_cls",
+    ["cmplz-cookiebanner", "onetrust-banner-sdk", "cookie-notice"],
+)
+def test_readability_fallback_prunes_cookie_banner(banner_cls, kwargs):
+    "The readability fallback drops cookie/consent banners (#1228)."
+    banner = (
+        "To provide the best experiences, we use technologies like cookies to store and/or "
+        "access device information. Consenting to these technologies will allow us to process "
+        "data such as browsing behavior or unique IDs on this site. Not consenting or "
+        "withdrawing consent may adversely affect certain features and functions."
+    )
+    links = "".join(f'<li><a href="/s{i}">Headline {i} about the city council budget vote</a></li>' for i in range(30))
+    doc = f'<html><body><ul>{links}</ul><div class="{banner_cls}"><div>{banner}</div></div></body></html>'
+    assert "Consenting to these technologies" not in (extract(doc, **kwargs) or "")
 
 
 @pytest.mark.parametrize("fast", [False, True])

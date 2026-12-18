@@ -9,7 +9,7 @@ import re
 import warnings
 from configparser import ConfigParser
 from copy import copy
-from typing import Any
+from typing import Any, Literal
 
 from lxml.etree import Element, XPath, _Element, strip_tags
 from lxml.html import HtmlElement
@@ -38,7 +38,16 @@ from .utils import (
     load_html,
     normalize_unicode,
 )
-from .xml import META_ATTRIBUTES, build_json_output, control_xml_output, delete_element, keeps_empty, xmltocsv, xmltotxt
+from .xml import (
+    META_ATTRIBUTES,
+    build_json_output,
+    control_xml_output,
+    delete_element,
+    format_references,
+    keeps_empty,
+    xmltocsv,
+    xmltotxt,
+)
 from .xpaths import (
     RAW_TREE_PRUNE_XPATH,
     REMOVE_COMMENTS_AND_LISTS_XPATH,
@@ -107,16 +116,23 @@ def determine_returnstring(document: Document, options: Extractor) -> str:
     else:
         header = ""
         if options.with_metadata:
-            # categories/tags are lists, their repr is a valid flow sequence
+            # categories/tags are lists: a JSON array is a valid flow sequence, their repr is not
+            # if a value holds a backslash or both kinds of quotes
             fields = "".join(
-                f"{attr}: {_yaml_scalar(value) if isinstance(value, str) else value}\n"
+                f"{attr}: {_yaml_scalar(value) if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}\n"
                 for attr in META_ATTRIBUTES
                 if (value := getattr(document, attr))
             )
             header = f"---\n{fields}---\n"
-        returnstring = f"{header}{xmltotxt(document.body, options.formatting)}"
+        references: dict[str, int] | None = {} if options.links == "reference" else None
+        returnstring = f"{header}{xmltotxt(document.body, options.formatting, references=references)}"
         if document.commentsbody is not None:
-            returnstring = f"{returnstring}\n{xmltotxt(document.commentsbody, options.formatting)}".strip()
+            returnstring = (
+                f"{returnstring}\n{xmltotxt(document.commentsbody, options.formatting, references=references)}".strip()
+            )
+        if references:
+            defs = format_references(references)
+            returnstring = f"{returnstring}\n\n{defs}" if returnstring else defs
     # normalize Unicode format (defaults to NFC)
     return normalize_unicode(returnstring)
 
@@ -295,7 +311,7 @@ def bare_extraction(
     include_tables: bool = True,
     include_images: bool = False,
     include_formatting: bool | None = None,
-    include_links: bool = False,
+    include_links: bool | Literal["reference"] = False,
     deduplicate: bool | LRUCache = False,
     date_extraction_params: dict[str, Any] | None = None,
     with_metadata: bool = False,
@@ -326,7 +342,7 @@ def bare_extraction(
         include_images: Take images into account.
         include_formatting: Keep structural elements related to formatting
             (kept in XML, rendered as markdown for text formats; ignored for JSON).
-        include_links: Keep links along with their targets.
+        include_links: Keep links along with their targets (pass ``"reference"`` for numbered links).
         deduplicate: Remove duplicate segments and documents.
             Accepts an LRUCache instance as dedicated, scoped cache.
         date_extraction_params: Provide extraction parameters to htmldate as dict().
@@ -524,7 +540,7 @@ def extract(
     include_tables: bool = True,
     include_images: bool = False,
     include_formatting: bool | None = None,
-    include_links: bool = False,
+    include_links: bool | Literal["reference"] = False,
     deduplicate: bool | LRUCache = False,
     date_extraction_params: dict[str, Any] | None = None,
     with_metadata: bool = False,
@@ -557,7 +573,7 @@ def extract(
         include_images: Take images into account.
         include_formatting: Keep structural elements related to formatting
             (kept in XML, rendered as markdown for text formats; ignored for JSON).
-        include_links: Keep links along with their targets.
+        include_links: Keep links along with their targets (pass ``"reference"`` for numbered links).
         deduplicate: Remove duplicate segments and documents.
             Accepts an LRUCache instance as dedicated, scoped cache.
         date_extraction_params: Provide extraction parameters to htmldate as dict().
@@ -598,7 +614,7 @@ def extract_with_metadata(
     include_tables: bool = True,
     include_images: bool = False,
     include_formatting: bool | None = None,
-    include_links: bool = False,
+    include_links: bool | Literal["reference"] = False,
     deduplicate: bool | LRUCache = False,
     date_extraction_params: dict[str, Any] | None = None,
     url_blacklist: set[str] | None = None,
@@ -628,7 +644,7 @@ def extract_with_metadata(
         include_images: Take images into account.
         include_formatting: Keep structural elements related to formatting
             (kept in XML, rendered as markdown for text formats; ignored for JSON).
-        include_links: Keep links along with their targets.
+        include_links: Keep links along with their targets (pass ``"reference"`` for numbered links).
         deduplicate: Remove duplicate segments and documents.
             Accepts an LRUCache instance as dedicated, scoped cache.
         date_extraction_params: Provide extraction parameters to htmldate as dict().
@@ -690,7 +706,7 @@ def _internal_extraction(
     include_tables: bool = True,
     include_images: bool = False,
     include_formatting: bool | None = None,
-    include_links: bool = False,
+    include_links: bool | Literal["reference"] = False,
     deduplicate: bool | LRUCache = False,
     date_extraction_params: dict[str, Any] | None = None,
     with_metadata: bool = False,

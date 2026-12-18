@@ -10,7 +10,7 @@ from configparser import ConfigParser
 from datetime import datetime
 from html import unescape
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from lxml.etree import Element, XPath, _Element
 
@@ -96,7 +96,7 @@ class Extractor:
         # meta
         "source",
         "url",
-        "with_metadata",
+        "_with_metadata",
         "only_with_metadata",
         "tei_validation",
         "date_params",
@@ -114,7 +114,7 @@ class Extractor:
         recall: bool = False,
         comments: bool = True,
         formatting: bool | None = None,
-        links: bool = False,
+        links: bool | Literal["reference"] = False,
         images: bool = False,
         tables: bool = True,
         dedup: "bool | LRUCache" = False,
@@ -132,6 +132,8 @@ class Extractor:
             LOGGER.warning("'precision' and 'recall' are mutually exclusive, 'recall' takes precedence")
         if output_format not in SUPPORTED_FORMATS:
             raise ValueError(f"Cannot set format, must be one of: {', '.join(sorted(SUPPORTED_FORMATS))}")
+        if not isinstance(links, bool) and links != "reference":
+            raise ValueError(f"Cannot set links, must be True, False, or 'reference' (got {links!r})")
         self.format = output_format
         self.source = sanitize_source(url or source)
         if tei_validation and self.format != "xmltei":
@@ -153,7 +155,7 @@ class Extractor:
         self.comments: bool = comments
         # markdown implies formatting by default, but an explicit formatting=False is honored
         self.formatting: bool = (self.format == "markdown") if formatting is None else formatting
-        self.links: bool = links
+        self.links: bool | Literal["reference"] = links
         self.images: bool = images
         self.tables: bool = tables
         self.dedup: bool | LRUCache = dedup
@@ -165,13 +167,27 @@ class Extractor:
         self.tei_validation: bool = tei_validation
         self.author_blacklist: set[str] = author_blacklist or set()
         self.url_blacklist: set[str] = url_blacklist or set()
-        self.with_metadata: bool = (
-            with_metadata or only_with_metadata or bool(url_blacklist) or bool(author_blacklist) or output_format == "xmltei"
-        )
+        self._with_metadata: bool = bool(with_metadata)
         self.date_params: dict[str, Any] = {
-            **set_date_params(self.config.getboolean("DEFAULT", "EXTENSIVE_DATE_SEARCH")),
+            "original_date": True,
+            "extensive_search": self.config.getboolean("DEFAULT", "EXTENSIVE_DATE_SEARCH"),
             **(date_params or {}),
         }
+
+    @property
+    def with_metadata(self) -> bool:
+        "Return whether metadata extraction is enabled for the current options."
+        return bool(
+            self._with_metadata
+            or self.only_with_metadata
+            or self.url_blacklist
+            or self.author_blacklist
+            or self.format == "xmltei"
+        )
+
+    @with_metadata.setter
+    def with_metadata(self, value: bool) -> None:
+        self._with_metadata = bool(value)
 
 
 def args_to_extractor(args: argparse.Namespace) -> Extractor:
@@ -470,9 +486,13 @@ _COOKIE_CONSENT_RE = (
     "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)|notice[-_]{0,2}cookie"
     "|consent[-_]?(?:banner|manager|sdk)|borlabs|cookiebot|cmplz|onetrust|moove[-_]?gdpr"
 )
+_COOKIE_CONSENT_EXPR = (
+    f".//*[(@class and re:test(@class, '{_COOKIE_CONSENT_RE}', 'i')) or (@id and re:test(@id, '{_COOKIE_CONSENT_RE}', 'i'))]"
+)
+COOKIE_CONSENT_XPATH = XPath(_COOKIE_CONSENT_EXPR, namespaces={"re": "http://exslt.org/regular-expressions"})
 BASIC_CLEAN_XPATH = XPath(
     ".//aside|.//div[contains(@class|@id, 'footer')]|.//fencedframe|.//footer|.//script|.//style|.//svg|.//template"
-    f"|.//*[(@class and re:test(@class, '{_COOKIE_CONSENT_RE}', 'i')) or (@id and re:test(@id, '{_COOKIE_CONSENT_RE}', 'i'))]",
+    f"|{_COOKIE_CONSENT_EXPR}",
     namespaces={"re": "http://exslt.org/regular-expressions"},
 )
 

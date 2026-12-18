@@ -5,12 +5,14 @@ Unit tests for the metadata parts.
 import json
 import logging
 import sys
+from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 from lxml import html
 from lxml.etree import XPath
 
-from trafilatura import extract
+from trafilatura import bare_extraction, extract, html2txt
 from trafilatura.metadata import (
     METANAME_AUTHOR,
     METANAME_DESCRIPTION,
@@ -1225,3 +1227,118 @@ LANG_LD = (
 def test_markup_language(page, expected):
     "The language declared in the markup fills the metadata, the text is not analyzed here (#1183)."
     assert extract_metadata(page).language == expected
+
+
+@pytest.mark.parametrize("early", ["", '<img src="/pixel.gif">', "<span>x</span>"])
+def test_early_head_closure_metadata(early):
+    "Head metadata after elements that close <head> early is still recovered without promoting body microdata (#1205)."
+    doc = (
+        f"<html><head>{early}"
+        "<title>Article title</title>"
+        '<meta name="description" content="Article description">'
+        '<link rel="canonical" href="https://example.org/article">'
+        "</head><body><p>Body text</p></body></html>"
+    )
+    meta = extract_metadata(doc)
+    assert meta.title == "Article title"
+    assert meta.description == "Article description"
+    assert meta.url == "https://example.org/article"
+
+    alt_doc = (
+        f"<html><head>{early}"
+        '<meta property="og:title" content="OG title">'
+        '<link rel="alternate" hreflang="x-default" href="https://example.org/alt">'
+        "</head><body>"
+        '<meta itemprop="author" content="Fake Author">'
+        '<link rel="canonical" itemprop="url" href="https://example.org/itemprop">'
+        '<a class="author">Jenny Smith</a>'
+        "</body></html>"
+    )
+    alt_meta = extract_metadata(alt_doc)
+    assert alt_meta.title == "OG title"
+    assert alt_meta.url == "https://example.org/alt"
+    assert alt_meta.author == "Jenny Smith"
+
+
+def test_early_head_closure_body_text():
+    "Restoring stranded metadata preserves tail text and leaves non-metadata links in <body> (#1205)."
+    doc = (
+        "<html><body><title>First title</title>Lead sentence in body."
+        "<p>First paragraph.</p>"
+        '<meta name="description" content="Article description">Second sentence after meta.'
+        '<base href="https://example.org/base/">Third sentence after base.'
+        '<link rel="stylesheet" href="https://example.org/style.css">Fourth sentence after stylesheet.'
+        "</body></html>"
+    )
+    meta = extract_metadata(doc)
+    assert meta.title == "First title"
+    assert meta.description == "Article description"
+    assert meta.url == "https://example.org/base/"
+
+    text = html2txt(doc)
+    assert "First title" not in text
+    assert "Lead sentence in body." in text
+    assert "First paragraph." in text
+    assert "Second sentence after meta." in text
+    assert "Third sentence after base." in text
+    assert "Fourth sentence after stylesheet." in text
+
+
+def test_extractor_date_params_fresh_max_date():
+    "Extractor.date_params leaves max_date unset so extraction uses the current day (#1209)."
+    page = (
+        '<html><head><title>Title</title><meta property="article:published_time" content="2025-03-10"/></head>'
+        f"<body><p>{'Some text for the article body. ' * 15}</p></body></html>"
+    )
+    with patch("trafilatura.settings.datetime") as clock:
+        clock.now.return_value = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        options = Extractor(with_metadata=True)
+        explicit = Extractor(with_metadata=True, date_params={"max_date": "2024-06-01"})
+
+    assert "max_date" not in options.date_params
+    doc = bare_extraction(page, options=options)
+    assert doc is not None
+    assert doc.date == "2025-03-10"
+    assert doc.filedate == datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d")
+
+    ctrl = bare_extraction(page, options=explicit)
+    assert ctrl is not None
+    assert ctrl.date is None
+    assert ctrl.filedate == "2024-06-01"
+
+
+@pytest.mark.parametrize(
+    ("attr", "value"),
+    [
+        ("with_metadata", True),
+        ("only_with_metadata", True),
+        ("url_blacklist", {"https://example.org/page"}),
+        ("author_blacklist", {"Jane Doe"}),
+        ("format", "xmltei"),
+    ],
+)
+def test_extractor_with_metadata_mutated_options(attr, value):
+    "Options set after Extractor creation update with_metadata and take effect (#1209)."
+    page = (
+        '<html><head><meta name="author" content="Jane Doe"/></head>'
+        f"<body><article><p>{'Some text for the article body. ' * 15}</p></article></body></html>"
+    )
+    url = "https://example.org/page"
+    options = Extractor()
+    assert options.with_metadata is False
+    setattr(options, attr, value)
+    assert options.with_metadata is True
+    if attr == "format":
+        tei = extract(page, url=url, options=options)
+        assert tei is not None
+        assert "<teiHeader>" in tei
+    else:
+        doc = bare_extraction(page, url=url, options=options)
+        if attr == "author_blacklist":
+            assert doc is not None
+            assert doc.author is None
+        elif attr == "with_metadata":
+            assert doc is not None
+            assert doc.author == "Jane Doe"
+        else:
+            assert doc is None

@@ -83,6 +83,8 @@ def _handle_forms(tree: HtmlElement) -> None:
 
 # fallback or embedded copies: paragraphs inside them neither count as removed nor as surviving content
 ALTERNATE_CONTENT = {"noscript", "fencedframe"}
+# non-content elements (scripts, styles, head, noscript) can never hold swallowed article prose
+ALWAYS_CLEANED = {"head", "noscript", "script", "style"}
 UNDO_MAX_WORDS = 50
 
 
@@ -143,6 +145,11 @@ def tree_cleaning(tree: HtmlElement, options: Extractor) -> HtmlElement:
 
     # strip targeted elements
     strip_tags(tree, *stripping_list)
+
+    # remove non-prose elements before snapshotting tcopy so an undo cannot restore scripts/styles (#1231)
+    if non_content := cleaning_list & ALWAYS_CLEANED:
+        strip_elements(tree, *non_content, with_tail=False)
+        cleaning_list -= non_content
 
     # undo the deletions if they remove every paragraph and leave almost no text, e.g. a page swallowed
     # by an unclosed <aside> or <button> (copy only if none can survive)
@@ -375,20 +382,39 @@ def process_node(elem: _Element, options: Extractor) -> _Element | None:
     return elem
 
 
+def _list_start(elem: _Element) -> str | None:
+    "Valid start number of an ordered list, None for the default 1."
+    # reversed lists count down, which the outputs can't render
+    if elem.get("rend") != "ol" or elem.get("reversed") is not None:
+        return None
+    try:
+        start = int(elem.get("start", "").strip())
+    except ValueError:
+        return None
+    # CommonMark takes 0 to 999999999 as list numbers, wrapped and nested items can be numbered too
+    last = start + max(sum(1 for _ in elem.iter("item")) - 1, 0)
+    return str(start) if start != 1 and start >= 0 and last < 10**9 else None
+
+
 def convert_lists(elem: _Element) -> None:
-    "Convert <ul> and <ol> to <list> and underlying <li> elements to <item>."
-    elem.set("rend", elem.tag)
-    elem.tag = "list"
-    i = 1
-    for subelem in elem.iter("dd", "dt", "li"):
-        # keep track of dd/dt items
-        if subelem.tag in ("dd", "dt"):
-            subelem.set("rend", f"{subelem.tag!s}-{i}")
-            # increment counter after <dd> in description list
-            if subelem.tag == "dd":
-                i += 1
-        # convert elem tag (needs to happen after the rest)
-        subelem.tag = "item"
+    "Convert <ul>, <ol> and <dl> to <list> and their items to <item>, validate the start number."
+    if elem.tag != "list":
+        elem.set("rend", elem.tag)
+        elem.tag = "list"
+        i = 1
+        for subelem in elem.iter("dd", "dt", "li"):
+            # keep track of dd/dt items
+            if subelem.tag in ("dd", "dt"):
+                subelem.set("rend", f"{subelem.tag!s}-{i}")
+                # increment counter after <dd> in description list
+                if subelem.tag == "dd":
+                    i += 1
+            # convert elem tag (needs to happen after the rest)
+            subelem.tag = "item"
+    start = _list_start(elem)
+    elem.attrib.pop("start", None)
+    if start:
+        elem.set("start", start)
 
 
 def convert_quotes(elem: _Element) -> None:
@@ -407,6 +433,31 @@ def convert_quotes(elem: _Element) -> None:
     if elem.tag == "pre" and not is_code:
         elem.set("rend", "pre")
     elem.tag = "code" if is_code else "quote"
+
+
+def convert_line_numbered_code(table: _Element) -> None:
+    "Replace a table holding line numbers and code by a code element."
+    parent = table.getparent()
+    rows = table.xpath("./tr|./tbody/tr")
+    cells = rows[0].xpath("./td") if len(rows) == 1 else []
+    if parent is None or len(cells) != 2:
+        return
+    numbers, code_cell = cells
+    # the first cell only holds consecutive line numbers, one per code line
+    nums = " ".join(numbers.itertext()).split()
+    if not nums or not nums[0].isdecimal() or nums != [str(int(nums[0]) + i) for i in range(len(nums))]:
+        return
+    pre = code_cell.find(".//pre")
+    if pre is not None:
+        lines = pre.text_content().strip("\n").split("\n")
+    else:
+        lines = [e.text_content() for e in code_cell.iter("div", "p") if e.find(".//div") is None and e.find(".//p") is None]
+    if len(lines) != len(nums):
+        return
+    code = Element("code")
+    code.text = "\n".join(lines)
+    code.tail = table.tail if (table.tail or "").strip() else None
+    parent.replace(table, code)
 
 
 PERMALINK_CLASSES = frozenset({"headerlink", "doc-anchor"})
@@ -446,7 +497,7 @@ def convert_details(elem: _Element) -> None:
 
 
 CONVERSIONS = {
-    **dict.fromkeys(("dl", "ol", "ul"), convert_lists),
+    **dict.fromkeys(("dl", "list", "ol", "ul"), convert_lists),
     **dict.fromkeys(("h1", "h2", "h3", "h4", "h5", "h6"), convert_headings),
     **dict.fromkeys(("br", "hr"), convert_line_breaks),
     **dict.fromkeys(("blockquote", "pre"), convert_quotes),
@@ -523,6 +574,11 @@ def convert_tags(tree: HtmlElement, options: Extractor, url: str | None = None) 
     # <q> is an inline quotation: unwrapped, it stays in its sentence
     strip_tags(tree, "q")
 
+    # code highlighters (Pygments linenos=table, Crayon/Urvanov) lay out code as
+    # a one-row table: line numbers in the first cell, code in the second
+    for table in list(tree.iter("table")):
+        convert_line_numbered_code(table)
+
     # iterate over all concerned elements
     for elem in tree.iter(CONVERSIONS.keys()):
         CONVERSIONS[elem.tag](elem)  # type: ignore[index]
@@ -583,8 +639,11 @@ def convert_to_html(tree: _Element) -> _Element:
         # handle attributes
         if elem.tag == "a":
             elem.set("href", elem.attrib.pop("target", ""))
-        elif elem.tag != "img":  # keep <img> src/alt/title; drop everything else
+        elif elem.tag != "img":  # keep <img> src/alt/title and <ol> start; drop everything else
+            start = elem.get("start") if elem.tag == "ol" else None
             elem.attrib.clear()
+            if start:
+                elem.set("start", start)
     tree.tag = "body"
     root = Element("html")
     root.append(tree)

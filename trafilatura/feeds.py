@@ -98,7 +98,7 @@ def is_potential_feed(feed_string: str) -> bool:
     return "<rss" in beginning or "<feed" in beginning
 
 
-def has_rss_root(feed_string: str) -> bool:
+def has_rss_root(feed_string: str, root_pattern: re.Pattern[str] = RSS_ROOT) -> bool:
     "Check if the root element, after the XML declaration, comments and doctype, is an RSS one."
     # a linear scan: a regex with nested repetitions can backtrack exponentially
     pos, length = 0, len(feed_string)
@@ -106,7 +106,7 @@ def has_rss_root(feed_string: str) -> bool:
         while pos < length and (feed_string[pos].isspace() or feed_string[pos] == "\ufeff"):
             pos += 1
         if not feed_string.startswith(("<?", "<!"), pos):
-            return RSS_ROOT.match(feed_string, pos) is not None
+            return root_pattern.match(feed_string, pos) is not None
         closing = "-->" if feed_string.startswith("<!--", pos) else ">"
         end = feed_string.find(closing, pos)
         if end == -1:
