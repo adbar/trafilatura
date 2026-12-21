@@ -4514,10 +4514,30 @@ def test_markdown_inline_rendering(body, expected):
             "<ul><li><h4>Head</h4><a href='/x'>\n      Link\n</a></li></ul>", "- Head\n  [Link](/x)", id="indented-link"
         ),
         pytest.param(
-            "<ul><li><h4>Head</h4><span></span>\n      <b>\n   Bold</b> rest</li></ul>",
+            "<ul><li><h4>Head</h4><a href='/x'><b>\n      Link</b></a></li></ul>",
+            "- Head\n  [**Link**](/x)",
+            id="indented-nested",
+        ),
+        pytest.param(
+            "<ul><li><h4>Head</h4><i> </i>\n      <b>\n   Bold</b> rest</li></ul>",
             "- Head\n  **Bold** rest",
             id="indented-after-empty",
         ),
+        pytest.param("<ul><li><h4>Head</h4><i> </i>\n      text</li></ul>", "- Head\n  text", id="indented-tail-of-empty"),
+        pytest.param(
+            "<ul><li><h4>Head</h4>\n      <img src='/a.jpg' alt='Alt'> after</li></ul>",
+            "- Head\n  ![Alt](/a.jpg) after",
+            id="indented-image",
+        ),
+        pytest.param(
+            "<ol><li><h3>Step title</h3><p>&nbsp;</p>Step body.</li></ol>",
+            "1. Step title\n   Step body.",
+            id="empty-paragraph",
+        ),
+        pytest.param(
+            "<ol><li><h3>Step title</h3><p><br>Step body.</p></li></ol>", "1. Step title\n   Step body.", id="leading-break"
+        ),
+        pytest.param("<ul><li><h4>Head</h4></li><li>Next</li></ul>", "- Head\n- Next", id="heading-only"),
         pytest.param(
             "<ul><li>Intro<h3>Step title</h3><p>Step body.</p></li></ul>",
             "- Intro\n  Step title\n  Step body.",
@@ -4535,7 +4555,7 @@ def test_markdown_inline_rendering(body, expected):
 )
 def test_markdown_heading_in_item(body, expected):
     "A heading in a list item is a line of the item, the rest of the item continues below it (#1208)."
-    assert _md_inline(body, include_links=True) == f"{_INTRO}\n\n{expected}"
+    assert _md_inline(body, include_links=True, include_images=True) == f"{_INTRO}\n\n{expected}"
 
 
 def test_loose_text_tail_not_squished():

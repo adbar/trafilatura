@@ -688,6 +688,17 @@ def _is_item_head(element: _Element) -> bool:
     return parent is not None and parent.tag == "item"
 
 
+def _item_break(item: _Element, list_positions: dict[_Element, int]) -> str:
+    "Line break in a list item, indented to the item text."
+    return f"\n{' ' * len(_list_marker(item, list_positions=list_positions))}"
+
+
+def _starts_item_line(element: _Element, returnlist: list[str], list_positions: dict[_Element, int]) -> bool:
+    "Whether nothing renders between the element and a line break in its list item."
+    item = next(element.iterancestors("item"), None)
+    return item is not None and returnlist[-1:] == [_item_break(item, list_positions)]
+
+
 def _continues_item(element: _Element) -> bool:
     "Whether more item content follows the element, a line break or a sublist start a new line anyway."
     if text_chars_test(element.tail):
@@ -884,9 +895,7 @@ def process_element(
 
     # a heading in a list item gets a line of its own, indented to the item text
     item_head = include_formatting and not in_cell and _is_item_head(element)
-    item_break = (
-        f"\n{' ' * len(_list_marker(next(element.iterancestors()), list_positions=list_positions))}" if item_head else ""
-    )
+    item_break = _item_break(next(element.iterancestors()), list_positions) if item_head else ""
     if item_head:
         if not _opens_item(element) and _last_char(returnlist) != "\n" and returnlist[-1:] != [item_break]:
             returnlist.append(item_break)
@@ -937,8 +946,13 @@ def process_element(
                 if any(cell.get("role") == "head" for cell in cells):
                     returnlist.append(f"\n|{'---|' * len(cells)}\n")
             # block elements inside a cell must not inject a row-breaking newline,
-            # a leading line break in an item must not split the marker from the text
-            elif not in_cell and not (tag == "lb" and in_item and _opens_item(element)):
+            # a leading line break in an item must not split the marker from the text,
+            # an empty block after a heading in an item must not leave a blank line that ends the item
+            elif (
+                not in_cell
+                and not (tag == "lb" and in_item and _opens_item(element))
+                and not (include_formatting and _starts_item_line(element, returnlist, list_positions))
+            ):
                 returnlist.append("\n")
         elif tag not in ("cell", "item"):
             # a textless inline element still carries its tail: an empty permalink
