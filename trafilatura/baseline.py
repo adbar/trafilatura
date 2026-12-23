@@ -10,10 +10,10 @@ from copy import copy
 from html import unescape
 from typing import Any
 
-from lxml.etree import Element, SubElement, _Element
+from lxml.etree import Element, SubElement, _Element, strip_elements
 from lxml.html import HtmlElement, fragment_fromstring
 
-from .settings import BASIC_CLEAN_XPATH, DEDUPE_SCAN_CAP, MIN_DUPLICATE_LENGTH
+from .settings import BASIC_CLEAN_TAGS, BASIC_CLEAN_XPATH, DEDUPE_SCAN_CAP, MIN_DUPLICATE_LENGTH
 from .utils import HtmlInput, as_list, copy_clean_tree, load_html, remove_control_characters, trim
 from .xml import delete_element
 
@@ -31,6 +31,7 @@ _HTML_MARKUP = re.compile(rf"</({_HTML_TAG_NAMES})>|<({_HTML_TAG_NAMES})(?:/?>|\
 
 def basic_cleaning(tree: HtmlElement) -> HtmlElement:
     "Remove a few section types from the document."
+    strip_elements(tree, *BASIC_CLEAN_TAGS, with_tail=False)
     for elem in BASIC_CLEAN_XPATH(tree):
         delete_element(elem)
     return tree
@@ -302,6 +303,12 @@ def html2txt(content: HtmlInput, clean: bool = True) -> str:
             return ""
         body = tree
     return _spaced_text(basic_cleaning(body) if clean else body)
+
+
+def page_text(tree: HtmlElement) -> str:
+    "html2txt() for a tree cleaned by load_html() or copy_clean_tree(), left untouched."
+    body = tree.find(".//body")
+    return _spaced_text(basic_cleaning(copy(tree if body is None else body)))
 
 
 def block_text(element: HtmlElement) -> str:

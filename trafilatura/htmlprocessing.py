@@ -4,11 +4,12 @@ Functions to process nodes in HTML code.
 """
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from copy import deepcopy
 from itertools import chain
 from typing import Any
 
+from courlan.filters import extension_filter
 from lxml.etree import Element, SubElement, XPath, _Element, strip_elements, strip_tags, tostring
 from lxml.html import HtmlElement
 
@@ -186,42 +187,60 @@ def prune_html(tree: HtmlElement, focus: str = "balanced") -> HtmlElement:
     return tree
 
 
+def outer_matches(
+    tree: HtmlElement, nodelist: Sequence[Callable[[HtmlElement], Any]], skip: Collection[HtmlElement] = ()
+) -> list[HtmlElement]:
+    "Matches of the expressions that are not inside another match."
+    matches = dict.fromkeys(elem for expression in nodelist for elem in expression(tree) if elem not in skip)
+    return [elem for elem in matches if not any(a in matches for a in elem.iterancestors())]
+
+
+def keeps_enough(frame: HtmlElement, elems: Sequence[HtmlElement], full_len: int | None = None) -> bool:
+    "Removing the elements leaves more than 1/7 of the frame's text (`full_len`: its length before the main pass)."
+    old_len = full_len or len(frame.text_content())
+    return old_len - sum(len(elem.text_content()) for elem in elems) > old_len / 7
+
+
 def prune_unwanted_nodes(
-    tree: HtmlElement, nodelist: Sequence[Callable[[HtmlElement], Any]], with_backup: bool = False
+    tree: HtmlElement,
+    nodelist: Sequence[Callable[[HtmlElement], Any]],
+    with_backup: bool = False,
+    peers: Sequence[HtmlElement] = (),
+    full_len: int | None = None,
 ) -> HtmlElement:
-    "Prune the HTML tree by removing unwanted sections."
+    "Prune the HTML tree by removing unwanted sections, the backup guard applies per merged peer."
     if not with_backup:
         for expression in nodelist:
             for subtree in expression(tree):
                 delete_element(subtree)  # the tail text is preserved
         return tree
-    # guard: prune nothing if it would remove too much text, the tree keeps its elements
-    matches = dict.fromkeys(elem for expression in nodelist for elem in expression(tree))
-    outer = [elem for elem in matches if not any(a in matches for a in elem.iterancestors())]
-    old_len = len(tree.text_content())
+    guarded = {tree, *peers}
+    # a match holding a peer stays
+    holders = guarded.union(*(frame.iterancestors() for frame in guarded))
+    inside: dict[HtmlElement, list[HtmlElement]] = {}
+    for elem in outer_matches(tree, nodelist, holders):
+        inside.setdefault(next(a for a in elem.iterancestors() if a in guarded), []).append(elem)
+    # decided before any deletion
     # todo: adjust for recall and precision settings
-    if old_len - sum(len(elem.text_content()) for elem in outer) > old_len / 7:
-        for elem in outer:
-            delete_element(elem)
+    pruned = [elem for frame, elems in inside.items() if keeps_enough(frame, elems, full_len) for elem in elems]
+    for elem in pruned:
+        delete_element(elem)
     return tree
 
 
-def collect_link_info(
-    links_xpath: list[HtmlElement],
-) -> tuple[int, int, int, list[str]]:
-    "Collect heuristics on link text"
-    mylist = [e for e in (trim(elem.text_content()) for elem in links_xpath) if e]
-    lengths = list(map(len, mylist))
-    # longer strings impact recall in favor of precision
-    shortelems = sum(1 for length in lengths if length < 10)
-    return sum(lengths), len(mylist), shortelems, mylist
+def link_lengths(links: list[HtmlElement]) -> list[int]:
+    "Text lengths of the links that hold text."
+    return [len(text) for elem in links if (text := trim(elem.text_content()))]
 
 
 def is_paragraph_listing(links_xpath: list[HtmlElement]) -> bool:
-    "Tell a document listing (every link alone in its paragraph) from a farm (links running together)"
+    "Tell a document listing (every link alone in its paragraph and to a file) from a farm or a headline list."
     for link in links_xpath:
         parent = link.getparent()
         if parent is None or parent.tag != "p" or len(list(parent.iterdescendants("ref"))) > 1:
+            return False
+        # include_links moves href to target
+        if extension_filter(link.get("target") or link.get("href") or ""):
             return False
     return True
 
@@ -241,32 +260,21 @@ def link_density_test(element: HtmlElement, favor_precision: bool = False) -> tu
         link_text = trim(links_xpath[0].text_content())
         if len(link_text) > len_threshold and len(link_text) > len(text) * 0.9:
             return True, False
-    if element.tag == "p":
-        limitlen = 60 if element.getnext() is None else 30
-    elif element.getnext() is None:
-        limitlen = 300
-    else:
-        limitlen = 100
-    elemlen = len(text)
-    if elemlen < limitlen:
-        linklen, elemnum, shortelems, _ = collect_link_info(links_xpath)
-        if elemnum == 0:
+    is_last, elemlen = element.getnext() is None, len(text)
+    if elemlen < ((60 if is_last else 30) if element.tag == "p" else (300 if is_last else 100)):
+        lengths = link_lengths(links_xpath)
+        if not lengths:
             return True, False
-        LOGGER.debug(
-            "list link text/total: %s/%s – short elems/total: %s/%s",
-            linklen,
-            elemlen,
-            shortelems,
-            elemnum,
-        )
-        return linklen > elemlen * 0.8 or (elemnum > 1 and shortelems / elemnum > 0.8 and linklen > elemlen * 0.02), True
+        linklen, short = sum(lengths), sum(length < 10 for length in lengths)
+        LOGGER.debug("list link text/total: %s/%s – short elems/total: %s/%s", linklen, elemlen, short, len(lengths))
+        return linklen > elemlen * 0.8 or (len(lengths) > 1 and short / len(lengths) > 0.8 and linklen > elemlen * 0.02), True
     # large near-total-link farms ("latest news" sidebars) at/above limitlen, which the size gate
     # above never tests (#584); small farms are already caught there at the plain 0.8 ratio.
     # >4: a farm is MANY links -- a handful of long sentence-links is editorial (knowtechie realworld test)
     if len(links_xpath) > 4:
-        linklen, elemnum, _, _ = collect_link_info(links_xpath)
+        lengths = link_lengths(links_xpath)
         # avg link len >= 100 => catalog/listing content (one link per card), not a farm: keep it
-        if linklen > len(text) * LINK_FARM_RATIO and linklen < 100 * elemnum and not is_paragraph_listing(links_xpath):
+        if elemlen * LINK_FARM_RATIO < sum(lengths) < 100 * len(lengths) and not is_paragraph_listing(links_xpath):
             return True, False
     return False, False
 
@@ -283,7 +291,7 @@ def link_density_test_tables(element: HtmlElement) -> bool:
         return False
 
     # links with no text (e.g. icon/flag links wrapping images) yield linklen 0 -> not boilerplate
-    linklen, _, _, _ = collect_link_info(links_xpath)
+    linklen = sum(link_lengths(links_xpath))
     LOGGER.debug("table link text: %s / total: %s", linklen, elemlen)
     return linklen > 0.8 * elemlen if elemlen < 1000 else linklen > 0.5 * elemlen
 
@@ -316,7 +324,7 @@ def delete_by_link_density(
                 continue
             deletions.append(elem)
 
-    for elem in dict.fromkeys(deletions):
+    for elem in deletions:
         delete_element(elem)
 
     return subtree

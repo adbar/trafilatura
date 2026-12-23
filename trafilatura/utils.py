@@ -331,11 +331,10 @@ def is_dubious_html(beginning: str) -> bool:
 
 def repair_faulty_html(htmlstring: str, beginning: str) -> str:
     "Repair faulty HTML strings to make then palatable for libxml2."
-    # the invalid characters and char refs are ASCII, "replace" keeps their positions
-    data = htmlstring.encode("ascii", "replace")
+    data = htmlstring.encode("utf8", "surrogatepass")
     if len(data.translate(None, _INVALID_XML_BYTES)) != len(data) or any(c in htmlstring for c in _INVALID_XML_NONASCII):
         htmlstring = INVALID_XML_CHARS.sub("", htmlstring)
-        data = htmlstring.encode("ascii", "replace")
+        data = htmlstring.encode("utf8", "surrogatepass")
     if _INVALID_XML_CHARREFS_BYTES.search(data):
         htmlstring = INVALID_XML_CHARREFS.sub("", htmlstring)
     # libxml2/LXML issue: https://bugs.launchpad.net/lxml/+bug/1955915
@@ -459,7 +458,6 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
     if not isinstance(htmlobject, (bytes, str)):
         raise TypeError("incompatible input type", type(htmlobject))
     # start processing
-    tree = None
     # try to guess encoding and decode file: if None then keep original
     htmlobject = decode_file(htmlobject, max_size)
     # sanity checks
@@ -467,19 +465,7 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
     check_flag = is_dubious_html(beginning)
     # repair first
     htmlobject = repair_faulty_html(htmlobject, beginning)
-    # first pass: use Unicode string
-    fallback_parse = False
-    try:
-        tree = fromstring(htmlobject, parser=get_html_parser())
-    except ValueError:
-        # "Unicode strings with encoding declaration are not supported."
-        tree = fromstring_bytes(htmlobject)
-        fallback_parse = True
-    except Exception as err:  # pragma: no cover
-        LOGGER.error("lxml parsing failed: %s", err)
-    # second pass: try passing bytes to LXML
-    if (tree is None or len(tree) < 1) and not fallback_parse:
-        tree = fromstring_bytes(htmlobject)
+    tree = fromstring_bytes(htmlobject)
     # rejection test: is it (well-formed) HTML at all?
     # log parsing errors
     if tree is not None and check_flag is True and len(tree) < 2:
@@ -505,7 +491,7 @@ def copy_clean_tree(tree: HtmlElement) -> HtmlElement:
     tree = copy(tree)
     strip_tags(tree, Comment, ProcessingInstruction)  # tails are kept
     # one check on the whole text, the characters are rare
-    if INVALID_XML_CHARS.search("".join(tree.itertext())):
+    if INVALID_XML_CHARS.search(tree.text_content()):
         for elem in tree.iter():
             if elem.text:
                 elem.text = INVALID_XML_CHARS.sub("", elem.text)

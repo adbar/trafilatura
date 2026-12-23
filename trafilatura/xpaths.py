@@ -6,14 +6,13 @@ and to extract metadata.
 
 import re
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 
 from lxml.etree import Element, XPath
 from lxml.html import HtmlElement
 
 REGEXP_NS = "http://exslt.org/regular-expressions"
-# re:test() is a Python callback even on a missing attribute: "(@id and re:test(@id, ...))" skips
-# it (up to -30% per expression). Left out where it measured slower (COMMENTS_XPATH[0:2], PRECISION_DISCARD_XPATH[1]).
 
 
 def _alt(tokens: tuple[str, ...]) -> str:
@@ -21,6 +20,46 @@ def _alt(tokens: tuple[str, ...]) -> str:
     if not tokens:  # not an assert: must hold under python -O
         raise ValueError("empty token group would make re:test(...) match everything")
     return "|".join(tokens)
+
+
+def _xpath(expression: str) -> XPath:
+    "Compile an expression that may use re:test()."
+    return XPath(expression, namespaces={"re": REGEXP_NS})
+
+
+def _first_attr(elem: HtmlElement, *names: str) -> str:
+    "XPath string(@a|@b): the value of the attribute written first."
+    return next((value for name, value in elem.items() if name in names), "")
+
+
+def matcher(
+    tags: tuple[str, ...],
+    id_regex: str = "(?!)",
+    class_regex: str = "(?!)",
+    *,
+    lower: bool = False,
+    also: Callable[[HtmlElement], Any] | None = None,
+    unless: Callable[[HtmlElement], Any] | None = None,
+) -> Callable[[Any], list[HtmlElement]]:
+    """Find descendants by id or class. Several times faster than re:test() in an XPath, which is
+    a Python callback for each element. Class values repeat within a page and are tested once."""
+    in_id, in_class = re.compile(id_regex).search, re.compile(class_regex).search
+
+    def find(tree: HtmlElement) -> list[HtmlElement]:
+        found, verdicts = [], {"": False}
+        for elem in tree.iterdescendants(*tags):
+            elem_id, elem_class = elem.get("id", ""), elem.get("class", "")
+            if elem_class not in verdicts:
+                verdicts[elem_class] = bool(in_class(elem_class.lower() if lower else elem_class))
+            if (
+                verdicts[elem_class]
+                or (elem_id and in_id(elem_id.lower() if lower else elem_id))
+                or (also is not None and also(elem))
+            ) and not (unless is not None and unless(elem)):
+                found.append(elem)
+        return found
+
+    return find
 
 
 ### 1. CONTENT
@@ -40,7 +79,6 @@ _ARTICLE_CONTENT_CLASS_TOKENS = (
     "post-?entry",
     "post[-_]?content",
     "postContent",
-    "post_inner_wrapper",
     "article-?text",
     "articleText",
     "(?:entry|page|text|article|art)-content",
@@ -53,8 +91,8 @@ _ARTICLE_CONTENT_CLASS_TOKENS = (
 )
 _STORY_ID_TOKENS = ("^primary", "story-body")
 _STORY_CLASS_TOKENS = (
+    "(?i:fulltext)",
     "^article ",
-    "post-bodycopy",
     "story-?content",
     "(?:theme|blog|section|single)-content",
     "single-post",
@@ -63,392 +101,211 @@ _STORY_CLASS_TOKENS = (
     "story-body",
     "field-body",
 )
-_MAIN_CONTENT_ID_TOKENS = ("content-main", "content-body", "contentBody")
-_MAIN_CONTENT_CLASS_TOKENS = ("content[-_]main", "content(?:-|__)body")
+_MAIN_CONTENT_ID_TOKENS = ("content-main", "content-body", "contentBody", "[Mm]ain-[Cc]ontent")
+_MAIN_CONTENT_CLASS_TOKENS = ("content[-_]main", "content(?:-|__)body", "[Mm]ain-[Cc]ontent")
 
-BODY_XPATH = [
-    XPath(
-        f"""
-        .//*[self::article or self::div or self::main or self::section][
-        @class='post' or @class='entry' or
-        @itemprop='articleBody' or @id='articleContent' or
-        (@id and re:test(@id, '{_alt(_ARTICLE_CONTENT_ID_TOKENS)}')) or
-        (@class and re:test(@class, '{_alt(_ARTICLE_CONTENT_CLASS_TOKENS)}'))
-        ][1]
-        """,
-        namespaces={"re": REGEXP_NS},
+_FRAME_TAGS = ("article", "div", "main", "section")
+BODY_XPATH: list[Callable[[HtmlElement], Any]] = [
+    matcher(
+        _FRAME_TAGS,
+        _alt((r"^articleContent\Z", *_ARTICLE_CONTENT_ID_TOKENS)),
+        _alt((r"^(?:post|entry)\Z", *_ARTICLE_CONTENT_CLASS_TOKENS)),
+        also=lambda elem: elem.get("itemprop") == "articleBody",
     ),
     # (…)[1] = first occurrence
-    XPath("(.//article)[1]"),
-    XPath(
-        f"""
-        (.//*[self::article or self::div or self::main or self::section][
-        @role='article' or
-        @id='article' or @id='story' or
-        @class='postarea' or @class='art-postcontent' or @class='text' or @class='cell' or @class='story' or
-        (@id and re:test(@id, '{_alt(_STORY_ID_TOKENS)}')) or
-        (@class and re:test(@class, 'fulltext', 'i')) or
-        (@class and re:test(@class, '{_alt(_STORY_CLASS_TOKENS)}'))
-        ])[1]
-        """,
-        namespaces={"re": REGEXP_NS},
+    _xpath("(.//article)[1]"),
+    matcher(
+        _FRAME_TAGS,
+        _alt((r"^(?:article|story)\Z", *_STORY_ID_TOKENS)),
+        _alt((r"^(?:text|story)\Z", *_STORY_CLASS_TOKENS)),
+        also=lambda elem: elem.get("role") == "article",
     ),
-    XPath(
-        f"""
-        (.//*[self::article or self::div or self::main or self::section][
-        @id='content' or @class='content' or
-        (@id and re:test(@id, '{_alt(_MAIN_CONTENT_ID_TOKENS)}')) or
-        (@class and re:test(@class, '{_alt(_MAIN_CONTENT_CLASS_TOKENS)}')) or
-        contains(translate(@id, 'CM','cm'), 'main-content') or contains(translate(@class, 'CM','cm'), 'main-content') or
-        contains(translate(@class, 'CP','cp'), 'page-content')
-        ])[1]
-        """,
-        namespaces={"re": REGEXP_NS},
+    matcher(
+        _FRAME_TAGS,
+        _alt((r"^content\Z", *_MAIN_CONTENT_ID_TOKENS)),
+        _alt((r"^content\Z", *_MAIN_CONTENT_CLASS_TOKENS)),
     ),
-    XPath(
-        """
-        (.//*[self::article or self::div or self::section][
-        starts-with(@class, 'main') or starts-with(@id, 'main') or starts-with(@role, 'main')])[1]|(.//main)[1]
-        """
-    ),
+    # not class or id "main...": often a menu or a header, the region frame does better
+    _xpath("(.//main|.//*[self::article or self::div or self::section][@role='main'])[1]"),
 ]
-# starts-with(@id, "article") or
-# or starts-with(@id, "story") or contains(@class, "story")
-# starts-with(@class, "content ") or contains(@class, " content")
-# '//div[contains(@class, "text") or contains(@class, "article-wrapper") or contains(@class, "content-wrapper")]',
-# '//div[contains(@class, "article-wrapper") or contains(@class, "content-wrapper")]',
-# |//*[self::article or self::div or self::main or self::section][contains(@class, "article") or contains(@class, "Article")]
-# @id="content"or @class="content" or @class="Content"
-# or starts-with(@class, 'post ')
-# './/span[@class=""]', # instagram?
 
 
+_COMMENT_TAGS = ("div", "list", "section")
+_COMMENT_LIST_RE = re.compile("comment-?list")
+_COMMENT_START_RE = re.compile("^comment[s-]")
+# any of the tokens below: most pages have none
+COMMENTS_HINT = matcher(_COMMENT_TAGS, "comment|^(?:comol|disqus_thread|dsq-comments)", "omment")
 COMMENTS_XPATH = [
-    XPath(
-        """
-        .//*[self::div or self::list or self::section][
-        re:test(@id|@class, 'comment-?list') or
-        re:test(@class, 'comment-page|comments-content|post-comments')]
-        """,
-        namespaces={"re": REGEXP_NS},
+    matcher(
+        _COMMENT_TAGS,
+        class_regex="comment-page|comments-content|post-comments",
+        also=lambda elem: _COMMENT_LIST_RE.search(_first_attr(elem, "id", "class")),
     ),
-    XPath(
-        """
-        .//*[self::div or self::section or self::list][
-        re:test(@id|@class, '^comment[s-]') or
-        re:test(@class, '^Comments|article-comments')]
-        """,
-        namespaces={"re": REGEXP_NS},
+    matcher(
+        _COMMENT_TAGS,
+        class_regex="^Comments|article-comments",
+        also=lambda elem: _COMMENT_START_RE.search(_first_attr(elem, "id", "class")),
     ),
-    XPath(
-        """
-        .//*[self::div or self::section or self::list][
-        (@id and re:test(@id, '^(?:comol|disqus_thread|dsq-comments)'))]
-        """,
-        namespaces={"re": REGEXP_NS},
-    ),
-    XPath(
-        """
-        .//*[self::div or self::section][
-        starts-with(@id, 'social') or contains(@class, 'comment')]
-        """
-    ),
+    matcher(_COMMENT_TAGS, "^(?:comol|disqus_thread|dsq-comments)"),
+    matcher(("div", "section"), class_regex="comment"),
 ]
-# or contains(@class, 'Comments')
 
-_COMMENTS_ID = "[Cc]omment(?!ary)|comol"
+_COMMENTS_ID = "[Cc]omment(?!ary)|comol|disqus_thread|dsq-comments"
 _COMMENTS_CLASS = "^[Cc]omment(?!ary)|(?:article|post)-comments"
-REMOVE_COMMENTS_XPATH = [
-    XPath(
-        f"""
-        .//*[self::div or self::list or self::section or self::details][
-        (@id and re:test(@id, '^(?:{_COMMENTS_ID}|disqus_thread|dsq-comments)')) or
-        (@class and re:test(@class, '{_COMMENTS_CLASS}'))]
-        """,
-        namespaces={"re": REGEXP_NS},
-    )
-]
-# plus ol/ul comment lists, without the disqus ids, in one tree walk
+REMOVE_COMMENTS_XPATH = [matcher((*_COMMENT_TAGS, "details"), f"^(?:{_COMMENTS_ID})", _COMMENTS_CLASS)]
+# plus ol/ul comment lists
 REMOVE_COMMENTS_AND_LISTS_XPATH = [
-    XPath(
-        f"""
-        .//*[self::div or self::list or self::section or self::details or self::ol or self::ul][
-        (@id and re:test(@id, '^(?:{_COMMENTS_ID}|disqus_thread|dsq-comments)')) or
-        (@class and re:test(@class, '{_COMMENTS_CLASS}'))][
-        not(self::ol or self::ul) or (@id and re:test(@id, '^(?:{_COMMENTS_ID})')) or (@class and re:test(@class, '{_COMMENTS_CLASS}'))][
-        not(.//h1)]
-        """,
-        namespaces={"re": REGEXP_NS},
+    matcher(
+        (*_COMMENT_TAGS, "details", "ol", "ul"),
+        f"^(?:{_COMMENTS_ID})",
+        _COMMENTS_CLASS,
+        unless=lambda elem: elem.find(".//h1") is not None,
     )
 ]
-# or self::span
-# or contains(@class, 'comment') or contains(@id, 'comment')
+
+_ZOX_REGEX = "mvp-post-add-(?:box|wrap)"
+# OVERALL_DISCARD_XPATH's "share-" token matches these already, but its "widget" token
+# also matches the article body ("elementor-widget")
+_SHARE_BUTTONS = "elementor-share-buttons"
+
+
+def _holds_title(elem: HtmlElement) -> bool:
+    "Infinite-scroll shell with an h1, or the first h2 if no h1 exists in the document."
+    if re.search(_ZOX_REGEX, elem.get("id", "")) or re.search(f"{_ZOX_REGEX}|{_SHARE_BUTTONS}", elem.get("class", "")):
+        return False
+    root = elem.getroottree().getroot()
+    title = root.find(".//h1")
+    if title is not None:
+        return elem.find(".//h1") is not None
+    title = root.find(".//h2")
+    return title is not None and elem in title.iterancestors()
+
 
 # Raw-tree prune, kept out of OVERALL_DISCARD_XPATH because its over-pruning guard would revert it.
+# Zox News follow-up boxes and share buttons always go, infinite-scroll shells unless they hold the title.
 RAW_TREE_PRUNE_XPATH = [
-    # Keep an infinite-scroll shell holding an h1, or the first h2 if no h1
-    # exists in the document. Always remove Zox News follow-up boxes.
-    XPath(
-        """
-        .//*[self::div or self::section or self::aside][
-        (@id and re:test(@id, 'mvp-post-add-(?:box|wrap)|infinite-?scroll')) or
-        (@class and re:test(@class, 'mvp-post-add-(?:box|wrap)|infinite-?scroll'))][
-        (@id and re:test(@id, 'mvp-post-add-(?:box|wrap)')) or
-        (@class and re:test(@class, 'mvp-post-add-(?:box|wrap)')) or
-        (not(.//h1) and not(.//h2[not(//h1) and not(preceding::h2)]))]
-        """,
-        namespaces={"re": REGEXP_NS},
-    ),
-    # OVERALL_DISCARD_XPATH's "share-" token matches these already, but its "widget" token
-    # also matches the article body ("elementor-widget")
-    XPath(".//*[self::div or self::section or self::aside][contains(@class, 'elementor-share-buttons')]"),
+    matcher(
+        ("aside", "div", "section"),
+        f"{_ZOX_REGEX}|infinite-?scroll",
+        f"{_ZOX_REGEX}|infinite-?scroll|{_SHARE_BUTTONS}",
+        unless=_holds_title,
+    )
 ]
 
 
-# OVERALL_DISCARD_XPATH boilerplate token vocabulary, grouped by concept, composed via _alt()
-# below. _LEGACY_SITE_* = single-site/legacy tokens (provenance + per-token audit in memory).
-_SHARE_SOCIAL_ID_CLASS_TOKENS = ("^shar", "social", "viral")
-_NEWSLETTER_ID_CLASS_TOKENS = ("newsletter", "syndication")
-_CONSENT_ID_CLASS_TOKENS = ("cookie",)
-_TAGS_ID_CLASS_TOKENS = ("tags",)
-_UI_CHROME_ID_CLASS_TOKENS = ("sidebar", "banner", "bread-?crumb", "button")
-_AUTHOR_ID_CLASS_TOKENS = ("author",)
-
-_LEGACY_SITE_ID_TOKENS = ("^(?:jp-|dpsp-content)", "bmdh")
-_FOOTER_ID_TOKENS = ("footer", "Footer")
-_SHARE_ID_TOKENS = ("share", "Share")
-_NAV_ID_TOKENS = ("nav", "Nav", "menu")
-_RELATED_ID_TOKENS = ("related",)
-_UI_CHROME_ID_TOKENS = ("message-container",)
-_PAYWALL_ID_TOKENS = ("premium",)
-_AD_ID_TOKENS = ("^ad-",)
-
-_NAV_CLASS_TOKENS = ("^(?:nav|post-nav|ZendeskForm)", "subnav", "avigation", "navbar", "navbox", "menu", "bar")
-_AD_CLASS_TOKENS = (
-    " ad ",
-    "-ad-",
-    "(?:^| )ad-",
-    "dfp[Aa]d",
-    # the class "adv" alone: "advert-placement" wrappers hold the story between their slots
-    "(?:^| )adv(?:$| )",
+# Boilerplate tokens for OVERALL_DISCARD_XPATH, tested on id and class alike.
+_DISCARD_BOTH_TOKENS = (
+    # share, newsletter, tags
+    *("^shar", "social", "newsletter", "syndication", "tags"),
+    # interface, author
+    *("sidebar", "banner", "bread-?crumb", "button", "[Ff]ooter", "author"),
+)
+_DISCARD_ID_TOKENS = ("[Ss]hare", "[Nn]av", "menu", "related", "premium", "^ad-")
+_DISCARD_CLASS_TOKENS = (
+    # navigation
+    *("^(?:nav|post-nav|ZendeskForm)", "subnav", "avigation", "navbox", "menu", "bar"),
+    # ads, "adv" alone: "advert-placement" wrappers hold the story between their slots
+    *(
+        " ad ",
+        "-ad-",
+        "(?:^| )ad-",
+        "(?:^| )adv(?:$| )",
+        "outbrain",
+        "taboola",
+        "criteo",
+        "widget",
+    ),
     r"(?:^|\s)(?:js-)?(?:ad-?block|adchecker)(?:-notice|-screen)?(?:\s|$)",
-    "outbrain",
-    "taboola",
-    "criteo",
-    "paid-?content",
-    "widget",
+    # share, embeds and players, but not Webflow's "w-embed" blocks: custom HTML such as article tables
+    *("share-", "sociable", r"(?<!\bw-)embed", "udio-?[Pp]layer", "video-js", "[Nn]ow[-_][Pp]laying", "NowPlaying"),
+    # consent, "cookie" not on ids: section anchors on pages about cookies
+    *("cookie", "consent", "modal-content", "permission"),
+    # related content
+    *("elated", "next-", "-stories", "most-popular", "more-on"),
+    # metadata
+    *("[Bb]yline", "tag-list", "meta", "rating", "attachment", "timestamp", "user-info", "user-profile"),
+    # interface
+    *("slide", "viewport", "overlay", "options", "obfuscated"),
+    r"(?:^|\s)(?:siu-)?preferred-source(?:\s|$)",
+    # single sites
+    *("mol-factbox", r"\byin", "zlylin", "nfoline", "[_-]dayin"),
 )
-_FOOTER_CLASS_TOKENS = ("footer", "Footer")
-_AUTHOR_CLASS_TOKENS = ("byline", "Byline")
-_SHARE_CLASS_TOKENS = ("share-", "sociable", "embedded", "embed", "udio-?[Pp]layer")
-_TAGS_CLASS_TOKENS = ("tag-list",)
-_CONSENT_CLASS_TOKENS = ("consent", "modal-content", "permission")
-_RELATED_CLASS_TOKENS = ("elated", "next-", "-stories", "most-popular", "more-on")
-_UI_META_CLASS_TOKENS = (
-    "meta",
-    "rating",
-    "attachment",
-    "timestamp",
-    "user-info",
-    "user-profile",
-    "-icon",
-    "article-infos",
-    "message-container",
-    "slide",
-    "viewport",
-    "overlay",
-)
-_MISC_CLASS_TOKENS = ("options", "expand", "obfuscated", "blurred", r"(?:^|\s)(?:siu-)?preferred-source(?:\s|$)")
-_MEDIA_CLASS_TOKENS = ("video-js", "[Nn]ow[-_][Pp]laying|NowPlaying")
-_LEGACY_SITE_CLASS_TOKENS = ("mol-factbox", r"\byin", "zlylin", "nfoline", "[_-]dayin")
+_DISCARD_ID_RE = re.compile(_alt(_DISCARD_BOTH_TOKENS + _DISCARD_ID_TOKENS))
+_DISCARD_CLASS_RE = re.compile(_alt(_DISCARD_BOTH_TOKENS + _DISCARD_CLASS_TOKENS))
+_HIDDEN_CLASS_RE = re.compile("^reply-|^hide-|nocomments|-reply-|message|akismet|-hide-| hidden| hide|noprint")
+_HIDDEN_STYLE_RE = re.compile(r"display: ?none|visibility:\s*hidden")
+_HIDDEN_ID_RE = re.compile("^reply-|reader-comments|akismet|hidden")
+# class values repeat within a page
+_discard_class = lru_cache(maxsize=4096)(_DISCARD_CLASS_RE.search)
+_hidden_class = lru_cache(maxsize=4096)(_HIDDEN_CLASS_RE.search)
 
-# id/class concept tokens, checked on BOTH attributes in the xpath below. NOTE re:test(@id|@class,...)
-# tests only the SOURCE-FIRST attribute (XPath string(node-set)=first node), so each is applied
-# per-attribute. 'cookie' (_CONSENT_ID_CLASS_TOKENS) is deliberately kept first-attr-only (via the
-# @id|@class clause): pages ABOUT cookies carry the token on real content, so both-attr over-discards.
-_OVERALL_DISCARD_BOTH_TOKENS = (
-    _SHARE_SOCIAL_ID_CLASS_TOKENS
-    + _NEWSLETTER_ID_CLASS_TOKENS
-    + _TAGS_ID_CLASS_TOKENS
-    + _UI_CHROME_ID_CLASS_TOKENS
-    + _AUTHOR_ID_CLASS_TOKENS
-)
-_OVERALL_DISCARD_ID_TOKENS = (
-    _LEGACY_SITE_ID_TOKENS
-    + _FOOTER_ID_TOKENS
-    + _SHARE_ID_TOKENS
-    + _NAV_ID_TOKENS
-    + _RELATED_ID_TOKENS
-    + _UI_CHROME_ID_TOKENS
-    + _PAYWALL_ID_TOKENS
-    + _AD_ID_TOKENS
-)
-_OVERALL_DISCARD_CLASS_TOKENS = (
-    _NAV_CLASS_TOKENS
-    + _AD_CLASS_TOKENS
-    + _FOOTER_CLASS_TOKENS
-    + _AUTHOR_CLASS_TOKENS
-    + _SHARE_CLASS_TOKENS
-    + _TAGS_CLASS_TOKENS
-    + _CONSENT_CLASS_TOKENS
-    + _RELATED_CLASS_TOKENS
-    + _UI_META_CLASS_TOKENS
-    + _MISC_CLASS_TOKENS
-    + _MEDIA_CLASS_TOKENS
-    + _LEGACY_SITE_CLASS_TOKENS
-)
 
 _DISCARD_TAGS = ("div", "item", "list", "p", "section", "span")
-_DISCARD_COOKIE_RE = re.compile(_alt(_CONSENT_ID_CLASS_TOKENS))
-_DISCARD_ID_RE = re.compile(_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_ID_TOKENS))
-_DISCARD_CLASS_RE = re.compile(_alt(_OVERALL_DISCARD_BOTH_TOKENS + _OVERALL_DISCARD_CLASS_TOKENS))
-_HIDDEN_CLASS_RE = re.compile(
-    "^hide-|comments-title|nocomments|-reply-|message|akismet|suggest-links|-hide-|hide-print| hidden| hide|noprint|notloaded"
-)
 
 
-def _first_of(elem: HtmlElement, first: str, first_value: str | None, second: str, second_value: str | None) -> str | None:
-    "The value XPath gives to @first|@second: that of whichever attribute comes first in the source."
-    if first_value is None or second_value is None:
-        return first_value if second_value is None else second_value
-    names = elem.keys()
-    return first_value if names.index(first) < names.index(second) else second_value
-
-
-# The two expressions below run on every element of every page. Written as XPath, each re:test()
-# is a Python callback per element; testing the attributes in Python selects the same elements in
-# a fraction of the time. Class values repeat within a page, so their verdicts are cached per call.
-def _discard_boilerplate(tree: HtmlElement) -> list[HtmlElement]:
-    "Navigation, ads, share bars, footers and the like: .//*[self::div or ... or self::span][...]"
+# In Python because it runs on every element: re:test() is a slow callback.
+def _discard(tree: HtmlElement) -> list[HtmlElement]:
+    "Navigation, ads, share bars, footers and the like, hidden elements and comment leftovers."
     found = []
-    class_verdicts: dict[str, bool] = {}
-    for elem in tree.iterdescendants(_DISCARD_TAGS):
-        elem_id, elem_class = elem.get("id"), elem.get("class")
-        if elem_class is not None:
-            verdict = class_verdicts.get(elem_class)
-            if verdict is None:
-                verdict = class_verdicts[elem_class] = bool(_DISCARD_CLASS_RE.search(elem_class))
-            if verdict:
-                found.append(elem)
-                continue
-        if elem_id is not None and _DISCARD_ID_RE.search(elem_id):
-            found.append(elem)
-            continue
-        role = elem.get("role")
-        component = elem.get("data-component")
+    for elem in tree.iterdescendants("*"):
+        elem_id, elem_class = elem.get("id", ""), elem.get("class", "")
         if (
-            elem.get("data-lp-replacement-content") is not None
-            # contains(translate(@role, 'N', 'n'), 'nav')
-            or (role is not None and "nav" in role.replace("N", "n"))
-            or (component is not None and "MostPopularStories" in component)
-            # re:test(@id|@class, 'cookie'): only the attribute written first, see the note above
+            _hidden_class(elem_class)
+            or elem.get("aria-hidden") == "true"
+            # not overflow:hidden, a layout property
+            or _HIDDEN_STYLE_RE.search(elem.get("style", ""))
+            or (elem_id and _HIDDEN_ID_RE.search(elem_id))
             or (
-                (elem_id is not None or elem_class is not None)
-                and _DISCARD_COOKIE_RE.search(_first_of(elem, "id", elem_id, "class", elem_class) or "")
+                elem.tag in _DISCARD_TAGS
+                and (
+                    _discard_class(elem_class)
+                    or (elem_id and _DISCARD_ID_RE.search(elem_id))
+                    or "nav" in elem.get("role", "").replace("N", "n")
+                )
             )
         ):
             found.append(elem)
     return found
 
 
-def _discard_hidden(tree: HtmlElement) -> list[HtmlElement]:
-    "Hidden elements and comment leftovers: .//*[...] on any element"
-    found = []
-    class_verdicts: dict[str, bool] = {}
-    for elem in tree.iterdescendants("*"):
-        elem_class = elem.get("class")
-        if elem_class is not None:
-            verdict = class_verdicts.get(elem_class)
-            if verdict is None:
-                verdict = class_verdicts[elem_class] = bool(_HIDDEN_CLASS_RE.search(elem_class))
-            if verdict:
-                found.append(elem)
-                continue
-        elem_id, style = elem.get("id"), elem.get("style")
-        if (
-            # starts-with(@id|@class, 'reply-')
-            (_first_of(elem, "id", elem_id, "class", elem_class) or "").startswith("reply-")
-            # re:test(@id|@style, 'hidden')
-            or "hidden" in (_first_of(elem, "id", elem_id, "style", style) or "")
-            or (style is not None and ("display:none" in style or "display: none" in style))
-            or (elem_id is not None and ("reader-comments" in elem_id or "akismet" in elem_id))
-            or elem.get("aria-hidden") == "true"
-        ):
-            found.append(elem)
-    return found
-
-
-OVERALL_DISCARD_XPATH: list[Callable[[HtmlElement], list[HtmlElement]]] = [_discard_boilerplate, _discard_hidden]
-
-# conflicts:
-# contains(@id, "header") or contains(@class, "header") or
-# class contains "cats" (categories, also tags?)
-# or contains(@class, "hidden ")  or contains(@class, "-hide")
-# or contains(@class, "paywall")
-# contains(@class, "content-info") or contains(@class, "content-title")
-# contains(translate(@class, "N", "n"), "nav") or
-# contains(@class, "panel") or
-# or starts-with(@id, "comment-")
-
+OVERALL_DISCARD_XPATH: list[Callable[[HtmlElement], list[HtmlElement]]] = [_discard]
 
 # the following conditions focus on extraction precision
-TEASER_DISCARD_XPATH = [
-    XPath(
-        """
-    .//*[self::div or self::item or self::list or self::p or self::section or self::span][
-    contains(translate(@id, 'T', 't'), 'teaser') or contains(translate(@class, 'T', 't'), 'teaser')]
-    """
-    )
-]
+TEASER_DISCARD_XPATH = [matcher(_DISCARD_TAGS, "[Tt]easer", "[Tt]easer")]
 
 
-PRECISION_DISCARD_XPATH = [
-    XPath(""".//header"""),
+_BOTTOM_LINK_RE = re.compile(r"(?:^|\s)(?:bottom|link(?:\s|$))|bottom(?:\s|$)")
+PRECISION_DISCARD_XPATH: list[Callable[[HtmlElement], Any]] = [
+    _xpath(""".//header"""),
     # 'link' matched as a whole class token, not a substring (that dropped permalink/headline-link/
-    # etc.); still drops class="link" (guarded by test_precision_recall). 'border' = substring.
+    # etc.); still drops class="link" (guarded by test_precision_recall).
     # 'bottom' must start or end a token: page-bottom chrome is named 'bottom'/'bottom-bar'/
     # 'article-bottom', whereas a mid-token 'bottom' is a CSS spacing utility
     # ('Padding-bottom-lg-30', 'border-bottom-0') that layout wrappers put on real content.
-    XPath(
-        r"""
-    .//*[self::div or self::item or self::list or self::p or self::section or self::span][
-    re:test(@id|@class, '(^|\s)bottom|bottom(\s|$)') or re:test(@id|@class, '(^|\s)link(\s|$)') or
-    contains(@style, 'border')]
-    """,
-        namespaces={"re": REGEXP_NS},
-    ),
-]
-# or contains(@id, "-comments") or contains(@class, "-comments")
-
-
-DISCARD_IMAGE_ELEMENTS = [
-    XPath(
-        """
-    .//*[self::div or self::item or self::list or self::p or self::section or self::span][
-    contains(@id, 'caption') or contains(@class, 'caption')]
-    """
-    )
+    matcher(_DISCARD_TAGS, also=lambda elem: _BOTTOM_LINK_RE.search(_first_attr(elem, "id", "class"))),
 ]
 
 
+DISCARD_IMAGE_ELEMENTS = [matcher(_DISCARD_TAGS, "caption", "caption")]
+
+
+_REPLY_RE = re.compile("^reply-|akismet")
 COMMENTS_DISCARD_XPATH = [
-    XPath(""".//*[self::div or self::section][starts-with(@id, 'respond')]"""),
-    XPath(""".//cite|.//quote"""),
-    XPath(
-        """
-        .//*[
-        @class='comments-title' or
-        contains(@style, 'display:none') or
-        (@class and re:test(@class, 'comments-title|nocomments|-reply-|message|signin')) or
-        ((@id or @class) and re:test(@id|@class, '^reply-|akismet'))]
-        """,
-        namespaces={"re": REGEXP_NS},
-    ),
+    matcher(
+        ("*",),
+        class_regex="comments-title|nocomments|-reply-|message|signin",
+        also=lambda elem: (
+            elem.tag in ("cite", "quote")
+            or "display:none" in elem.get("style", "")
+            or (elem.tag in ("div", "section") and elem.get("id", "").startswith("respond"))
+            or _REPLY_RE.search(_first_attr(elem, "id", "class"))
+        ),
+    )
 ]
 
 
 # comment text held directly in divs
-COMMENTS_DIV_TEXT_XPATH = XPath(".//div[not(.//div or .//p or .//list)][string-length(normalize-space()) >= 80]")
+COMMENTS_DIV_TEXT_XPATH = _xpath(".//div[not(.//div or .//p or .//list)][string-length(normalize-space()) >= 80]")
 
 
 ### 2. METADATA
@@ -521,59 +378,51 @@ def _author_discard(tree: HtmlElement) -> list[HtmlElement]:
 
 
 AUTHOR_XPATHS: list[Callable[[HtmlElement], list[HtmlElement]]] = [_author_specific, _author_generic, _author_any]
-AUTHOR_DISCARD_XPATHS: list[Callable[[HtmlElement], Any]] = [_author_discard, XPath("//time|//figure")]
+AUTHOR_DISCARD_XPATHS: list[Callable[[HtmlElement], Any]] = [_author_discard, _xpath("//time|//figure")]
 
 
 # links under a block: /descendant::a walks each block once, whereas //a expands to
 # descendant-or-self::node()/child::a and libxml2 merges every node with a duplicate check,
 # quadratic on pages with many matching blocks (grids of div.row)
 CATEGORIES_XPATHS = [
-    XPath(
+    _xpath(
         """
         //div[
         (@class and re:test(@class, '^(?:post-?info|post-?meta|meta|entry-meta|entry-info|entry-utility)')) or
         starts-with(@id, 'postpath')]/descendant::a[@href]
         """,
-        namespaces={"re": REGEXP_NS},
     ),
-    XPath("""//p[starts-with(@class, 'postmeta') or starts-with(@class, 'entry-categories') or
+    _xpath("""//p[starts-with(@class, 'postmeta') or starts-with(@class, 'entry-categories') or
      @class='postinfo' or @id='filedunder']/descendant::a[@href]"""),
-    XPath("""//footer[starts-with(@class, 'entry-meta') or starts-with(@class, 'entry-footer')]/descendant::a[@href]"""),
-    XPath("""//*[self::li or self::span][@class='post-category' or @class='postcategory' or
+    _xpath("""//footer[starts-with(@class, 'entry-meta') or starts-with(@class, 'entry-footer')]/descendant::a[@href]"""),
+    _xpath("""//*[self::li or self::span][@class='post-category' or @class='postcategory' or
      @class='entry-category' or contains(@class, 'cat-links')]/descendant::a[@href]"""),
-    XPath("""//header[@class='entry-header']/descendant::a[@href]"""),
-    XPath("""//div[@class='row' or @class='tags']/descendant::a[@href]"""),
+    _xpath("""//header[@class='entry-header']/descendant::a[@href]"""),
+    _xpath("""//div[@class='row' or @class='tags']/descendant::a[@href]"""),
 ]
-# "//*[self::div or self::p][contains(@class, 'byline')]",
 
 
 TAGS_XPATHS = [
-    XPath("""//div[@class='tags']/descendant::a[@href]"""),
-    XPath("""//p[starts-with(@class, 'entry-tags')]/descendant::a[@href]"""),
-    XPath(
+    _xpath("""//div[@class='tags']/descendant::a[@href]"""),
+    _xpath("""//p[starts-with(@class, 'entry-tags')]/descendant::a[@href]"""),
+    _xpath(
         """//div[@class='row' or @class='jp-relatedposts' or @class='entry-utility' or
     (@class and re:test(@class, '^(?:tag|postmeta|meta)'))]/descendant::a[@href]""",
-        namespaces={"re": REGEXP_NS},
     ),
-    XPath("""//*[@class='entry-meta' or contains(@class, 'topics') or
+    _xpath("""//*[@class='entry-meta' or contains(@class, 'topics') or
      contains(@class, 'tags-links')]/descendant::a[@href]"""),
 ]
-# "related-topics"
-# https://github.com/grangier/python-goose/blob/develop/goose/extractors/tags.py
 
 
 TITLE_XPATHS = [
-    XPath(
+    _xpath(
         """
         //*[self::h1 or self::h2][
         (@class and re:test(@class, '(?:post-|entry-|article-|post__)title|headline')) or
         contains(@id, 'headline') or contains(@itemprop, 'headline')]
         """,
-        namespaces={"re": REGEXP_NS},
     ),
-    XPath("""//*[@class='entry-title' or @class='post-title']"""),
-    XPath("""//*[self::h1 or self::h2 or self::h3][
+    _xpath("""//*[@class='entry-title' or @class='post-title']"""),
+    _xpath("""//*[self::h1 or self::h2 or self::h3][
     contains(@class, 'title') or contains(@id, 'title')]"""),
 ]
-# json-ld headline
-# '//header/h1',

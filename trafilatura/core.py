@@ -15,7 +15,7 @@ from lxml.etree import Element, XPath, _Element, strip_tags
 from lxml.html import HtmlElement
 
 # own
-from .baseline import baseline, html2txt
+from .baseline import baseline, page_text
 from .deduplication import LRUCache, content_fingerprint, duplicate_test
 from .external import compare_extraction, justext_rescue
 from .htmlprocessing import (
@@ -172,12 +172,15 @@ def _extract_and_compare(cleaned_tree: HtmlElement, tree: HtmlElement, options: 
     return postbody, temp_text
 
 
-def _recall_retry(esc_tree: HtmlElement, r_options: Extractor, url: str | None) -> tuple[_Element, str]:
+def _recall_retry(esc_tree: HtmlElement, options: Extractor, url: str | None) -> tuple[_Element, str]:
     """Stage-4 retry: re-run cascade stages 1-2 in recall mode on the escalation input
     (arrives comment-pruned, or intact on a thread-forum where posts are content).
     Deliberately no comment capture, no baseline (it already ran on the full page; on a
     comment-pruned tree it only yields an indistinguishable boilerplate dump), no escalation."""
-    return _extract_and_compare(_prepare_tree(esc_tree, r_options, url), esc_tree, r_options)
+    # a copy so a shared Extractor never leaks the "recall" focus back to the caller
+    options = copy(options)
+    options.focus = "recall"
+    return _extract_and_compare(_prepare_tree(esc_tree, options, url), esc_tree, options)
 
 
 def trafilatura_sequence(
@@ -238,16 +241,13 @@ def trafilatura_sequence(
 
     # 4. recall escalation: a short extraction covering little of the page suggests
     # under-extraction (non-article layout). Try justext, then a recall retry in balanced mode.
-    # NOTE: the page measure html2txt(tree) is coupled to BASIC_CLEAN_XPATH — see settings.py.
+    # NOTE: the page measure page_text(tree) is coupled to BASIC_CLEAN_XPATH — see settings.py.
     if (
         options.focus != "precision"
         and (options.focus == "balanced" or not options.fast)
         and 0 < len(temp_text) < ESCALATION_MAX_LENGTH
-        and len(temp_text) < ESCALATION_PAGE_SHARE * len(html2txt(tree))
+        and len(temp_text) < ESCALATION_PAGE_SHARE * len(page_text(tree))
     ):
-        # a copy so a shared Extractor never leaks the "recall" focus back to the caller
-        r_options = copy(options)
-        r_options.focus = "recall"
         # strip comment containers from the escalation input (dup risk if captured, reader comments if not),
         # ol/ul comment lists only if captured (#881). Not on a thread-forum, where the retry rescues the posts.
         # Comments off: already pruned
@@ -272,7 +272,7 @@ def trafilatura_sequence(
         elif options.focus != "recall":
             r_text = ""
             try:
-                r_body, r_text = _recall_retry(esc_tree, r_options, url)
+                r_body, r_text = _recall_retry(esc_tree, options, url)
             except Exception as err:  # pragma: no cover
                 LOGGER.warning("recall retry failed: %s %s", err, url)
             if len(r_text) >= options.min_extracted_size and len(r_text) > ESCALATION_ACCEPT_RATIO * len_text:

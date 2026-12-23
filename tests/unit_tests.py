@@ -1483,7 +1483,11 @@ def test_external(options):
     assert "localhost:80" not in extract(teststring, fast=False, include_tables=False)
     with open(path.join(RESOURCES_DIR, "scam.html"), encoding="utf-8") as f:
         teststring = f.read()
-    assert extract(teststring, fast=True, include_tables=False, config=ZERO_CONFIG) == ""
+    # no table cell leaks (#136), the region frame keeps the page's own prose in fast mode
+    result = extract(teststring, fast=True, include_tables=False, config=ZERO_CONFIG)
+    assert "Here is the list of all the scam" in result
+    assert "EU BENZOS" not in result
+    assert ".onion" not in result
     assert extract(teststring, fast=False, include_tables=False, config=ZERO_CONFIG) == ""
     # invalid XML attributes: namespace colon in attribute key (issue #375). Those attributes should be stripped
     bad_xml = '<p>Testing</p><ul style="" padding:1px; margin:15px""><b>Features:</b> <li>Saves the cost of two dedicated phone lines.</li> al station using Internet or cellular technology.</li> <li>Requires no change to the existing Fire Alarm Control Panel configuration. The IPGSM-4G connects directly to the primary and secondary telephone ports.</li>'
@@ -2275,6 +2279,457 @@ def test_prune_unwanted_nodes_guard(widget_words, pruned):
     assert (doc.text_content() != before) is pruned
 
 
+@pytest.mark.parametrize(
+    "body,peers,kept,pruned",
+    [
+        # the guard applies to each merged peer: a match holding nearly all of a peer's text stays
+        (
+            "<div class='text'><p>" + "real " * 50 + "</p><div class='widget'>small</div></div>"
+            "<div class='text'><div class='widget'>" + "peer " * 50 + "</div></div>",
+            "div",
+            "peer",
+            "small",
+        ),
+        # a match holding a merged peer stays
+        (
+            "<div class='text'><p>" + "real " * 50 + "</p></div>"
+            "<div class='widget'><div class='text'><p>" + "peer " * 50 + "</p></div></div>",
+            ".//div[@class='text']",
+            "peer",
+            None,
+        ),
+        # a match outside every peer falls back to the guard of the whole frame
+        (
+            "<div class='text'><p>" + "real " * 50 + "</p></div><div class='widget'>small</div>"
+            "<div class='text'><p>" + "peer " * 50 + "</p></div>",
+            "div[@class='text']",
+            "peer",
+            "small",
+        ),
+        (
+            "<div class='text'>p1</div><div class='widget'>" + "x " * 400 + "</div><div class='text'>p2</div>",
+            "div[@class='text']",
+            "x x",
+            None,
+        ),
+    ],
+)
+def test_prune_unwanted_nodes_peers(body, peers, kept, pruned):
+    "The backup guard with merged peers."
+    node = html.fromstring(f"<html><body><div>{body}</div></body></html>").find(".//body/div")
+    trafilatura.htmlprocessing.prune_unwanted_nodes(
+        node, [etree.XPath(".//div[@class='widget']")], with_backup=True, peers=node.xpath(peers)
+    )
+    assert kept in node.text_content()
+    assert pruned is None or pruned not in node.text_content()
+
+
+_FRAME_TEXT = "This sentence carries real article content for the frame test. " * 8
+_SECOND = f"<p>Second part. {_FRAME_TEXT}</p>"
+_LEAD = "The lead text of the story is long enough to count here."
+_LINK = "<a href='https://example.org/x'>more</a>"
+_SPLIT = ["First part.", "Second part."]
+_FIRST = (["First part."], ["Second part."])
+
+
+def _frame_extract(body, **kwargs):
+    return extract(f"<html><body>{body}</body></html>", fast=True, **{"config": ZERO_CONFIG, **kwargs})
+
+
+def _pair(cls, mid="", tag="div", first="", ids=("", "")):
+    return (
+        f"<div><{tag} class='{cls}'{ids[0]}><p>First part. {first or _FRAME_TEXT}</p></{tag}>{mid}"
+        f"<{tag} class='{cls}'{ids[1]}>{_SECOND}</{tag}></div>"
+    )
+
+
+def _teasers(href):
+    return (
+        f"<div><div class='article-body'><p>First part. {_FRAME_TEXT}</p><a href='{href}1'>more</a></div>"
+        f"<div class='article-body'>{_SECOND}<a href='{href}2'>more</a></div></div>"
+    )
+
+
+def _nested(wrapper, extra="", tag="div", cls="article-body"):
+    return (
+        f"<{wrapper}><div class='a'><{tag} class='{cls}'><p>First part. {_FRAME_TEXT}</p><p>{_FRAME_TEXT}</p></{tag}></div>"
+        f"<div class='b'><{tag} class='{cls}'>{_SECOND}<p>{_FRAME_TEXT}</p></{tag}></div>{extra}</{wrapper}>"
+    )
+
+
+_NESTED_UNDER_PARENT = (
+    f"<article><div class='text'><p>First part. {_FRAME_TEXT}</p></div>"
+    f"<div class='row'><div class='text'>{_SECOND}</div></div></article>"
+)
+_LEAD_DIV = f"<article><div class='entry-content'><div>{_LEAD}<p>Child paragraph of the lead div.</p></div></div>"
+_REJECTED = f"<div class='post-content'><div>{_LEAD}<p>Child paragraph of the lead div.</p></div></div>"
+_SIDEBAR = f"<div class='box'><p>Sidebar two. {_FRAME_TEXT}</p></div>"
+
+
+@pytest.mark.parametrize(
+    "body,kwargs,kept,dropped",
+    [
+        # #488, #780: an article split over sibling elements sharing the frame's class is extracted whole
+        *(
+            (_pair(c), f, _SPLIT, [])
+            for c in ("text", "FulltextWrapper")
+            for f in ({}, {"favor_precision": True}, {"favor_recall": True})
+        ),
+        # headings and paragraphs between sibling peers stay in the merged frame, in order
+        (
+            _pair("text", "<h2>Subheading between</h2><p>Paragraph between the two parts.</p>"),
+            {},
+            ["First part.", "Subheading between", "Paragraph between", "Second part."],
+            [],
+        ),
+        # #488: a same-tag block between the peers stays if it shares a class with them
+        (
+            _pair("text", "<div class='text intro'><p>Paragraph between the two parts.</p></div>"),
+            {},
+            ["First part.", "Paragraph between", "Second part."],
+            [],
+        ),
+        # also before the first peer, with the blocks in between
+        (
+            "<div><div class='text intro'><p>Intro before the parts.</p></div><h2>Heading before</h2>" + _pair("text")[5:],
+            {},
+            ["Intro before", "Heading before", "First part.", "Second part."],
+            [],
+        ),
+        # the merged frame holds the peers, not same-tag boxes around them, other-tag boxes between are pruned
+        (f"<div class='promo'><p>Sidebar one. {_FRAME_TEXT}</p></div>" + _pair("text", _SIDEBAR), {}, _SPLIT, ["Sidebar"]),
+        (_pair("text", f"<aside><p>Sidebar box. {_FRAME_TEXT}</p></aside>"), {}, _SPLIT, ["Sidebar"]),
+        (
+            _pair(
+                "text", "<ul class='related'><li><a href='/a'>Sidebar one</a></li><li><a href='/b'>Sidebar two</a></li></ul>"
+            ),
+            {},
+            _SPLIT,
+            ["Sidebar"],
+        ),
+        # linked peers merge if a full-size peer sits among more text outside the peers (accordion)
+        (
+            (
+                f"<div><p>Intro. {_FRAME_TEXT * 3}</p>"
+                f"<div class='article-body'><p>First part. {_FRAME_TEXT[:300]}</p><p>Next.</p>{_LINK}</div>"
+                f"<div class='article-body'><p>Second part. {_FRAME_TEXT * 5}</p>{_LINK}</div><p>Outro. {_FRAME_TEXT * 3}</p></div>"
+            ),
+            {},
+            [*_SPLIT, "Outro."],
+            [],
+        ),
+        # sibling articles all linking out are separate items, whatever their size
+        (
+            (
+                f"<div><article class='post'><p>First part. {_FRAME_TEXT * 2}</p><p>Next.</p>{_LINK}</article>"
+                f"<article class='post'><p>Second part. {_FRAME_TEXT * 2}</p>{_LINK}</article></div>"
+            ),
+            {},
+            *_FIRST,
+        ),
+        # #432: peers in different containers merge inside one article, as the whole article
+        (_nested("article"), {}, _SPLIT, []),
+        # #780: elsewhere only twins of the frame merge, without the rest of their container
+        (_nested("div"), {}, _SPLIT, []),
+        (_nested("div", _SIDEBAR), {}, _SPLIT, ["Sidebar"]),
+        # also at another depth, or with a fifth of the frame's text
+        *(
+            (
+                (
+                    f"<div><div class='a'><div class='article-body'><p>First part. {first}</p><p>{_FRAME_TEXT}</p></div></div>"
+                    f"<div class='b'>{wrap[0]}<div class='article-body'>{_SECOND}<p>{_FRAME_TEXT}</p></div>{wrap[1]}</div></div>"
+                ),
+                {},
+                _SPLIT,
+                [],
+            )
+            for first, wrap in ((_FRAME_TEXT, ("<section>", "</section>")), (_FRAME_TEXT * 7, ("", "")))
+        ),
+        # no twins: article items, or parts holding less than a fifth of their container (a quarter merges, a sixth not)
+        (_nested("div", tag="article", cls="post"), {}, *_FIRST),
+        *(
+            (_nested("div", f"<p>Outside paragraph. {_FRAME_TEXT * n}</p>"), {}, *res)
+            for n, res in ((12, (_SPLIT, ["Outside paragraph."])), (20, _FIRST))
+        ),
+        (
+            (
+                f"<article><div class='entry'><p>First part. {_FRAME_TEXT}</p><p>{_FRAME_TEXT}</p></div>"
+                "<section><h3>Part two heading</h3>"
+                f"<p>Between part. {_FRAME_TEXT}</p><div class='entry'>{_SECOND}</div></section></article>"
+            ),
+            {},
+            ["First part.", "Part two heading", "Between part.", "Second part."],
+            [],
+        ),
+        # tiny peers stay apart
+        (
+            (
+                "<div><div class='text'><p>First part. Short text of the first block here.</p>"
+                "<p>Another short sentence in the first block.</p></div>"
+                "<div class='text'><p>Second part. Short text of the second block.</p></div></div>"
+            ),
+            {},
+            *_FIRST,
+        ),
+        # each peer's own lead text stays first in it after a merge, also without a sentence end
+        (_pair("text").replace("<p>First part.", "Short lead<p>First part.", 1), {}, ["Short lead", *_SPLIT], []),
+        (_pair("text").replace(_SECOND, f"Peer lead{_SECOND}"), {}, ["First part.", "Peer lead", "Second part."], []),
+        # a whole document first (preloaded next article), forum posts with ids, generic layout columns
+        (_pair("article-body", first=_FRAME_TEXT * 12), {}, *_FIRST),
+        (_pair("post", tag="article", ids=(" id='p1'", " id='p2'")), {}, *_FIRST),
+        (_pair("content"), {}, *_FIRST),
+        # with precision the posts of a thread merge, the later ones have no other way in
+        (_pair("post", tag="article", ids=(" id='p1'", " id='p2'")), {"favor_precision": True}, _SPLIT, []),
+        # teaser cards linking out stay apart, also with include_links, which moves href to target
+        *((_teasers("https://example.org/"), {"include_links": links}, *_FIRST) for links in (False, True)),
+        *((_teasers("/"), {"include_links": links}, _SPLIT, []) for links in (False, True)),
+        # #21, #585: the lead text of a div holding blocks is kept, a byline without sentence ending is not
+        (
+            (
+                f"<div class='article-body'><div>{_LEAD}<p>{_FRAME_TEXT}</p></div>"
+                f"<div>By the staff writer of the newspaper on Tuesday morning 10 am<p>{_FRAME_TEXT}</p></div></div>"
+            ),
+            {},
+            [_LEAD],
+            ["staff writer"],
+        ),
+        # a div holding only inline elements is no lead, also with formatting on
+        (
+            (
+                f"<div class='article-body'><p>{_FRAME_TEXT}</p>"
+                "<div>A teaser text that is long enough for the lead rule to apply. <strong>Read more</strong></div></div>"
+            ),
+            {"include_formatting": True},
+            [],
+            ["teaser text"],
+        ),
+        # a rejected frame gives the lead back to its div, a later frame extracts it once, in place
+        (
+            (
+                f"<article><p>Intro paragraph. {_FRAME_TEXT}</p><div class='article-body'><div>{_LEAD}<ul><li></li></ul>"
+                f"</div></div><p>Outside paragraph. {_FRAME_TEXT}</p></article>"
+            ),
+            {},
+            ["Intro paragraph.", _LEAD, "Outside paragraph."],
+            [],
+        ),
+        # the prune guard applies per merged peer: a peer held by one boilerplate-like block stays
+        (
+            _pair("text").replace(_SECOND, f"<div class='message'>{_SECOND}</div><p>x</p>"),
+            {},
+            _SPLIT,
+            [],
+        ),
+        # a frame holding little more than a div lead still gets the recovery pass
+        (
+            (
+                f"<div class='article-body'><div>{_FRAME_TEXT}<p>Short one.</p><p>Short two.</p></div></div>"
+                f"<p>Outside paragraph. {_FRAME_TEXT * 2}</p>"
+            ),
+            {"config": use_config()},
+            ["Short one.", "Outside paragraph."],
+            [],
+        ),
+        # a lead repeated further down, or by a twin div, is emitted once, before its block
+        *(
+            (
+                f"<div class='article-body'><div>{_LEAD}<p>{_FRAME_TEXT}</p><p>{_LEAD}</p></div></div>",
+                {"deduplicate": d},
+                [_LEAD],
+                [],
+            )
+            for d in (False, True)
+        ),
+        (
+            f"<div class='article-body'><div>{_LEAD}<p>First part. {_FRAME_TEXT}</p></div><div>{_LEAD}{_SECOND}</div></div>",
+            {},
+            [_LEAD, "First part."],
+            [],
+        ),
+        # a lead kept by a rejected frame survives, before its blocks, when no frame or a later one is accepted
+        (f"{_LEAD_DIV}</article>", {}, [_LEAD, "Child paragraph"], []),
+        (f"{_LEAD_DIV}<p>First part. {_FRAME_TEXT}</p>{_SECOND}</article>", {}, [_LEAD, "Child paragraph"], []),
+        # a rejected frame that took the lead's blocks keeps the lead before them
+        (
+            (
+                f"<div id='content'><article><div>{_LEAD}<p>Child paragraph. {_FRAME_TEXT}</p><ul><li></li></ul></div>"
+                f"</article>{f'<p>Outside paragraph. {_FRAME_TEXT}</p>' * 3}</div>"
+            ),
+            {},
+            [_LEAD, "Child paragraph"],
+            [],
+        ),
+        # a kept lead does not count as content: a later frame without text is not accepted because of it
+        (
+            f"{_REJECTED}<article><ul><li></li></ul></article><div id='content'><p>First part. {_FRAME_TEXT}</p>{_SECOND}</div>",
+            {},
+            [_LEAD, "Child paragraph", *_SPLIT],
+            [],
+        ),
+        # a kept lead repeated in the accepted frame is emitted once
+        (
+            f"{_REJECTED}<div id='content'><p>{_LEAD}</p><p>First part. {_FRAME_TEXT}</p>{_SECOND}</div>",
+            {},
+            ["Child paragraph", _LEAD, *_SPLIT],
+            [],
+        ),
+        # a heading followed only by a div lead is not a trailing title
+        (
+            (
+                f"<div class='article-body'><p>First part. {_FRAME_TEXT}</p>{_SECOND}"
+                f"<h2>Last heading</h2><div>{_LEAD}<ul><li></li></ul></div></div>"
+            ),
+            {},
+            [*_SPLIT, "Last heading", _LEAD],
+            [],
+        ),
+        # the start of a code block is no lead, the block is copied as a whole
+        (
+            f"<article><div class='w3-code'>{_LEAD}<p>Child paragraph. {_FRAME_TEXT}</p></div></article>",
+            {},
+            [_LEAD, "Child paragraph"],
+            [],
+        ),
+    ],
+)
+def test_frame_extraction(body, kwargs, kept, dropped):
+    "Frame merging and div leads: kept strings appear once and in order, dropped ones not at all."
+    result = _frame_extract(body, **kwargs)
+    assert [result.count(s) for s in kept] == [1] * len(kept)
+    assert [result.find(s) for s in kept] == sorted(result.find(s) for s in kept)
+    assert not [s for s in dropped if s in result]
+
+
+def test_frame_peers_nested_under_frame_parent():
+    "Peers at different depths inside an article merge under their common ancestor, even the frame's parent."
+    tree = html.fromstring(f"<html><body>{_NESTED_UNDER_PARENT}</body></html>")
+    frame, peers = me._merge_peers(tree.find(".//div[@class='text']"), tree)
+    assert len(peers) == 2
+    assert all(frame in peer.iterancestors() for peer in peers)
+
+
+def test_frame_div_lead_not_recovered_twice():
+    "The div of an accepted lead is consumed, the recall recovery does not emit the lead again."
+    body = (
+        f"<div class='article-body'><div>{_LEAD}<p>Short one.</p><p>Short two.</p></div></div>"
+        f"<p>Outside paragraph. {_FRAME_TEXT * 2}</p>"
+    )
+    result = extract(f"<html><body>{body}</body></html>", favor_recall=True)
+    assert result.count(_LEAD) == 1
+
+
+def test_frame_div_lead_deduplicated_once():
+    "A lead tried in rejected frames counts once toward the duplicate test."
+    lead = "The lead text of the story is long enough to count here and for the duplicate test as well."
+    body = (
+        f"<div class='text'><article><div class='post'><div>{lead}<div>x</div></div></div></article>"
+        f"<p>First part. {_FRAME_TEXT}</p><p>Second part. {_FRAME_TEXT}</p></div>"
+    )
+    LRU_TEST.clear()
+    result = extract(f"<html><body>{body}</body></html>", fast=True, deduplicate=True)
+    count = LRU_TEST.get(lead)
+    LRU_TEST.clear()
+    assert lead in result
+    assert count == 1
+
+
+_REGION_TEXT = "This sentence carries the actual content of the page and goes on for a while. "
+_REGION_NAV = "<div>" + "".join(f"<a href='/s{i}'>Section {i}</a> " for i in range(12)) + "</div>"
+
+
+def test_region_frame_selection():
+    "Without a BODY_XPATH match the best text region is the frame, after the paragraph leading into it."
+    lead = "<p>Lead paragraph introducing the content below, written as a full sentence of its own.</p>"
+    blocks = "".join(f"<div><span>Block {i}.</span> {_REGION_TEXT * 2}</div>" for i in range(4))
+    tags = "".join(f"<a href='/t{i}'>Tag {i}</a> " for i in range(15))
+    side = f"<div><p>Sidebar note about another topic that should stay out.</p>{tags}</div>"
+    options = core.Extractor()
+    page = f"<html><body>{_REGION_NAV}<div>{lead}<div>{blocks}</div>{side}</div></body></html>"
+    _, text = extract_content(convert_tags(tree_cleaning(html.fromstring(page), options), options), options)
+    assert text.startswith("Lead paragraph")
+    assert "Block 3" in text
+    assert "Sidebar note" not in text
+
+
+def test_main_frame_not_a_menu():
+    "Only <main> and role=main are frames, not a menu whose id or class starts with 'main'."
+    body = "<div id='mainnav' class='main-menu'><p>Menu</p></div>{}<div><p>Content</p></div>{}"
+    for start, end in (("<main>", "</main>"), ("<div role='main'>", "</div>")):
+        frame = xp.BODY_XPATH[-1](html.fromstring(body.format(start, end)))
+        assert [e.text_content() for e in frame] == ["Content"]
+    assert not xp.BODY_XPATH[-1](html.fromstring(body.format("", "")))
+
+
+def test_region_frame_lead_filtered():
+    "A paragraph leading into the region that fails the duplicate test is left out."
+    lead = "Lead paragraph introducing the content below, seen on many pages and written as a full sentence of its own."
+    blocks = "".join(f"<p>Block {i}. {_REGION_TEXT.replace('page', f'page {i}')}</p>" for i in range(4))
+    LRU_TEST.clear()
+    LRU_TEST.put(lead, 10)
+    result = _frame_extract(f"{_REGION_NAV}<div><p>{lead}</p><div>{blocks}</div>{_REGION_NAV}</div>", deduplicate=True)
+    LRU_TEST.clear()
+    assert "Block 3" in result
+    assert "Lead paragraph" not in result
+
+
+@pytest.mark.parametrize(
+    ("body", "kept", "dropped"),
+    [
+        # most of the region's text sits in hidden panels: the whole page goes through the usual path
+        (
+            f"{_REGION_NAV}<div><p>Visible intro of the panels with enough words to count.</p>"
+            + "".join(f"<div style='display:none'><p>Hidden panel {i}. {_REGION_TEXT * 3}</p></div>" for i in range(5))
+            + f"</div><div><p>Outside paragraph one. {_REGION_TEXT}</p><p>Outside paragraph two. {_REGION_TEXT}</p></div>",
+            ["Visible intro", "Outside paragraph one", "Outside paragraph two"],
+            ["Hidden panel"],
+        ),
+        # the main pass keeps too little of the region (a layout table): the recovery searches the whole page
+        (
+            f"{_REGION_NAV}<table><tr><td><p>Cell paragraph. {_REGION_TEXT * 5}</p></td></tr>"
+            + "".join(f"<tr><td>Row cell {i}. {_REGION_TEXT * 2}</td></tr>" for i in range(8))
+            + f"</table><p>Loose paragraph after the table. {_REGION_TEXT}</p>",
+            ["Cell paragraph", "Row cell 7", "Loose paragraph"],
+            [],
+        ),
+    ],
+)
+def test_region_frame_guards(body, kept, dropped):
+    "A region frame is not used when the discard prune would trip on it or when it yields too little."
+    result = _frame_extract(body)
+    assert [result.count(s) for s in kept] == [1] * len(kept)
+    assert [result.find(s) for s in kept] == sorted(result.find(s) for s in kept)
+    assert not [s for s in dropped if s in result]
+
+
+_CUT_REGION = "".join(f"<p>Region paragraph {i}. {_REGION_TEXT}</p>" for i in range(6))
+_CUT_AFTER = "<div><p>Closing note about another story.</p></div>"
+
+
+@pytest.mark.parametrize(
+    ("body", "cut"),
+    [
+        (f"<article><p>Opening line of the story.</p><div>{_CUT_REGION}</div>{_REGION_NAV}{_CUT_AFTER}</article>", True),
+        # also after an ancestor of the region
+        (
+            f"<article><p>Opening line of the story.</p><section><div>{_CUT_REGION}</div>{_REGION_NAV}</section>{_CUT_AFTER}</article>",
+            True,
+        ),
+        # the region holds too little of the frame, or the frame is a generic one
+        (
+            f"<article><p>Opening line of the story.</p><div>{_CUT_REGION}</div>{_REGION_NAV * 9}{_CUT_AFTER}</article>",
+            False,
+        ),
+        (f"<div id='content'><p>Opening line of the story.</p><div>{_CUT_REGION}</div>{_REGION_NAV}{_CUT_AFTER}</div>", False),
+    ],
+)
+def test_frame_cut_after_region(body, cut):
+    "In an article frame what follows the best region goes if the region holds most of the words."
+    result = _frame_extract(body)
+    assert "Opening line" in result
+    assert "Region paragraph 5." in result
+    assert ("Closing note" not in result) is cut
+
+
 def test_extract_restored_subtree_not_extracted_twice():
     "A later BODY_XPATH pass sees the restored subtree with its consumed paragraph marked done."
     hidden = "<div style='display:none'>" + "Hidden block sentence. " * 30 + "</div>"
@@ -2343,7 +2798,7 @@ def test_readability_sanitize_drops_all_matches():
         '<div><h2 class="comment"><span><h3 class="comment">a</h3></span></h2><h3 class="comment">b</h3>'
         "<form>c</form><textarea>d</textarea><form>e</form>text</div>"
     )
-    assert ReadabilityDocument(tree).sanitize(tree, {}) == "<div>text</div>"
+    assert ReadabilityDocument(tree).sanitize(tree) == "<div>text</div>"
 
 
 def test_readability_unlikely_candidates():
@@ -2357,21 +2812,17 @@ def test_readability_unlikely_candidates():
 
 
 def test_readability_scoring_edge_cases():
-    "Parentless paragraphs are not scored, list-heavy blocks are removed."
+    "Parentless paragraphs are not scored."
     paragraph = html.Element("p")
     paragraph.text = "Some long enough paragraph text. " * 3
     assert not ReadabilityDocument(paragraph).score_paragraphs()
-    items = "".join(f"<li>item number {i} with some words</li>" for i in range(101))
-    tree = html.fromstring(f"<div><div><ul>{items}</ul></div></div>")
-    assert ReadabilityDocument(tree).sanitize(tree, {}) == "<div/>"
 
 
-@pytest.mark.parametrize("words,kept", [(150, True), (10, False)])
-def test_readability_sanitize_textless_block_between_long_neighbours(words, kept):
-    "A textless block stays only if its nearest non-empty siblings are long."
-    text = "word " * words
+def test_readability_sanitize_textless_block_between_long_neighbours():
+    "A textless block holding an image stays."
+    text = "word " * 150
     tree = html.fromstring(f'<article><p>{text}</p><div><img src="a.png"/></div><p>{text}</p></article>')
-    assert ("a.png" in ReadabilityDocument(tree).sanitize(tree, {})) is kept
+    assert "a.png" in ReadabilityDocument(tree).sanitize(tree)
 
 
 def test_extract_div_keeps_inline_link():
@@ -2580,6 +3031,28 @@ def test_url_with_options():
     assert warning.call_args.args[1:] == ("https://example.org/short",)
 
 
+@pytest.mark.parametrize("fast", [True, False])
+@pytest.mark.parametrize(
+    "block",
+    [
+        "~<blockquote>{}~</blockquote>".format("".join(f"~<p>~Line {k} of the frame text, short.~</p>" for k in range(4))),
+        "<div>{}</div>".format("~<br/>".join(f"Line {k} of the frame text, short." for k in range(4))),
+    ],
+    ids=["quote", "line_breaks"],
+)
+def test_source_indentation_same_text(block, fast):
+    "the indentation of the source does not count as text when the cascade compares lengths"
+    outside = "Text outside of the frame that only the recovery can find on this page. " * 6
+    page = (
+        "<html><body><article><p>This sentence belongs to the short story of the frame.</p>"
+        f"{block}<p>So does this other sentence at the end of the frame.</p></article><div><p>{outside}</p></div></body></html>"
+    )
+    minified, indented = (extract(page.replace("~", pad), fast=fast) for pad in ("", "\n" + " " * 40))
+    assert "Line 3" in minified
+    assert "Text outside of the frame" in minified
+    assert indented.split() == minified.split()
+
+
 def test_recover_wild_text_default_tags():
     "recover_wild_text with default tags in recall mode must not crash (frozenset .update())"
     options = core.Extractor(recall=True)
@@ -2593,7 +3066,9 @@ def test_recover_wild_text_list_after_colon():
     intro = "The personal information we collect about you may be used to:"
     items = "".join(f"<item><span>{t}</span></item>" for t in ("provide services as requested", "conduct data analysis"))
     other = "<list><item>Home</item><item>Contact</item></list>"
-    htmlstring = f"<body><div><p>{intro}</p><list>{items}</list><p>Unrelated closing paragraph.</p>{other}</div></body>"
+    # a short frame: the rest of the page goes through the wild recovery
+    frame = "<article><p>Short frame.</p><p>Second line.</p></article>"
+    htmlstring = f"<body>{frame}<div><p>{intro}</p><list>{items}</list><p>Unrelated closing paragraph.</p>{other}</div></body>"
 
     def recovered(options):
         result = recover_wild_text(html.fromstring(htmlstring), etree.Element("body"), options)
@@ -2682,6 +3157,15 @@ _CARD = "Align: a widget that aligns its child within itself and optionally size
         ),
         # a document listing, one short link per paragraph
         pytest.param(_LISTING, False, False, id="900-paragraph-listing-kept"),
+        # the address is in href without include_links
+        pytest.param(_LISTING.replace("target", "href"), False, False, id="900-paragraph-listing-href-kept"),
+        # headlines, one per paragraph: no links to files
+        pytest.param(
+            "".join(f'<p><ref target="/n{i}">Latest news headline number {i} about some topic</ref></p>' for i in range(20)),
+            False,
+            True,
+            id="headline-list-pruned",
+        ),
         # a farm wrapped in a single paragraph buys no exemption
         pytest.param(f"<p>{_HEADLINES}</p>", False, True, id="900-links-sharing-a-paragraph-pruned"),
         # the exemption is all-or-nothing: one paragraph with two links makes it a farm again
@@ -2800,22 +3284,24 @@ def test_overall_discard_legacy_tokens():
 def test_overall_discard_matches_both_attributes():
     "regression: discard tokens must match whichever of id/class carries them, regardless of \
     attribute order in the source (re:test(@id|@class,...) alone only tests the source-FIRST one). \
-    Exception: 'cookie' stays first-attribute-only -- pages about cookies carry it on real content."
+    Exception: 'cookie' is a class token only -- pages about cookies carry it in section ids."
     discarded = partial(_xpath_hits, xp.OVERALL_DISCARD_XPATH)
     assert discarded('class="x" id="author-box"')  # token in @id, class written first
     assert discarded('id="x" class="sidebar"')  # token in @class, id written first
-    assert not discarded('class="hidden-x" id="cookieBanner"')  # cookie exception: class-first protects
+    assert discarded('id="x" class="cookie-banner"')
+    assert not discarded('id="using-cookie-based-sessions"')
 
 
 def test_overall_discard_attribute_rules():
-    "regression: the discard rules keep their former XPath semantics (written in Python for speed): \
-    @id|@class and @id|@style test only the attribute written first, @role is matched after \
-    translate(@role, 'N', 'n'), and the boilerplate rule only applies to div, p, section, span etc."
+    "regression: hidden and reply markers count on either attribute whatever their order, overflow:hidden \
+    is layout, @role is matched after translate(@role, 'N', 'n'), and the boilerplate rule only applies to div, p, section, span etc."
     discarded = partial(_xpath_hits, xp.OVERALL_DISCARD_XPATH)
-    assert discarded('class="reply-box" id="x"')  # starts-with(@id|@class, 'reply-')
-    assert not discarded('id="x" class="reply-box"')
-    assert discarded('id="hidden-box" style="color:red"')  # re:test(@id|@style, 'hidden')
-    assert not discarded('style="color:red" id="hidden-box"')
+    for attrs in ('class="reply-box" id="x"', 'id="x" class="reply-box"', 'id="reply-box"'):
+        assert discarded(attrs), attrs
+    for attrs in ('id="hidden-box" style="color:red"', 'style="color:red" id="hidden-box"'):
+        assert discarded(attrs), attrs
+    assert discarded('style="visibility: hidden"')
+    assert not discarded('id="x" style="overflow:hidden"')
     assert discarded('style="display: none"')
     assert discarded('aria-hidden="true"')
     assert discarded('role="mainNav"')
@@ -2866,6 +3352,7 @@ def test_precision_discard_bottom_token_boundary():
     assert not discarded('class="col-8 Padding-bottom-lg-30 floatL"')
     assert not discarded('class="border-bottom-0"')
     assert not discarded('class="mb-bottom-3"')
+    assert not discarded('style="border: 1px solid"')
 
 
 def test_template_content_dropped():
@@ -3843,6 +4330,23 @@ _ESCALATION_INTRO = (
 )
 
 
+@pytest.mark.parametrize("layout", ["divs_outside_frame", "teaser_class"])
+def test_recall_escalation_retry_fast(layout):
+    "fast mode has no jusText candidate, only the recall retry finds text in bare divs after a short frame or in a teaser block"
+    tag = "div" if layout == "divs_outside_frame" else "p"
+    story = "".join(
+        f"<{tag}>Story block {i} is the text of the article and not a link to another one, with enough words to be kept.</{tag}>"
+        for i in range(30)
+    )
+    if layout == "divs_outside_frame":
+        body = f"<article><p>Short frame.</p></article>{_ESCALATION_INTRO}{story}"
+    else:
+        body = f"<article>{_ESCALATION_INTRO}<div class='teaser-text'>{story}</div></article>"
+    result = extract(f"<html><body>{body}</body></html>", fast=True) or ""
+    assert "Introductory paragraph" in result
+    assert result.count("Story block") == 30
+
+
 @pytest.mark.parametrize("focus", ["balanced", "recall", "precision"])
 @pytest.mark.parametrize("intro_layout", ["bare", "content"])
 def test_recall_escalation_justext(focus, intro_layout):
@@ -3876,7 +4380,7 @@ def test_recall_escalation_rejected_justext(focus, fast):
     menus = "".join(f"<div class='sidebar'>Menu entry number {i} of the page.</div>" for i in range(200))
     doc = f"<html><body><div id='content'>{_ESCALATION_INTRO}</div>{menus}</body></html>"
     with (
-        patch.object(core, "html2txt", wraps=core.html2txt) as page_text,
+        patch.object(core, "page_text", wraps=core.page_text) as page_text,
         patch.object(core, "justext_rescue", wraps=core.justext_rescue) as rescue,
         patch.object(core, "_recall_retry", wraps=core._recall_retry) as retry,
     ):
@@ -4234,6 +4738,35 @@ def test_audio_player_widget_discarded(cls, fast):
     assert "Audio generated" not in result
 
 
+@pytest.mark.parametrize("fast", [False, True], ids=["full", "fast"])
+@pytest.mark.parametrize(
+    ("cls", "kept"), [("w-embed", True), ("rich-text w-embed", True), ("embed", False), ("arrow-embed", False)]
+)
+def test_webflow_embed_table_kept(cls, kept, fast):
+    "Webflow puts custom HTML such as article tables into w-embed blocks, other embeds are discarded"
+    paragraphs = "".join(
+        f"<p>Article paragraph {i} carries the actual story with enough words to be kept as main text.</p>" for i in range(6)
+    )
+    table = "<table><tr><th>Service</th><th>Tip</th></tr><tr><td>Coffee shop</td><td>2 dollars</td></tr></table>"
+    doc = f"<html><body><article>{paragraphs}<div class='{cls}'>{table}</div></article></body></html>"
+    result = extract(doc, fast=fast) or ""
+    assert "Article paragraph 5" in result
+    assert ("Coffee shop" in result) is kept
+
+
+@pytest.mark.parametrize("fast", [False, True], ids=["full", "fast"])
+@pytest.mark.parametrize("cls", ["feature-with-icon", "section-icon-with-details", "text-expanded"])
+def test_icon_text_block_kept(cls, fast):
+    "blocks pairing an icon with text and expanded texts are content, not page chrome"
+    paragraphs = "".join(
+        f"<p>Article paragraph {i} carries the actual story with enough words to be kept as main text.</p>" for i in range(6)
+    )
+    block = f"<div class='{cls}'><svg></svg><p>The battery lasts for two full days on a single charge.</p></div>"
+    result = extract(f"<html><body><article>{paragraphs}{block}</article></body></html>", fast=fast) or ""
+    assert "Article paragraph 5" in result
+    assert "two full days" in result
+
+
 def test_infinite_scroll_container_with_h1_kept():
     "regression: the #911 prune deleted the real article when the scroll container holds the h1 (BGR)."
     real = "<p>Real article paragraph with enough content to be extracted normally here.</p>" * 4
@@ -4316,13 +4849,12 @@ def test_compare_extraction_justext_input_cleaned(monkeypatch):
 def test_prefer_readability_rejects_raw_json():
     "readability output that is raw JSON must not win on length alone (GH #632)"
     body = etree.fromstring("<body><p>own text</p></body>")
-    algo_body = etree.fromstring("<body><p>x</p></body>")
     prose, json_text = "a" * 300, "{" + "a" * 299
     for recall in (False, True):
         options = core.Extractor(recall=recall)
         options.min_extracted_size = 250  # the lengths below are relative to it
-        assert _prefer_readability(body, algo_body, prose, 100, 300, options)
-        assert not _prefer_readability(body, algo_body, json_text, 100, 300, options)
+        assert _prefer_readability(body, prose, 100, 300, options)
+        assert not _prefer_readability(body, json_text, 100, 300, options)
 
 
 @pytest.mark.parametrize(
@@ -6216,3 +6748,65 @@ def test_ad_slot_named_adv_in_a_short_story(fast):
     assert "Magistrates Court" in text
     assert "Article continues after this ad" not in text
     assert "Advertisement" not in text
+
+
+@pytest.mark.parametrize(
+    "rules,tag,attrs,expected",
+    [
+        # exact values, not substrings
+        ("BODY_XPATH", "div", 'class="post"', True),
+        ("BODY_XPATH", "div", 'class="entry"', True),
+        ("BODY_XPATH", "div", 'class="posts"', False),
+        ("BODY_XPATH", "div", 'class="cell"', False),
+        ("BODY_XPATH", "div", 'id="story"', True),
+        ("BODY_XPATH", "div", 'id="story-2"', False),
+        ("BODY_XPATH", "div", 'class="My-Page-Content"', False),
+        ("BODY_XPATH", "div", 'itemprop="articleBody"', True),
+        ("BODY_XPATH", "section", 'role="article"', True),
+        ("BODY_XPATH", "span", 'class="post"', False),
+        ("COMMENTS_XPATH", "div", 'id="social-links"', False),
+        # the attribute written first decides
+        ("COMMENTS_XPATH", "list", 'id="comment-list" class="x"', True),
+        ("COMMENTS_XPATH", "list", 'class="x" id="comment-list"', False),
+        ("REMOVE_COMMENTS_XPATH", "div", 'id="disqus_thread"', True),
+        ("REMOVE_COMMENTS_XPATH", "div", 'id="commentary"', False),
+        ("REMOVE_COMMENTS_AND_LISTS_XPATH", "ol", 'id="comments"', True),
+        ("REMOVE_COMMENTS_AND_LISTS_XPATH", "ol", 'id="disqus_thread"', True),
+        ("REMOVE_COMMENTS_AND_LISTS_XPATH", "ol", 'id="disqus_thread" class="comments"', True),
+        ("RAW_TREE_PRUNE_XPATH", "div", 'class="elementor-share-buttons--view"', True),
+        ("RAW_TREE_PRUNE_XPATH", "div", 'id="elementor-share-buttons"', False),
+        ("TEASER_DISCARD_XPATH", "p", 'class="bigTeaser"', True),
+        ("DISCARD_IMAGE_ELEMENTS", "p", 'id="wp-caption"', True),
+    ],
+)
+def test_attribute_rules(rules, tag, attrs, expected):
+    "Elements selected by id, class and other attributes."
+    assert _xpath_hits(getattr(xp, rules), attrs, tag) is expected
+
+
+@pytest.mark.parametrize("name", ["Cookie-Notice", "ONETRUST-banner"])
+def test_consent_banner_any_case(name):
+    "Consent banners are recognized in any case."
+    assert html2txt(f'<html><body><p>Text</p><div class="{name}">We use cookies</div></body></html>') == "Text"
+
+
+def test_consent_class_on_body():
+    "A consent class on the body does not empty the readability fallback."
+    paragraph = "A paragraph about the topic of the page, with commas, and long enough to count. " * 4
+    tree = html.fromstring(f'<html><body class="cookie-notice"><div><p>{paragraph}</p><p>{paragraph}</p></div></body></html>')
+    _, text = external.compare_extraction(tree, etree.Element("body"), "", core.Extractor())
+    assert paragraph.strip() in text
+
+
+def test_load_html_surrogate():
+    "A lone surrogate does not cut the page off."
+    assert "after" in trafilatura.utils.load_html("<html><body><p>before \ud83d after</p></body></html>").text_content()
+
+
+def test_infinite_scroll_many_h2():
+    "Many shells without h1: only the first h2 is looked up, not the h2s preceding each one."
+    shells = "<div class='infinite-scroll'><h2>Title</h2></div>" * 3000
+    tree = html.fromstring(f"<html><body>{shells}</body></html>")
+    start = time.perf_counter()
+    assert len(xp.RAW_TREE_PRUNE_XPATH[0](tree)) == 2999
+    assert time.perf_counter() - start < 5

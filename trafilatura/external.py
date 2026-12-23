@@ -17,14 +17,14 @@ from .htmlprocessing import convert_tags, prune_unwanted_nodes, tree_cleaning
 from .justext_lite import HEADINGS, extract_paragraphs, tidy_spacing
 from .main_extractor import handle_image
 from .readability_lxml import Document as ReadabilityDocument  # fork
-from .settings import COOKIE_CONSENT_XPATH, Extractor
+from .settings import Extractor
 from .utils import fromstring_bytes, trim
 from .xml import TEI_VALID_TAGS, delete_element
 from .xpaths import OVERALL_DISCARD_XPATH
 
 LOGGER = logging.getLogger(__name__)
 
-SANITIZED_XPATH = ".//aside|.//audio|.//button|.//fencedframe|.//fieldset|.//figure|.//footer|.//iframe|.//input|.//label|.//link|.//nav|.//noindex|.//noscript|.//object|.//option|.//select|.//source|.//svg|.//time"
+UNCLEAN_TAGS = "aside audio button fencedframe fieldset figure footer iframe input label link nav noindex noscript object option select source svg time".split()
 
 # adopt justext only when the text it replaces is at most this much longer (swept 2-4: every
 # (3, 4]-band page was justext wrongly replacing a longer, closer-to-target extraction)
@@ -43,9 +43,13 @@ def try_readability(htmlinput: HtmlElement) -> HtmlElement:
         return HtmlElement()
 
 
+def _is_deficient(body: _Element) -> bool:
+    "No paragraph text or more tables than paragraphs."
+    return not body.xpath("boolean(.//p//text())") or len(body.findall(".//table")) > len(body.findall(".//p"))
+
+
 def _prefer_readability(
     body: _Element,
-    algo_body: HtmlElement,
     algo_text: str,
     len_text: int,
     len_algo: int,
@@ -58,26 +62,19 @@ def _prefer_readability(
     # own extraction much longer
     if len_text > 2 * len_algo:
         return False
-    return (
-        # own text empty
-        len_text == 0
-        # readability much longer, unless it grabbed raw JSON (#632)
-        or (len_algo > 2 * len_text and not algo_text.startswith("{"))
-        # own extraction structurally deficient: no paragraph text or table-dominated
-        or (
-            len_algo > options.min_extracted_size * 2
-            and (not body.xpath(".//p//text()") or len(body.findall(".//table")) > len(body.findall(".//p")))
-        )
-        # recall mode: readability output substantially longer
-        or (options.focus == "recall" and len_algo > 1.5 * len_text and not algo_text.startswith("{"))
-        # recall mode: readability recovers a headed article (#354)
-        or (
-            options.focus == "recall"
-            and not body.xpath(".//head")
-            and next(algo_body.iter("h2", "h3", "h4"), None) is not None
-            and len_algo > len_text
-        )
-    )
+    # readability much longer, unless it grabbed raw JSON (#632)
+    if len_algo > (1.5 if options.focus == "recall" else 2) * len_text and not algo_text.startswith("{"):
+        return True
+    # own extraction structurally deficient: no paragraph text or table-dominated
+    return len_algo > options.min_extracted_size * 2 and _is_deficient(body)
+
+
+def _readability_bound(tree: HtmlElement) -> int:
+    "Upper bound of the readability text length: the page without scripts, markup read as text may grow by entities."
+    text = tree.text_content()
+    raw = "".join(elem.text or "" for elem in tree.iter("script", "style", "iframe"))
+    growth = sum(text.count(c) - raw.count(c) for c in "&<>")
+    return len(" ".join(text.split())) - len("".join(raw.split())) + 4 * growth
 
 
 def compare_extraction(
@@ -93,25 +90,26 @@ def compare_extraction(
     if options.focus == "recall" and len_text > options.min_extracted_size * 10:
         return body, text
 
-    # strip cookie banners before readability (#1228)
-    raw_tree = prune_unwanted_nodes(copy(tree), (COOKIE_CONSENT_XPATH,))
-    if options.focus == "precision":
-        raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
-
-    # try with readability
-    temppost_algo = try_readability(raw_tree)
-    # unicode fix necessary on certain systems (#331)
-    algo_text = trim(tostring(temppost_algo, method="text", encoding="utf-8").decode("utf-8"))
+    # try with readability, unless it cannot win: at most twice as long and no reason to replace a sound extraction
+    bound = _readability_bound(tree) if len_text and options.focus != "recall" else None
+    if bound is not None and bound <= 2 * len_text and (bound <= 2 * options.min_extracted_size or not _is_deficient(body)):
+        temppost_algo = HtmlElement()
+    else:
+        raw_tree = copy(tree)
+        if options.focus == "precision":
+            raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
+        temppost_algo = try_readability(raw_tree)
+    algo_text = trim(tostring(temppost_algo, method="text", encoding="unicode"))
     len_algo = len(algo_text)
     LOGGER.debug("extracted length: %s (algorithm) %s (extraction)", len_algo, len_text)
 
-    use_readability = _prefer_readability(body, temppost_algo, algo_text, len_text, len_algo, options)
+    use_readability = _prefer_readability(body, algo_text, len_text, len_algo, options)
     if use_readability:
         body, text, len_text = temppost_algo, algo_text, len_algo
     LOGGER.debug("using %s extraction: %s", "generic" if use_readability else "custom", options.source)
 
     # override faulty extraction: try with justext
-    unclean = bool(body.xpath(SANITIZED_XPATH))
+    unclean = next(body.iterdescendants(UNCLEAN_TAGS), None) is not None
     if unclean or len_text < options.min_extracted_size:
         LOGGER.debug("unclean or short document triggering justext examination: %s", options.source)
         body2, text2 = justext_rescue(tree_cleaning(copy(tree), options), options)

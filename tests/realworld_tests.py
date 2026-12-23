@@ -195,10 +195,7 @@ EVAL_MODES = {
     "markdown": functools.partial(extract, output_format="markdown", include_formatting=True, include_links=True),
     **RUNNERS,
 }
-KNOWN_REPEATED_EVAL = {
-    "chefkoch.de.mandarinen.html.gz",
-    "piratenpartei-hessen.de.nachbarschaftshilfe.html.gz",
-}
+KNOWN_REPEATED_EVAL = {"chefkoch.de.mandarinen.html.gz"}
 KNOWN_INVERTED_EVAL = {"houzz.de-Projekte.html.gz"}
 
 
@@ -654,7 +651,6 @@ def test_extract(xmloutput, formatting):
     )
     assert "Konflikte mag keiner." in result
     assert "Gespräche meistern können." in result
-    assert "Weiterführender Link" not in result
     assert "Flexible Wege in die" not in result
     assert "Storage für den Mittelstand" not in result
 

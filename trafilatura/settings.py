@@ -12,9 +12,10 @@ from html import unescape
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from lxml.etree import Element, XPath, _Element
+from lxml.etree import Element, _Element
 
 from .utils import as_list, line_processing
+from .xpaths import _first_attr, matcher
 
 if TYPE_CHECKING:
     from .deduplication import LRUCache
@@ -473,7 +474,7 @@ MANUALLY_STRIPPED = [
     "wbr",
 ]
 
-# baseline()/html2txt() and the justext walker (not the main pipeline). NOTE: html2txt() also measures page length
+# baseline()/html2txt() and the justext walker (not the main pipeline). NOTE: page_text() measures the page length with it
 # for the recall-escalation gate (core.py) -- shrinking this set fires escalation less often, so
 # re-run the full benchmark suite before changing it.
 # prune cookie/consent banners: fluent prose justext's link density can't classify; class/id is
@@ -482,18 +483,17 @@ MANUALLY_STRIPPED = [
 # Notice BODY classes (cookies-not-set) and topical content classes, deleting up to 97% of a page's
 # text for baseline/html2txt. Vocabulary = high-signal compounds + CMP vendors (OneTrust, Borlabs,
 # CookieYes, Moove GDPR...), each validated against corpus banner markup.
-_COOKIE_CONSENT_RE = (
+COOKIE_CONSENT_RE = (
     "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)|notice[-_]{0,2}cookie"
     "|consent[-_]?(?:banner|manager|sdk)|borlabs|cookiebot|cmplz|onetrust|moove[-_]?gdpr"
 )
-_COOKIE_CONSENT_EXPR = (
-    f".//*[(@class and re:test(@class, '{_COOKIE_CONSENT_RE}', 'i')) or (@id and re:test(@id, '{_COOKIE_CONSENT_RE}', 'i'))]"
-)
-COOKIE_CONSENT_XPATH = XPath(_COOKIE_CONSENT_EXPR, namespaces={"re": "http://exslt.org/regular-expressions"})
-BASIC_CLEAN_XPATH = XPath(
-    ".//aside|.//div[contains(@class|@id, 'footer')]|.//fencedframe|.//footer|.//script|.//style|.//svg|.//template"
-    f"|{_COOKIE_CONSENT_EXPR}",
-    namespaces={"re": "http://exslt.org/regular-expressions"},
+BASIC_CLEAN_TAGS = ("aside", "fencedframe", "footer", "script", "style", "svg", "template")
+BASIC_CLEAN_XPATH = matcher(
+    ("*",),
+    COOKIE_CONSENT_RE,
+    COOKIE_CONSENT_RE,
+    lower=True,
+    also=lambda elem: elem.tag == "div" and "footer" in _first_attr(elem, "class", "id"),
 )
 
 TAG_CATALOG = frozenset(["code", "del", "head", "hi", "lb", "list", "p", "quote"])

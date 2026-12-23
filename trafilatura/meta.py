@@ -11,6 +11,7 @@ from .deduplication import LRU_TEST, _vector_to_add, is_similar_domain
 from .downloads import _load_cookie_file
 from .readability_lxml import _attribute_weight
 from .utils import line_processing, return_printables_and_spaces, trim
+from .xpaths import _discard_class, _hidden_class
 
 
 def reset_caches() -> None:
@@ -29,5 +30,7 @@ def reset_caches() -> None:
     _vector_to_add.cache_clear()
     _attribute_weight.cache_clear()
     _load_cookie_file.cache_clear()
+    _discard_class.cache_clear()
+    _hidden_class.cache_clear()
     # garbage collection
     gc.collect()

@@ -35,7 +35,7 @@ import re
 from lxml.etree import SubElement, _Element, iterwalk
 from lxml.html import Element, HtmlElement
 
-from .settings import BASIC_CLEAN_XPATH
+from .settings import BASIC_CLEAN_TAGS, BASIC_CLEAN_XPATH
 from .utils import INVALID_XML_CHARS
 
 PARAGRAPH_TAGS = frozenset(
@@ -50,7 +50,7 @@ PARAGRAPH_TAGS = frozenset(
 )  # fmt: skip
 
 # page title, hidden data blobs, scrolling link farms, raw-text fallbacks holding markup as text, overlays
-SKIP = frozenset({"head", "marquee", "textarea", "iframe", "noembed", "noframes", "dialog"})
+SKIP = frozenset({"head", "marquee", "textarea", "iframe", "noembed", "noframes", "dialog", *BASIC_CLEAN_TAGS})
 # hidden blocks (menus, modals, lightboxes), click-to-open panels are kept
 HIDDEN = re.compile(r"display\s*:\s*none", re.IGNORECASE)
 KEEP_HIDDEN = re.compile("faq|accordion|collaps", re.IGNORECASE)
