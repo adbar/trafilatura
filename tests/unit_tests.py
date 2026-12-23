@@ -4794,6 +4794,21 @@ def test_nested_list_first_item_not_duplicated():
     assert _extract_doc(with_link, include_links=True) == f"{_INTRO}\n- a\n  - see [link](https://example.org/x)\n  - c\n- d"
 
 
+def test_list_item_block_divs_keep_word_boundaries():
+    "regression: stripping block <div> elements inside <li> must not glue adjacent words together (#1239)."
+    arabic = "<html><body><article><ul><li><div>بغداد</div><div>عاصمة العراق</div></li></ul></article></body></html>"
+    assert extract(arabic, config=ZERO_CONFIG) == "- بغداد عاصمة العراق"
+
+    latin = "<html><body><article><ul><li><div>Item one</div><div>Item two</div></li></ul></article></body></html>"
+    assert extract(latin, config=ZERO_CONFIG) == "- Item one Item two"
+
+    nested = (
+        "<html><body><article><ul><li>Intro<div><span>One</span></div>"
+        "Middle<div><span>Two</span></div>End</li></ul></article></body></html>"
+    )
+    assert extract(nested, config=ZERO_CONFIG) == "- Intro One Middle Two End"
+
+
 def test_code_blocks():
     highlightjs = """<div class="s-prose js-post-body" itemprop="text">
 <p>Code:</p>
