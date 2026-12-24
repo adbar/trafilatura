@@ -151,7 +151,8 @@ def find_links(feed_string: str, params: FeedParameters) -> list[str]:
                         continue
                     for key in ("url", "id"):
                         candidate = item.get(key)
-                        if isinstance(candidate, str) and candidate:
+                        # An item ID can be an opaque string; only fall back to it when it is a URL.
+                        if isinstance(candidate, str) and candidate and (key == "url" or is_valid_url(candidate)):
                             candidates.append(candidate)
                             break
                 return candidates
