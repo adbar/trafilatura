@@ -5474,6 +5474,59 @@ def test_math_recovery():
     assert "$1.33\\times 10^{-4}$" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
 
 
+def test_math_recovery_data_mw():
+    "Parsoid/MediaWiki keeps the LaTeX source in the data-mw attribute of <math>: formulas are not dropped."
+
+    def math_tag(extsrc, content="<mrow><mi>x</mi></mrow>", **attributes):
+        data_mw = json.dumps({"name": "math", "attrs": {}, "body": {"extsrc": extsrc}})
+        attrs = " ".join(f'{k}="{v}"' for k, v in {"typeof": "mw:Extension/math", **attributes}.items())
+        return f"<math {attrs} data-mw='{data_mw}'>{content}</math>"
+
+    def extract_formula(formula):
+        return _extract_doc(f"<p>with {formula} representing an unknown</p>", output_format="markdown")
+
+    # inline formula: surrounding whitespace is trimmed
+    assert "$ax^2 + bx + c = 0$" in extract_formula(math_tag(" ax^2 + bx + c = 0 "))
+    # display="block" yields block delimiters
+    formula = math_tag("e^{i \\pi} + 1 = 0", display="block")
+    result = _extract_doc(f"<p>The identity is</p><p>{formula}</p>", output_format="markdown")
+    assert "$$\ne^{i \\pi} + 1 = 0\n$$" in result
+    # <annotation> and alttext keep precedence over data-mw
+    annotation = '<semantics><annotation encoding="application/x-tex">y^2</annotation></semantics>'
+    result = extract_formula(math_tag("x^2", annotation))
+    assert "$y^2$" in result
+    assert "x^2" not in result
+    result = extract_formula(math_tag("x^2", alttext="y_1"))
+    assert "$y_1$" in result
+    assert "x^2" not in result
+    # an empty <annotation> does not fall through to data-mw
+    empty_annotation = '<semantics><annotation encoding="application/x-tex"> </annotation></semantics>'
+    assert extract_formula(math_tag("x^2", empty_annotation)).endswith("with representing an unknown")
+
+
+@pytest.mark.parametrize(
+    "data_mw",
+    [
+        "",
+        '{"name":"math"',
+        '{"name":"math","body":{}}',
+        '{"body":"x^2"}',
+        "[1, 2]",
+        '{"body":{"extsrc":42}}',
+        '{"body":{"extsrc":"  "}}',
+        pytest.param("[" * 20000 + "]" * 20000, id="too-deep"),
+        # JSON escapes decoding to characters lxml refuses to store: the formula is dropped and tail stays intact
+        '{"body":{"extsrc":"a\\u0000b"}}',
+        '{"body":{"extsrc":"a\\ud800b"}}',
+        '{"body":{"extsrc":"a\\uffffb"}}',
+    ],
+)
+def test_math_recovery_data_mw_malformed(data_mw):
+    "A damaged or unexpected data-mw attribute is ignored without losing surrounding text."
+    formula = f"<math data-mw='{data_mw}'><mrow><mi>x</mi></mrow></math>"
+    assert _extract_doc(f"<p>with {formula} representing an unknown</p>").endswith("with representing an unknown")
+
+
 def test_inline_edge_cases():
     "Cover lb in inline context, structural-tag fallback, and redundant emphasis collapse."
     # <lb/> inside an inline element (hi) renders as a newline
