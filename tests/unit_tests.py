@@ -5474,6 +5474,43 @@ def test_math_recovery():
     assert "$1.33\\times 10^{-4}$" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
 
 
+def test_math_recovery_data_mw():
+    "Parsoid formulas without annotation or alttext are recovered from data-mw body.extsrc."
+    options = core.Extractor()
+    options.tables = True
+
+    def clean(html_string):
+        return etree.tostring(
+            tree_cleaning(html.fromstring(html_string), options),
+            encoding="unicode",
+        )
+
+    # inline formula: the source is taken from the JSON in data-mw
+    result = clean(
+        "<html><body><p>For <math typeof=\"mw:Extension/math\" data-mw='{\"name\":\"math\",\"attrs\":{},"
+        '"body":{"extsrc":"ax^2 + bx + c = 0"}}\'><mrow><mi>a</mi></mrow></math>, done.</p></body></html>'
+    )
+    assert "\\(ax^2 + bx + c = 0\\)" in result
+    assert "mrow" not in result
+    # block formula with escaped backslashes in the JSON string
+    result = clean(
+        "<html><body><p><math display=\"block\" data-mw='{\"body\":{\"extsrc\":\"e^{i\\\\pi} + 1 = 0\"}}'>"
+        "<mrow><mi>e</mi></mrow></math></p></body></html>"
+    )
+    assert "\\[e^{i\\pi} + 1 = 0\\]" in result
+    # alttext still wins over data-mw when both are present
+    result = clean(
+        '<html><body><p><math alttext="alt" data-mw=\'{"body":{"extsrc":"src"}}\'><mi>x</mi></math></p></body></html>'
+    )
+    assert "\\(alt\\)" in result
+    assert "src" not in result
+    # malformed or unexpected data-mw content is ignored, the element is dropped
+    for data_mw in ("not json", "[1, 2]", '{"body": "text"}', '{"body": {"extsrc": 3}}'):
+        result = clean(f"<html><body><p>a <math data-mw='{data_mw}'><mi>q</mi></math> b</p></body></html>")
+        assert "math" not in result
+        assert "q" not in result
+
+
 def test_inline_edge_cases():
     "Cover lb in inline context, structural-tag fallback, and redundant emphasis collapse."
     # <lb/> inside an inline element (hi) renders as a newline

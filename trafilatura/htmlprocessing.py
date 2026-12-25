@@ -3,6 +3,7 @@
 Functions to process nodes in HTML code.
 """
 
+import json
 import logging
 from collections.abc import Callable, Sequence
 from copy import deepcopy
@@ -46,11 +47,23 @@ CODE_INDICATORS = ["{", '("', "('", "\n    "]
 TEX_ANNOTATION_XPATH = XPath('.//*[local-name()="annotation"][@encoding="application/x-tex"]')
 
 
+def _parsoid_math_source(element: HtmlElement) -> str:
+    "Return the formula source Parsoid stores in data-mw as body.extsrc, if any."
+    try:
+        source = json.loads(element.get("data-mw") or "")["body"]["extsrc"]
+    except (KeyError, TypeError, ValueError):
+        return ""
+    return source if isinstance(source, str) else ""
+
+
 def recover_math(tree: HtmlElement) -> HtmlElement:
     "Turn MathML into its LaTeX source so formulas survive the cleaning of <math>."
     for element in tree.iter("math"):
         annotation = TEX_ANNOTATION_XPATH(element)
-        latex = trim(annotation[0].text or "") if annotation else trim(element.get("alttext") or "")
+        if annotation:
+            latex = trim(annotation[0].text or "")
+        else:
+            latex = trim(element.get("alttext") or "") or trim(_parsoid_math_source(element))
         if not latex:
             continue
         # delimiters the Markdown converter understands, see _convert_math()
