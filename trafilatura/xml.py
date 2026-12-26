@@ -515,9 +515,13 @@ def _escape_and_convert_math(text: str) -> str:
 
 
 def _escape_and_convert_math_tree(element: _Element) -> None:
-    "Escape inline-syntax characters and rewrite LaTeX math in text/tails in place, leaving code subtrees untouched (their content is verbatim)."
-    # code content is verbatim: skip the whole subtree
-    if element.tag == "code" or (element.tag == "hi" and HI_FORMATTING.get(element.get("rend") or "") == "`"):
+    "Escape inline-syntax characters and rewrite LaTeX math in text/tails in place, leaving code and preformatted subtrees untouched (their content is verbatim)."
+    # code content and preformatted text (a <pre> not detected as code) are verbatim: skip the whole subtree
+    if (
+        element.tag == "code"
+        or is_preformatted(element)
+        or (element.tag == "hi" and HI_FORMATTING.get(element.get("rend") or "") == "`")
+    ):
         return
     if element.text:
         element.text = _escape_and_convert_math(element.text)
@@ -694,7 +698,13 @@ def replace_element_text(
         elem_text = element.text or ""
     # a fresh paragraph/list-item/quote line must not start with a marker that reads as block
     # syntax; table cells are inline-only in GFM, so this never applies there
-    if include_formatting and elem_text and not in_cell and element.tag in ("p", "quote", "item"):
+    if (
+        include_formatting
+        and elem_text
+        and not in_cell
+        and element.tag in ("p", "quote", "item")
+        and not is_preformatted(element)
+    ):
         elem_text = _escape_block_start(elem_text)
     # handle formatting: convert to markdown
     if include_formatting and elem_text:

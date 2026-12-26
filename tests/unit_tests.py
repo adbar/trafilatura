@@ -4363,6 +4363,24 @@ def test_markdown_preformatted_not_quoted(body, expected):
     assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        pytest.param("<pre>def hello_world_function(): pass</pre>", "def hello_world_function(): pass", id="underscores"),
+        pytest.param("<pre>my__name = __init__ + a_b_c</pre>", "my__name = __init__ + a_b_c", id="double-underscores"),
+        pytest.param("<pre>a * b `c` [d] ~e~ &lt;f&gt;</pre>", "a * b `c` [d] ~e~ <f>", id="inline-specials"),
+        pytest.param("<pre>x = \\(a_1\\)</pre>", "x = \\(a_1\\)", id="no-math-conversion"),
+        pytest.param("<pre># comment\n- item</pre>", "# comment\n- item", id="block-start"),
+        pytest.param("<pre>x_1 <b>y_2</b> z_3</pre>", "x_1 **y_2** z_3", id="with-child"),
+        pytest.param("<pre>col_1   col_2</pre><p>After a_b</p>", "col_1   col_2\n\nAfter a\\_b", id="prose-after"),
+        pytest.param("<p>Call <code>my_var</code> and a_b.</p>", "Call `my_var` and a\\_b.", id="inline-code"),
+    ],
+)
+def test_markdown_preformatted_verbatim(body, expected):
+    "The text of a <pre> that is not code is verbatim in markdown, like code: no escapes are added."
+    assert _md_inline(body) == f"{_INTRO}\n\n{expected}"
+
+
 @pytest.mark.parametrize("fmt", ["xml", "xmltei"])
 @pytest.mark.parametrize(
     "body,expected",
