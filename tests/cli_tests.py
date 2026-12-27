@@ -1511,3 +1511,70 @@ def test_cli_crawler_crawl_delay(robots, user_agents, expected_delay):
         cli_utils.cli_crawler(args, url_store=store, options=settings.Extractor(config=config))
 
     assert recorded == [expected_delay]
+
+
+def test_output_dir_not_writable(tmp_path, monkeypatch, capsys, run):
+    "An existing but unwritable output directory fails check_outputdir_status and exits with code 1 (#1119)."
+    target = tmp_path / "out"
+    target.mkdir()
+    real_access = os.access
+    monkeypatch.setattr(os, "access", lambda path, mode: False if path == str(target) else real_access(path, mode))
+    assert cli_utils.check_outputdir_status(str(target)) is False
+    assert "not writable" in capsys.readouterr().err
+    code, _, err = run(["--input-dir", str(tmp_path), "-o", str(target)])
+    assert code == 1
+    assert "not writable" in err
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions as non-root")
+def test_output_dir_readonly_posix(tmp_path, run):
+    "A read-only --output-dir is rejected before writing with exit code 1 (#1119)."
+    readonly = tmp_path / "readonly"
+    readonly.mkdir()
+    readonly.chmod(0o555)
+    try:
+        assert cli_utils.check_outputdir_status(str(readonly)) is False
+        assert run(["--input-dir", str(tmp_path), "-o", str(readonly)])[0] == 1
+    finally:
+        readonly.chmod(0o700)
+
+
+@pytest.mark.parametrize("fmt_args", [["--markdown"], ["--output-format", "markdown"]])
+def test_markdown_output_extension(tmp_path, fmt_args):
+    "Markdown output files use the .md extension (#1119)."
+    args = cli.parse_args([*fmt_args, "-o", str(tmp_path)])
+    output_path, _ = cli_utils.determine_output_path(args, "", "text")
+    assert output_path.endswith(".md")
+
+
+@pytest.mark.parametrize(
+    ("archived", "expected_prefix"),
+    [
+        (True, "www.example.com_page3-67eb6bd757a48a52"),
+        (False, "web.archive.org_web_20_https_www.example.com_page3-"),
+    ],
+    ids=["archived", "non-archived"],
+)
+def test_archived_name_from_url(tmp_path, archived, expected_prefix):
+    "With --archived --name-from-url, strip the Wayback prefix before naming output and backup files (#1119)."
+    output_dir, backup_dir = tmp_path / "output", tmp_path / "backup"
+    argv = [
+        "--name-from-url",
+        "-u",
+        "https://www.example.com/page3",
+        "-o",
+        str(output_dir),
+        "--backup-dir",
+        str(backup_dir),
+        "--markdown",
+    ]
+    if archived:
+        argv.append("--archived")
+    args = cli.parse_args(argv)
+    html = Path(RESOURCES_DIR, "httpbin_sample.html").read_text(encoding="utf-8")
+    url = "https://web.archive.org/web/20/https://www.example.com/page3"
+    cli_utils.process_result(html, args, -1, settings.args_to_extractor(args), url)
+    [out_file] = list(output_dir.glob("*.md"))
+    [bak_file] = list(backup_dir.glob("*.html.gz"))
+    assert out_file.stem.startswith(expected_prefix)
+    assert bak_file.name == f"{out_file.stem}.html.gz"
