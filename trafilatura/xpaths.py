@@ -158,12 +158,16 @@ COMMENTS_XPATH = [
 
 _COMMENTS_ID = "[Cc]omment(?!ary)|comol"
 _COMMENTS_CLASS = "^[Cc]omment(?!ary)|(?:article|post)-comments"
+# a <section> whose class token ends in "-comments" is a comment section ("story-comments"), unless it is a state
+# class ("has-comments"); a div or a list may hold the main text or the comments themselves ("columnContainer-comments")
+_COMMENTS_SECTION_CLASS = "(?:^|\\s)(?!(?:has|no|with|show|open|closed)-)\\w+-comments(?:\\s|$)"
 REMOVE_COMMENTS_XPATH = [
     XPath(
         f"""
         .//*[self::div or self::list or self::section or self::details][
         (@id and re:test(@id, '^(?:{_COMMENTS_ID}|disqus_thread|dsq-comments)')) or
-        (@class and re:test(@class, '{_COMMENTS_CLASS}'))]
+        (@class and re:test(@class, '{_COMMENTS_CLASS}')) or
+        (self::section and @class and re:test(@class, '{_COMMENTS_SECTION_CLASS}'))]
         """,
         namespaces={"re": REGEXP_NS},
     )
@@ -174,7 +178,8 @@ REMOVE_COMMENTS_AND_LISTS_XPATH = [
         f"""
         .//*[self::div or self::list or self::section or self::details or self::ol or self::ul][
         (@id and re:test(@id, '^(?:{_COMMENTS_ID}|disqus_thread|dsq-comments)')) or
-        (@class and re:test(@class, '{_COMMENTS_CLASS}'))][
+        (@class and re:test(@class, '{_COMMENTS_CLASS}')) or
+        (self::section and @class and re:test(@class, '{_COMMENTS_SECTION_CLASS}'))][
         not(self::ol or self::ul) or (@id and re:test(@id, '^(?:{_COMMENTS_ID})')) or (@class and re:test(@class, '{_COMMENTS_CLASS}'))][
         not(.//h1)]
         """,
