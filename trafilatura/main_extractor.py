@@ -867,8 +867,9 @@ def extract_content(cleaned_tree: HtmlElement, options: Extractor) -> tuple[_Ele
                 prev.tail = (prev.tail or "") + " "
         elif parent.text and not parent.text[-1].isspace():
             parent.text += " "
-        if div.tail and not div.tail[0].isspace():
-            div.tail = " " + div.tail
+        tail, following = div.tail or "", div.getnext()
+        if not tail[:1].isspace() and (tail or (following is not None and following.tag in INLINE_CARRIED)):
+            div.tail = " " + tail
     strip_tags(result_body, "div")
     # stripping the divs above merges their indentation into the preceding <lb>'s tail, so an
     # <lb> that only separated pruned blocks (ad slots, clearfix spacers) ends up carrying a

@@ -4808,6 +4808,18 @@ def test_list_item_block_divs_keep_word_boundaries():
     )
     assert extract(nested, config=ZERO_CONFIG) == "- Intro One Middle Two End"
 
+    inline_bold = "<html><body><article><ul><li><div>one</div><b>two</b></li></ul></article></body></html>"
+    assert extract(inline_bold, config=ZERO_CONFIG, output_format="markdown") == "- one **two**"
+
+    inline_link = (
+        '<html><body><article><ul><li><div>one</div><a href="https://example.org/x">two</a></li></ul>'
+        "</article></body></html>"
+    )
+    assert (
+        extract(inline_link, config=ZERO_CONFIG, output_format="markdown", include_links=True)
+        == "- one [two](https://example.org/x)"
+    )
+
 
 def test_code_blocks():
     highlightjs = """<div class="s-prose js-post-body" itemprop="text">
