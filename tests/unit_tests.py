@@ -4812,8 +4812,7 @@ def test_list_item_block_divs_keep_word_boundaries():
     assert extract(inline_bold, config=ZERO_CONFIG, output_format="markdown") == "- one **two**"
 
     inline_link = (
-        '<html><body><article><ul><li><div>one</div><a href="https://example.org/x">two</a></li></ul>'
-        "</article></body></html>"
+        '<html><body><article><ul><li><div>one</div><a href="https://example.org/x">two</a></li></ul></article></body></html>'
     )
     assert (
         extract(inline_link, config=ZERO_CONFIG, output_format="markdown", include_links=True)
