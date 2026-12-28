@@ -1586,7 +1586,7 @@ def test_archived_name_from_url_process_args(tmp_path, monkeypatch):
     html = Path(RESOURCES_DIR, "httpbin_sample.html").read_text(encoding="utf-8")
 
     def fake_downloads(bufferlist, parallel, options=None):
-        return [(url, html if "web.archive.org" in url else None) for url in bufferlist]
+        return [(url, html if url.startswith(cli_utils.WAYBACK_PREFIX) else None) for url in bufferlist]
 
     monkeypatch.setattr(cli_utils, "buffered_downloads", fake_downloads)
     args = cli.parse_args(
