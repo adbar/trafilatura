@@ -1589,10 +1589,19 @@ def test_archived_name_from_url_process_args(tmp_path, monkeypatch):
         return [(url, html if "web.archive.org" in url else None) for url in bufferlist]
 
     monkeypatch.setattr(cli_utils, "buffered_downloads", fake_downloads)
-    args = cli.parse_args([
-        "--name-from-url", "--archived", "-u", "https://www.example.com/page3",
-        "-o", str(output_dir), "--backup-dir", str(backup_dir), "--markdown",
-    ])
+    args = cli.parse_args(
+        [
+            "--name-from-url",
+            "--archived",
+            "-u",
+            "https://www.example.com/page3",
+            "-o",
+            str(output_dir),
+            "--backup-dir",
+            str(backup_dir),
+            "--markdown",
+        ]
+    )
     cli.process_args(args)
     [out_file] = list(output_dir.glob("*.md"))
     [bak_file] = list(backup_dir.glob("*.html.gz"))
