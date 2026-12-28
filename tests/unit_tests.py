@@ -4502,6 +4502,62 @@ def test_markdown_inline_rendering(body, expected):
     assert _md_inline(body, include_links=True, include_images=True) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        pytest.param("<ol><li><h3>Step title</h3><p>Step body.</p></li></ol>", "1. Step title\n   Step body.", id="paragraph"),
+        pytest.param(
+            "<ol><li><h3>2024. Results</h3><p>Step body.</p></li></ol>", "1. 2024\\. Results\n   Step body.", id="escaped"
+        ),
+        pytest.param("<ol><li><h3>Step title</h3># 1 step</li></ol>", "1. Step title\n   \\# 1 step", id="tail"),
+        pytest.param(
+            "<ul><li><h4>Head</h4><a href='/x'>\n      Link\n</a></li></ul>", "- Head\n  [Link](/x)", id="indented-link"
+        ),
+        pytest.param(
+            "<ul><li><h4>Head</h4><a href='/x'><b>\n      Link</b></a></li></ul>",
+            "- Head\n  [**Link**](/x)",
+            id="indented-nested",
+        ),
+        pytest.param(
+            "<ul><li><h4>Head</h4><i> </i>\n      <b>\n   Bold</b> rest</li></ul>",
+            "- Head\n  **Bold** rest",
+            id="indented-after-empty",
+        ),
+        pytest.param("<ul><li><h4>Head</h4><i> </i>\n      text</li></ul>", "- Head\n  text", id="indented-tail-of-empty"),
+        pytest.param(
+            "<ul><li><h4>Head</h4>\n      <img src='/a.jpg' alt='Alt'> after</li></ul>",
+            "- Head\n  ![Alt](/a.jpg) after",
+            id="indented-image",
+        ),
+        pytest.param(
+            "<ol><li><h3>Step title</h3><p>&nbsp;</p>Step body.</li></ol>",
+            "1. Step title\n   Step body.",
+            id="empty-paragraph",
+        ),
+        pytest.param(
+            "<ol><li><h3>Step title</h3><p><br>Step body.</p></li></ol>", "1. Step title\n   Step body.", id="leading-break"
+        ),
+        pytest.param("<ul><li><h4>Head</h4></li><li>Next</li></ul>", "- Head\n- Next", id="heading-only"),
+        pytest.param(
+            "<ul><li>Intro<h3>Step title</h3><p>Step body.</p></li></ul>",
+            "- Intro\n  Step title\n  Step body.",
+            id="text-before",
+        ),
+        pytest.param("<dl><dt>Term</dt><dd><h3>Head</h3><p>Body.</p></dd></dl>", "- Term\n  Head\n  Body.", id="definition"),
+        pytest.param(
+            "<ol>" + "<li>x</li>" * 9 + "<li><h3>Tenth</h3><p>Body.</p></li></ol>",
+            "\n".join(f"{i}. x" for i in range(1, 10)) + "\n10. Tenth\n    Body.",
+            id="two-digit-marker",
+        ),
+        pytest.param("<ol><li><h3>Step title</h3><ul><li>sub</li></ul></li></ol>", "1. Step title\n   - sub", id="sublist"),
+        pytest.param("<h3>Outside</h3><p>Body.</p>", "### Outside\n\nBody.", id="outside-list"),
+    ],
+)
+def test_markdown_heading_in_item(body, expected):
+    "A heading in a list item is a line of the item, the rest of the item continues below it (#1208)."
+    assert _md_inline(body, include_links=True, include_images=True) == f"{_INTRO}\n\n{expected}"
+
+
 def test_loose_text_tail_not_squished():
     "regression #661: a block's loose-text tail must not mash onto the next sibling block."
     html_string = """<!DOCTYPE html><html lang="en-us"><body><main><section>
@@ -4769,6 +4825,12 @@ def test_list_processing():
     assert expected_dl_render in my_result
     my_result = extract(htmlstring, fast=True, output_format="txt", config=ZERO_CONFIG)
     assert expected_dl_render in my_result
+    # html output keeps dl, dt and dd (GH #720)
+    my_result = extract(htmlstring, fast=True, output_format="html", config=ZERO_CONFIG)
+    assert (
+        "<dl>\n      <dt>Coffee</dt>\n      <dd>Black hot drink</dd>\n"
+        "      <dt>Milk</dt>\n      <dd>White cold drink</dd>\n    </dl>"
+    ) in my_result
     # list items whose only content is a link must be kept (GH #788)
     htmlstring = """<html><body><article>
 <p>If your eye is twitching and you do not have other symptoms, here are some common everyday causes worth knowing about.</p>
@@ -5474,6 +5536,59 @@ def test_math_recovery():
     assert "$1.33\\times 10^{-4}$" in extract(doc, output_format="markdown", config=ZERO_CONFIG)
 
 
+def test_math_recovery_data_mw():
+    "Parsoid/MediaWiki keeps the LaTeX source in the data-mw attribute of <math>: formulas are not dropped."
+
+    def math_tag(extsrc, content="<mrow><mi>x</mi></mrow>", **attributes):
+        data_mw = json.dumps({"name": "math", "attrs": {}, "body": {"extsrc": extsrc}})
+        attrs = " ".join(f'{k}="{v}"' for k, v in {"typeof": "mw:Extension/math", **attributes}.items())
+        return f"<math {attrs} data-mw='{data_mw}'>{content}</math>"
+
+    def extract_formula(formula):
+        return _extract_doc(f"<p>with {formula} representing an unknown</p>", output_format="markdown")
+
+    # inline formula: surrounding whitespace is trimmed
+    assert "$ax^2 + bx + c = 0$" in extract_formula(math_tag(" ax^2 + bx + c = 0 "))
+    # display="block" yields block delimiters
+    formula = math_tag("e^{i \\pi} + 1 = 0", display="block")
+    result = _extract_doc(f"<p>The identity is</p><p>{formula}</p>", output_format="markdown")
+    assert "$$\ne^{i \\pi} + 1 = 0\n$$" in result
+    # <annotation> and alttext keep precedence over data-mw
+    annotation = '<semantics><annotation encoding="application/x-tex">y^2</annotation></semantics>'
+    result = extract_formula(math_tag("x^2", annotation))
+    assert "$y^2$" in result
+    assert "x^2" not in result
+    result = extract_formula(math_tag("x^2", alttext="y_1"))
+    assert "$y_1$" in result
+    assert "x^2" not in result
+    # an empty <annotation> does not fall through to data-mw
+    empty_annotation = '<semantics><annotation encoding="application/x-tex"> </annotation></semantics>'
+    assert extract_formula(math_tag("x^2", empty_annotation)).endswith("with representing an unknown")
+
+
+@pytest.mark.parametrize(
+    "data_mw",
+    [
+        "",
+        '{"name":"math"',
+        '{"name":"math","body":{}}',
+        '{"body":"x^2"}',
+        "[1, 2]",
+        '{"body":{"extsrc":42}}',
+        '{"body":{"extsrc":"  "}}',
+        pytest.param("[" * 20000 + "]" * 20000, id="too-deep"),
+        # JSON escapes decoding to characters lxml refuses to store: the formula is dropped and tail stays intact
+        '{"body":{"extsrc":"a\\u0000b"}}',
+        '{"body":{"extsrc":"a\\ud800b"}}',
+        '{"body":{"extsrc":"a\\uffffb"}}',
+    ],
+)
+def test_math_recovery_data_mw_malformed(data_mw):
+    "A damaged or unexpected data-mw attribute is ignored without losing surrounding text."
+    formula = f"<math data-mw='{data_mw}'><mrow><mi>x</mi></mrow></math>"
+    assert _extract_doc(f"<p>with {formula} representing an unknown</p>").endswith("with representing an unknown")
+
+
 def test_inline_edge_cases():
     "Cover lb in inline context, structural-tag fallback, and redundant emphasis collapse."
     # <lb/> inside an inline element (hi) renders as a newline
@@ -5868,6 +5983,35 @@ def test_html_output_comments_option():
             assert tree.xpath("body/section/p/text()") == ["A reader comment."]
 
 
+_PYTHON_DL = '<dl><dt><strong>Python</strong></dt><dd>A <a href="https://python.org">language</a></dd><dd>A snake</dd></dl>'
+_NESTED_DL = "<dl><dt>Drinks</dt><dd>Hot<ul><li>Tea</li></ul>and<dl><dt>Cold</dt><dd>Milk</dd></dl>end</dd></dl>"
+_DL_IN_UL = "<ul><li>Outer<dl><dt>Term</dt><dd>Text</dd></dl>tail</li></ul>"
+
+
+@pytest.mark.parametrize(
+    ("fragment", "expected"),
+    [
+        # several descriptions for one term, with inline formatting and links
+        (_PYTHON_DL, _PYTHON_DL),
+        # nested lists keep their type, text and tails
+        (_NESTED_DL, _NESTED_DL),
+        (_DL_IN_UL, _DL_IN_UL),
+        # malformed lists: dt and dd outside of a description list become list items
+        ("<ul><li>a</li><dd>b</dd></ul>", "<ul><li>a</li><li>b</li></ul>"),
+        ("<ol><dt>a</dt><li>b</li></ol>", "<ol><li>a</li><li>b</li></ol>"),
+    ],
+    ids=["descriptions-inline", "nested-in-dl", "dl-in-ul", "dd-in-ul", "dt-in-ol"],
+)
+def test_html_output_description_lists(fragment, expected):
+    "HTML output keeps description lists and only uses dt and dd inside them."
+    doc = f"<html><body><article><p>Lead paragraph.</p>{fragment}<p>Trailing paragraph.</p></article></body></html>"
+    result = extract(doc, output_format="html", include_formatting=True, include_links=True, config=ZERO_CONFIG)
+    body = etree.fromstring(result, etree.XMLParser(remove_blank_text=True)).find("body")
+    assert (
+        etree.tostring(body, encoding="unicode") == f"<body><p>Lead paragraph.</p>{expected}<p>Trailing paragraph.</p></body>"
+    )
+
+
 def test_deprecations():
     "Test deprecated function parameters."
     htmlstring = "<html><body><article>ABC</article></body></html>"
@@ -6216,3 +6360,44 @@ def test_ad_slot_named_adv_in_a_short_story(fast):
     assert "Magistrates Court" in text
     assert "Article continues after this ad" not in text
     assert "Advertisement" not in text
+
+
+@pytest.mark.parametrize("fast", [False, True])
+@pytest.mark.parametrize(
+    ("section_class", "kept"),
+    [
+        ("story-comments", False),
+        ("entry-comments", False),
+        ("ab-comments", False),
+        # a state class names no comment section
+        ("has-comments", True),
+        ("no-comments", True),
+    ],
+)
+def test_prefixed_comment_section_excluded(section_class, kept, fast):
+    "A comment section with a prefixed class stays out of the text when comments are disabled."
+    body = "".join(f"<p>Article paragraph {i} with enough real prose to be the main text of the page.</p>" for i in range(4))
+    comments = "".join(
+        f"<div><p>Reader comment number {i} that must stay out of the body when comments are excluded.</p></div>"
+        for i in range(4)
+    )
+    doc = f"<html><body><article>{body}<section class='{section_class}'>{comments}</section></article></body></html>"
+    result = extract(doc, output_format="txt", include_comments=False, fast=fast) or ""
+    assert "Article paragraph 2" in result
+    assert ("Reader comment number" in result) is kept
+
+
+@pytest.mark.parametrize("include_comments", [False, True])
+def test_prefixed_comments_class_outside_a_section_kept(include_comments):
+    "A div or a list whose class ends in -comments can hold the main text or the comments themselves: it stays."
+    posts = "".join(
+        f"<div><p>Forum post number {i} with enough real prose to be the main text of this page.</p></div>" for i in range(4)
+    )
+    doc = f"<html><body><div class='columnContainer-comments'>{posts}</div></body></html>"
+    assert "Forum post number 2" in (extract(doc, include_comments=include_comments) or "")
+    body = "".join(f"<p>Article paragraph {i} with enough real prose to be the main text of the page.</p>" for i in range(4))
+    comments = "".join(
+        f"<li>Reader comment number {i} written below the article by one of its readers.</li>" for i in range(4)
+    )
+    doc = f"<html><body><article>{body}<ul class='mwpphu-comments'>{comments}</ul></article></body></html>"
+    assert "Reader comment number 2" in (extract(doc, include_comments=include_comments) or "")
