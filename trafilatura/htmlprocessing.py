@@ -3,6 +3,7 @@
 Functions to process nodes in HTML code.
 """
 
+import json
 import logging
 from collections.abc import Callable, Sequence
 from copy import deepcopy
@@ -41,22 +42,44 @@ PRESERVE_IMG_CLEANING = {"figure", "picture", "source"}
 CODE_INDICATORS = ["{", '("', "('", "\n    "]
 
 # LaTeX source carried by MathML, in order of preference: the annotation holds the
-# original markup, alttext a rendering of it. local-name() also matches XHTML pages
-# where the subtree keeps its MathML namespace.
+# original markup, alttext a rendering of it. Parsoid/MediaWiki pages have neither:
+# the source sits in the data-mw attribute of <math>. local-name() also matches XHTML
+# pages where the subtree keeps its MathML namespace.
 TEX_ANNOTATION_XPATH = XPath('.//*[local-name()="annotation"][@encoding="application/x-tex"]')
+
+
+def _data_mw_tex(element: HtmlElement) -> str:
+    "LaTeX source Parsoid/MediaWiki keeps as JSON in the data-mw attribute, empty if none."
+    raw = element.get("data-mw")
+    if not raw:
+        return ""
+    try:
+        source = json.loads(raw)["body"]["extsrc"]
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return ""
+    return source if isinstance(source, str) else ""
 
 
 def recover_math(tree: HtmlElement) -> HtmlElement:
     "Turn MathML into its LaTeX source so formulas survive the cleaning of <math>."
     for element in tree.iter("math"):
         annotation = TEX_ANNOTATION_XPATH(element)
-        latex = trim(annotation[0].text or "") if annotation else trim(element.get("alttext") or "")
+        if annotation:
+            source = annotation[0].text
+        elif (source := element.get("alttext")) is None:
+            source = _data_mw_tex(element)
+        latex = trim(source or "")
         if not latex:
             continue
         # delimiters the Markdown converter understands, see _convert_math()
         opening, closing = ("\\[", "\\]") if element.get("display") == "block" else ("\\(", "\\)")
-        # the tail is kept when the element is deleted further down, the subtree is not
-        element.tail = f"{opening}{latex}{closing}{element.tail or ''}"
+        # the tail is kept when the element is deleted further down, the subtree is not;
+        # restore it if a JSON escape decoded to a character lxml refuses to store
+        tail = element.tail
+        try:
+            element.tail = f"{opening}{latex}{closing}{tail or ''}"
+        except ValueError:
+            element.tail = tail
     return tree
 
 
