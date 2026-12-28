@@ -17,7 +17,7 @@ from importlib.metadata import version
 from io import BytesIO
 from time import sleep
 from typing import Any
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote, urljoin
 from urllib.request import Request
 
 import certifi
@@ -64,31 +64,21 @@ _POOLS: dict[tuple[bool, bool, str | None], Any] = {}
 
 def _is_socks_proxy(url: str) -> bool:
     "Return True when url uses a SOCKS scheme."
-    return urlsplit(url).scheme.lower().startswith("socks")
-
-
-def _http_proxy_headers(url: str) -> dict[str, str] | None:
-    "Build Proxy-Authorization headers when an HTTP(S) proxy URL includes credentials."
-    parts = urlsplit(url)
-    if parts.username is None:
-        return None
-    auth = unquote(parts.username)
-    if parts.password is not None:
-        auth = f"{auth}:{unquote(parts.password)}"
-    return urllib3.util.make_headers(proxy_basic_auth=auth)
+    return url.lower().startswith("socks")
 
 
 def create_pool(ssrf_protection: bool = True, **args: Any) -> urllib3.PoolManager | Any:
     "Configure urllib3 download pool according to user-defined settings."
     if PROXY_URL:
-        if _is_socks_proxy(PROXY_URL):
+        proxy_url = PROXY_URL if "://" in PROXY_URL else f"http://{PROXY_URL}"
+        if _is_socks_proxy(proxy_url):
             if SOCKSProxyManager is None:
                 msg = "SOCKS proxy support requires PySocks (install urllib3[socks])"
                 raise ImportError(msg)
-            return SOCKSProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
-        if "proxy_headers" not in args and (proxy_headers := _http_proxy_headers(PROXY_URL)):
-            args["proxy_headers"] = proxy_headers
-        return urllib3.ProxyManager(proxy_url=PROXY_URL, num_pools=50, **args)
+            return SOCKSProxyManager(proxy_url=proxy_url, num_pools=50, **args)
+        if auth := urllib3.util.parse_url(proxy_url).auth:
+            args["proxy_headers"] = urllib3.util.make_headers(proxy_basic_auth=unquote(auth))
+        return urllib3.ProxyManager(proxy_url=proxy_url, num_pools=50, **args)
     manager_class = _SafePoolManager if ssrf_protection else urllib3.PoolManager
     return manager_class(num_pools=50, **args)
 

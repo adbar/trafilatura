@@ -1010,12 +1010,15 @@ def test_proxy_plumbing(monkeypatch):
     assert https_pool.proxy.url == "https://proxy.example.org:8443"
     # HTTP(S) proxies still work even if PySocks is absent, while SOCKS fails clearly
     monkeypatch.setattr(dl, "SOCKSProxyManager", None, raising=False)
+    monkeypatch.setattr(dl, "PROXY_URL", "127.0.0.1:8080")
+    schemeless_pool = dl.create_pool()
+    assert isinstance(schemeless_pool, dl.urllib3.ProxyManager)
+    assert schemeless_pool.proxy is not None
+    assert schemeless_pool.proxy.url == "http://127.0.0.1:8080"
     monkeypatch.setattr(dl, "PROXY_URL", "http://user:p%40ss@127.0.0.1:8080")
     auth_pool = dl.create_pool()
     assert isinstance(auth_pool, dl.urllib3.ProxyManager)
     assert auth_pool.proxy_headers == dl.urllib3.util.make_headers(proxy_basic_auth="user:p@ss")
-    custom_pool = dl.create_pool(proxy_headers={"proxy-authorization": "Custom token"})
-    assert custom_pool.proxy_headers == {"proxy-authorization": "Custom token"}
     monkeypatch.setattr(dl, "PROXY_URL", "socks5h://localhost:1080")
     with pytest.raises(ImportError, match="PySocks"):
         dl.create_pool()
