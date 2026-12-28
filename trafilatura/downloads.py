@@ -12,13 +12,12 @@ from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from configparser import ConfigParser
 from copy import copy
-from email.message import Message
 from functools import partial
 from http.cookiejar import CookieJar, LoadError, MozillaCookieJar
 from importlib.metadata import version
 from io import BytesIO
 from time import sleep
-from typing import Any, cast
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request
 
@@ -191,16 +190,6 @@ def _load_cookie_file(filename: str) -> MozillaCookieJar:
     return jar
 
 
-class _CookieResponse:
-    "Minimal adapter exposing headers as an email Message for CookieJar.extract_cookies()."
-
-    def __init__(self, msg: Message) -> None:
-        self._msg = msg
-
-    def info(self) -> Message:
-        return self._msg
-
-
 def _init_cookie_jar(config: ConfigParser) -> CookieJar:
     "Return a fresh per-request CookieJar seeded from COOKIE_FILE if configured."
     jar = CookieJar()
@@ -209,28 +198,6 @@ def _init_cookie_jar(config: ConfigParser) -> CookieJar:
         for cookie in _load_cookie_file(cookiefile):
             jar.set_cookie(copy(cookie))
     return jar
-
-
-def _extract_response_cookies(jar: CookieJar, url: str, headers: Any) -> None:
-    "Extract Set-Cookie headers from a response hop into the per-request CookieJar."
-    raw_cookies: list[str] = []
-    if hasattr(headers, "getlist"):
-        raw_cookies = headers.getlist("set-cookie")
-    elif hasattr(headers, "get_all"):
-        raw_cookies = headers.get_all("set-cookie") or []
-    elif hasattr(headers, "get"):
-        single = headers.get("set-cookie")
-        if isinstance(single, str):
-            raw_cookies = [single]
-    if not raw_cookies:
-        return
-    msg = Message()
-    for cookie_hdr in raw_cookies:
-        msg.add_header("Set-Cookie", cookie_hdr)
-    try:
-        jar.extract_cookies(cast("Any", _CookieResponse(msg)), Request(url))
-    except ValueError:
-        pass
 
 
 def _apply_jar_cookies(jar: CookieJar, url: str, headers: dict[str, str]) -> dict[str, str]:
@@ -286,19 +253,6 @@ def _initiate_pool(config: ConfigParser, no_ssl: bool = False) -> urllib3.PoolMa
     return _POOLS[key]
 
 
-def _final_url(response: urllib3.BaseHTTPResponse, url: str) -> str:
-    "Return the absolute URL of the page a urllib3 response comes from."
-    # a Location header can be relative to the hop that sent it, which is not
-    # the original URL after a cross-host redirect, and geturl() is empty when
-    # the last hop was retried, so resolve the last redirect from the history
-    history = response.retries.history if response.retries else ()
-    for hop in reversed(history):
-        if hop.redirect_location:
-            return urljoin(hop.url or url, hop.redirect_location)
-    # without a redirect, geturl() returns the request URI, which can be relative
-    return urljoin(url, response.geturl() or url)
-
-
 def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: str = "GET") -> Response | None:
     "Send a single request with urllib3 (SSL or not) and return its result."
     try:
@@ -352,9 +306,14 @@ def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: s
                     response.release_conn()
                     LOGGER.log(_level(method, logging.ERROR), "download error: %s unsupported redirect scheme", url)
                     return None
-                _extract_response_cookies(jar, current_url, response.headers)
+                try:
+                    jar.extract_cookies(response, Request(current_url))  # type: ignore[arg-type]
+                except ValueError:
+                    pass
                 response.close()
                 response.release_conn()
+                if urlsplit(next_url)[:2] != urlsplit(current_url)[:2]:
+                    base_headers.pop("Cookie", None)
                 if response.status == 303:
                     req_method = "GET"
                 current_url = next_url
@@ -376,7 +335,7 @@ def _send_urllib_request(url: str, no_ssl: bool, config: ConfigParser, method: s
             response.release_conn()
 
         # necessary for standardization
-        resp = Response(data, response.status, _final_url(response, current_url))
+        resp = Response(data, response.status, urljoin(current_url, response.geturl() or current_url))
         resp.store_headers(response.headers)
         return resp
 

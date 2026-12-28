@@ -1414,6 +1414,16 @@ def test_redirect_preserves_cookies(use_pycurl, monkeypatch, tmp_path):
         assert resp.status == 200
         assert other_hits[-1] == ("/check", None)
 
+        # COOKIE config header is sent on the origin host and stripped on cross-origin redirect
+        cookie_config = use_config()
+        cookie_config.set("DEFAULT", "SSRF_PROTECTION", "off")
+        cookie_config.set("DEFAULT", "COOKIE", "session=cfg")
+        resp = dl.fetch_response(f"{base}/cross-host", config=cookie_config)
+        assert resp is not None
+        assert resp.status == 200
+        assert hits[-1] == ("/cross-host", "session=cfg")
+        assert other_hits[-1] == ("/check", None)
+
         # non-HTTP(S) redirect target is blocked cleanly
         assert dl.fetch_response(f"{base}/bad-scheme", config=config) is None
 
@@ -1438,27 +1448,9 @@ def test_redirect_preserves_cookies(use_pycurl, monkeypatch, tmp_path):
         other_server.server_close()
 
 
-def test_redirect_cookie_helpers_and_final_url():
-    "Cover header fallback adapters, malformed URL error guards, and retry history _final_url."
-    from email.message import Message
+def test_redirect_cookie_helpers():
+    "Malformed URLs trigger ValueError in Request(url), which _apply_jar_cookies ignores safely."
     from http.cookiejar import CookieJar
-    from types import SimpleNamespace
-
-    import urllib3
 
     jar = CookieJar()
-    msg = Message()
-    msg.add_header("Set-Cookie", "m=1; Path=/")
-    dl._extract_response_cookies(jar, "https://example.com/a", msg)
-    assert {c.name: c.value for c in jar} == {"m": "1"}
-
-    dl._extract_response_cookies(jar, "https://example.com/a", {"set-cookie": "d=2; Path=/"})
-    assert {c.name: c.value for c in jar} == {"m": "1", "d": "2"}
-
-    # Malformed URLs trigger ValueError in Request(url), which both helpers ignore safely.
-    dl._extract_response_cookies(jar, "not-a-url", {"set-cookie": "x=3; Path=/"})
     assert dl._apply_jar_cookies(jar, "not-a-url", {"X-Test": "1"}) == {"X-Test": "1"}
-
-    history = (urllib3.util.retry.RequestHistory("GET", "https://hop.example/start", None, 302, "/target"),)
-    resp = SimpleNamespace(retries=SimpleNamespace(history=history), geturl=lambda: "")
-    assert dl._final_url(resp, "https://orig.example/") == "https://hop.example/target"
