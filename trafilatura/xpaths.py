@@ -176,15 +176,25 @@ COMMENTS_XPATH = [
     matcher(("div", "section"), class_regex="comment"),
 ]
 
-_COMMENTS_ID = "[Cc]omment(?!ary)|comol|disqus_thread|dsq-comments"
+_COMMENTS_ID = "^(?:[Cc]omment(?!ary)|comol|disqus_thread|dsq-comments)"
 _COMMENTS_CLASS = _alt(("^comment(?!ary)", "^Comment(?!ary)", "article-comments", "post-comments"))
-REMOVE_COMMENTS_XPATH = [matcher((*_COMMENT_TAGS, "details"), f"^(?:{_COMMENTS_ID})", _COMMENTS_CLASS)]
+# a <section> whose class token ends in "-comments" is a comment section ("story-comments"), unless it is a state
+# class ("has-comments"); a div or a list may hold the main text or the comments themselves ("columnContainer-comments")
+_COMMENTS_SECTION_RE = re.compile(r"(?:^|\s)(?!(?:has|no|with|show|open|closed)-)\w+-comments(?:\s|$)")
+
+
+def _comments_section(elem: HtmlElement) -> bool:
+    return elem.tag == "section" and _COMMENTS_SECTION_RE.search(elem.get("class", "")) is not None
+
+
+REMOVE_COMMENTS_XPATH = [matcher((*_COMMENT_TAGS, "details"), _COMMENTS_ID, _COMMENTS_CLASS, also=_comments_section)]
 # plus ol/ul comment lists
 REMOVE_COMMENTS_AND_LISTS_XPATH = [
     matcher(
         (*_COMMENT_TAGS, "details", "ol", "ul"),
-        f"^(?:{_COMMENTS_ID})",
+        _COMMENTS_ID,
         _COMMENTS_CLASS,
+        also=_comments_section,
         unless=lambda elem: elem.find(".//h1") is not None,
     )
 ]
@@ -199,12 +209,11 @@ def _holds_title(elem: HtmlElement) -> bool:
     "Infinite-scroll shell with an h1, or the first h2 if no h1 exists in the document."
     if re.search(_ZOX_REGEX, elem.get("id", "")) or re.search(f"{_ZOX_REGEX}|{_SHARE_BUTTONS}", elem.get("class", "")):
         return False
+    if elem.find(".//h1") is not None:
+        return True
     root = elem.getroottree().getroot()
-    title = root.find(".//h1")
-    if title is not None:
-        return elem.find(".//h1") is not None
     title = root.find(".//h2")
-    return title is not None and elem in title.iterancestors()
+    return title is not None and elem in title.iterancestors() and root.find(".//h1") is None
 
 
 # Raw-tree prune, kept out of OVERALL_DISCARD_XPATH because its over-pruning guard would revert it.
@@ -304,6 +313,27 @@ def _discard(tree: HtmlElement) -> list[HtmlElement]:
 
 
 OVERALL_DISCARD_XPATH: list[Callable[[HtmlElement], list[HtmlElement]]] = [_discard]
+
+# Cookie/consent banners: anchored compounds and CMP vendors. Bare 'cookie'/'consent' also match body
+# classes (cookies-not-set) and content about cookies, role/aria-hidden/display:none overfit WCXB dev.
+CONSENT_TOKENS = (
+    "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)",
+    "notice[-_]{0,2}cookie",
+    "consent[-_]?(?:banner|manager|sdk)",
+    *("borlabs", "cookiebot", "cmplz", "onetrust", "moove[-_]?gdpr"),
+)
+COOKIE_CONSENT_RE = _alt(CONSENT_TOKENS)
+# baseline()/html2txt() and the justext walker. page_text() also measures the page with it for the
+# recall escalation (core.py): re-run the full benchmark suite before changing it.
+BASIC_CLEAN_TAGS = ("aside", "fencedframe", "footer", "script", "style", "svg", "template")
+BASIC_CLEAN_XPATH = matcher(
+    ("*",),
+    COOKIE_CONSENT_RE,
+    COOKIE_CONSENT_RE,
+    lower=True,
+    also=lambda elem: elem.tag == "div" and "footer" in _first_attr(elem, "class", "id"),
+)
+
 
 # the following conditions focus on extraction precision
 _TEASER, _CAPTION = "teaser|Teaser", "caption"

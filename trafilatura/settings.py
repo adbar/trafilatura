@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from lxml.etree import Element, _Element
 
 from .utils import as_list, line_processing
-from .xpaths import _alt, _first_attr, matcher
 
 if TYPE_CHECKING:
     from .deduplication import LRUCache
@@ -473,31 +472,6 @@ MANUALLY_STRIPPED = [
     # the HTML parser does not treat it as void: it would swallow the rest of the paragraph
     "wbr",
 ]
-
-# baseline()/html2txt() and the justext walker (not the main pipeline). NOTE: page_text() measures the page length with it
-# for the recall-escalation gate (core.py) -- shrinking this set fires escalation less often, so
-# re-run the full benchmark suite before changing it.
-# prune cookie/consent banners: fluent prose justext's link density can't classify; class/id is
-# English even on localized templates. (role/aria-hidden/display:none tried too -- overfit WCXB dev.)
-# Anchored banner/CMP compounds, NOT bare 'cookie'/'consent' substrings: those matched WP Cookie
-# Notice BODY classes (cookies-not-set) and topical content classes, deleting up to 97% of a page's
-# text for baseline/html2txt. Vocabulary = high-signal compounds + CMP vendors (OneTrust, Borlabs,
-# CookieYes, Moove GDPR...), each validated against corpus banner markup.
-CONSENT_TOKENS = (
-    "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)",
-    "notice[-_]{0,2}cookie",
-    "consent[-_]?(?:banner|manager|sdk)",
-    *("borlabs", "cookiebot", "cmplz", "onetrust", "moove[-_]?gdpr"),
-)
-COOKIE_CONSENT_RE = _alt(CONSENT_TOKENS)
-BASIC_CLEAN_TAGS = ("aside", "fencedframe", "footer", "script", "style", "svg", "template")
-BASIC_CLEAN_XPATH = matcher(
-    ("*",),
-    COOKIE_CONSENT_RE,
-    COOKIE_CONSENT_RE,
-    lower=True,
-    also=lambda elem: elem.tag == "div" and "footer" in _first_attr(elem, "class", "id"),
-)
 
 TAG_CATALOG = frozenset(["code", "del", "head", "hi", "lb", "list", "p", "quote"])
 

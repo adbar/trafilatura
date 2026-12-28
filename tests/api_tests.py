@@ -59,6 +59,10 @@ def test_extract_html():
     assert 'id="a1"' in body["result"]
     # nothing to extract
     assert call(app, body={"htmldata": "<p>x</p>"})[2] == {"result": None}
+    # numbered reference links
+    html = HTML.replace("</p>", 'See <a href="https://example.org/x">this link</a>.</p>')
+    _, _, body = call(app, body={"htmldata": html, "args": {"include_links": "reference"}})
+    assert body["result"].endswith("See [this link][1].\n\n[1]: https://example.org/x")
 
 
 @pytest.mark.parametrize(
@@ -78,6 +82,8 @@ def test_extract_html():
         ({"htmldata": HTML, "args": {"\ud800": True}}, "invalid argument: \ud800"),
         ({"htmldata": HTML, "args": {"fast": "yes"}}, "invalid argument: fast"),
         ({"htmldata": HTML, "args": {"prune_xpath": ["//p", 1]}}, "invalid argument: prune_xpath"),
+        ({"htmldata": HTML, "args": {"include_links": "inline"}}, "include_links must be"),
+        ({"htmldata": HTML, "args": {"include_links": 1}}, "invalid argument: include_links"),
         ({"htmldata": HTML, "args": {"output_format": "pdf"}}, "output_format must be one of"),
         ({"htmldata": HTML, "args": {"output_format": "python"}}, "output_format must be one of"),
         ({"htmldata": HTML, "args": {"output_format": "xml", "record_id": "\x00"}}, "invalid prune_xpath or record_id"),

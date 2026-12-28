@@ -9,7 +9,7 @@ from copy import copy
 
 # third-party
 from lxml import html
-from lxml.etree import SubElement, _Element, strip_tags, tostring
+from lxml.etree import SubElement, _Element, strip_tags
 from lxml.html import HtmlElement
 
 # own
@@ -19,7 +19,7 @@ from .main_extractor import handle_image
 from .readability_lxml import Document as ReadabilityDocument  # fork
 from .readability_lxml import summary_fits
 from .settings import Extractor
-from .utils import fromstring_bytes, trim
+from .utils import fromstring_bytes, text_of, trim
 from .xml import TEI_VALID_TAGS, delete_element
 from .xpaths import OVERALL_DISCARD_XPATH
 
@@ -57,12 +57,6 @@ def _readability_minimum(body: _Element, len_text: int, options: Extractor) -> f
     return minimum
 
 
-def _prefer_readability(algo_text: str, len_text: int, len_algo: int, limit: float) -> bool:
-    """Decide whether the readability output should replace the own extraction."""
-    # not if the length is the same (assumed same content) or for raw JSON (#632)
-    return len_algo != len_text and not algo_text.startswith("{") and len_algo > limit
-
-
 def compare_extraction(
     tree: HtmlElement,
     body: _Element,
@@ -84,11 +78,12 @@ def compare_extraction(
         if options.focus == "precision":
             raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
         temppost_algo = try_readability(raw_tree, limit)
-    algo_text = trim(tostring(temppost_algo, method="text", encoding="unicode"))
+    algo_text = trim(text_of(temppost_algo))
     len_algo = len(algo_text)
     LOGGER.debug("extracted length: %s (algorithm) %s (extraction)", len_algo, len_text)
 
-    use_readability = _prefer_readability(algo_text, len_text, len_algo, limit)
+    # not if the length is the same (assumed same content) or for raw JSON (#632)
+    use_readability = len_algo > limit and len_algo != len_text and not algo_text.startswith("{")
     if use_readability:
         body, text, len_text = temppost_algo, algo_text, len_algo
     LOGGER.debug("using %s extraction: %s", "generic" if use_readability else "custom", options.source)

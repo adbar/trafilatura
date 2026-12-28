@@ -311,9 +311,11 @@ def decode_file(filecontent: bytes | str, max_size: int | None = None) -> str:
     try:
         return filecontent.decode("utf-8")
     except UnicodeDecodeError:
-        pass
+        return _decode_guessed(filecontent)
 
-    # encoding
+
+def _decode_guessed(filecontent: bytes) -> str:
+    "Decode a bytestring that is not valid UTF-8."
     for guessed_encoding in detect_encoding(filecontent):
         try:
             return filecontent.decode(guessed_encoding)
@@ -466,7 +468,7 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
         try:
             htmlobject = data.decode("utf-8")
         except UnicodeDecodeError:
-            htmlobject, data = decode_file(htmlobject, max_size), None
+            htmlobject, data = _decode_guessed(data), None
     # sanity checks
     beginning = htmlobject[:50].lower()
     check_flag = is_dubious_html(beginning)
@@ -650,11 +652,10 @@ def text_of(elem: _Element) -> str:
 NORMALIZED_LENGTH = XPath("string-length(normalize-space())")
 
 
-def text_bound(tree: HtmlElement, skipped: tuple[str, ...] = (), growth: int = 0, limit: float = float("inf")) -> int:
+def text_bound(tree: HtmlElement, skipped: tuple[str, ...], growth: int = 0, limit: float = float("inf")) -> int:
     """Upper bound of the trimmed text length without the skipped tags, plus `growth` for each &, < and >,
     not counted if the length is over the limit anyway."""
-    # not *skipped: iter() without arguments yields all elements
-    texts = [elem.text for elem in tree.iter(skipped) if elem.text]
+    texts = [text_of(elem) for elem in tree.iterdescendants(*skipped) if next(elem.iterancestors(skipped), None) is None]
     length = int(NORMALIZED_LENGTH(tree)) - sum(len(" ".join(text.split())) for text in texts)
     if growth and length <= limit:
         length += growth * sum(map(tostring(tree, method="text", encoding="utf-8").count, (b"&", b"<", b">")))

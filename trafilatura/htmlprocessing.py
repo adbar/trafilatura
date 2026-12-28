@@ -3,6 +3,7 @@
 Functions to process nodes in HTML code.
 """
 
+import json
 import logging
 from collections.abc import Callable, Sequence
 from copy import deepcopy
@@ -42,22 +43,44 @@ PRESERVE_IMG_CLEANING = {"figure", "picture", "source"}
 CODE_INDICATORS = ["{", '("', "('", "\n    "]
 
 # LaTeX source carried by MathML, in order of preference: the annotation holds the
-# original markup, alttext a rendering of it. local-name() also matches XHTML pages
-# where the subtree keeps its MathML namespace.
+# original markup, alttext a rendering of it. Parsoid/MediaWiki pages have neither:
+# the source sits in the data-mw attribute of <math>. local-name() also matches XHTML
+# pages where the subtree keeps its MathML namespace.
 TEX_ANNOTATION_XPATH = XPath('.//*[local-name()="annotation"][@encoding="application/x-tex"]')
+
+
+def _data_mw_tex(element: HtmlElement) -> str:
+    "LaTeX source Parsoid/MediaWiki keeps as JSON in the data-mw attribute, empty if none."
+    raw = element.get("data-mw")
+    if not raw:
+        return ""
+    try:
+        source = json.loads(raw)["body"]["extsrc"]
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return ""
+    return source if isinstance(source, str) else ""
 
 
 def recover_math(tree: HtmlElement) -> HtmlElement:
     "Turn MathML into its LaTeX source so formulas survive the cleaning of <math>."
     for element in tree.iter("math"):
         annotation = TEX_ANNOTATION_XPATH(element)
-        latex = trim(annotation[0].text or "") if annotation else trim(element.get("alttext") or "")
+        if annotation:
+            source = annotation[0].text
+        elif (source := element.get("alttext")) is None:
+            source = _data_mw_tex(element)
+        latex = trim(source or "")
         if not latex:
             continue
         # delimiters the Markdown converter understands, see _convert_math()
         opening, closing = ("\\[", "\\]") if element.get("display") == "block" else ("\\(", "\\)")
-        # the tail is kept when the element is deleted further down, the subtree is not
-        element.tail = f"{opening}{latex}{closing}{element.tail or ''}"
+        # the tail is kept when the element is deleted further down, the subtree is not;
+        # restore it if a JSON escape decoded to a character lxml refuses to store
+        tail = element.tail
+        try:
+            element.tail = f"{opening}{latex}{closing}{tail or ''}"
+        except ValueError:
+            element.tail = tail
     return tree
 
 
@@ -235,8 +258,8 @@ def is_paragraph_listing(links_xpath: list[HtmlElement]) -> bool:
         parent = link.getparent()
         if parent is None or parent.tag != "p" or len(list(parent.iterdescendants("ref"))) > 1:
             return False
-        # include_links moves href to target
-        if extension_filter(link.get("target") or link.get("href") or ""):
+        # include_links moves href to target, else target is the HTML attribute (_blank)
+        if extension_filter(link.get("href") or link.get("target") or ""):
             return False
     return True
 
@@ -255,12 +278,12 @@ def link_density_test(
     linklen = sum(lengths)
     # 300 characters or more go only if mostly links: the inner blocks or the start of the text can settle it
     needed = max(300, linklen / LINK_FARM_RATIO + 1)
-    if inner is not None and inner.get(element, 0) >= needed:
+    inner = {} if inner is None else inner
+    if inner.get(element, 0) >= needed:
         return False, False
     content = text_of(element)
     start = len(" ".join(content[: int(2 * needed)].split()))
-    if inner is not None:
-        inner[element] = max(start, inner.get(element, 0))
+    inner[element] = max(start, inner.get(element, 0))
     if start >= needed:
         return False, False
     # preserve image containers
@@ -640,9 +663,18 @@ def convert_tags(tree: HtmlElement, options: Extractor, url: str | None = None) 
     return tree
 
 
+def _html_item_tag(elem: _Element) -> str:
+    "Map an internal <item> to <dt> or <dd> inside a description list, else to <li>."
+    # the parent <list> comes first in document order: its tag is already converted
+    parent = elem.getparent()
+    if parent is None or parent.tag != "dl":
+        return "li"
+    return "dt" if (elem.get("rend") or "").startswith("dt") else "dd"
+
+
 HTML_CONVERSIONS = {
-    "list": lambda elem: "ol" if elem.get("rend") == "ol" else "ul",
-    "item": "li",
+    "list": lambda elem: {"ol": "ol", "dl": "dl"}.get(elem.get("rend") or "", "ul"),
+    "item": _html_item_tag,
     "code": "pre",
     "quote": "blockquote",
     "head": lambda elem: f"h{int(elem.get('rend', 'h3')[1:])}",

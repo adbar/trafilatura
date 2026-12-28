@@ -218,12 +218,11 @@ def trafilatura_sequence(
     for head in tree.iterchildren("head"):
         strip_elements(head, "link", "meta", with_tail=False)
     # raw-tree prune so the external extractors inherit it too: readability would otherwise
-    # pick the longest appended article over the real one.
-    # Comments off: prune them here as well so all stages inherit it, lists are still ol/ul here
+    # pick the longest appended article over the real one
+    tree = prune_unwanted_nodes(tree, RAW_TREE_PRUNE_XPATH)
+    # comments off: prune the raw tree so all stages inherit it, lists are still ol/ul here
     if not options.comments and (options.focus == "precision" or not is_forum):
-        tree = prune_unwanted_nodes(tree, (*RAW_TREE_PRUNE_XPATH, *REMOVE_COMMENTS_AND_LISTS_XPATH))
-    else:
-        tree = prune_unwanted_nodes(tree, RAW_TREE_PRUNE_XPATH)
+        tree = prune_unwanted_nodes(tree, REMOVE_COMMENTS_AND_LISTS_XPATH)
     # fast precision mode has no later stage that reads the raw tree
     single_use = options.fast and options.focus == "precision" and not is_forum
 
@@ -262,7 +261,7 @@ def trafilatura_sequence(
 
     # 4. recall escalation: a short extraction covering little of the page suggests
     # under-extraction (non-article layout). Try justext, then a recall retry in balanced mode.
-    # NOTE: the page measure page_text(tree) is coupled to BASIC_CLEAN_XPATH — see settings.py.
+    # NOTE: the page measure page_text(tree) is coupled to BASIC_CLEAN_XPATH — see xpaths.py.
     minimum = len(temp_text) / ESCALATION_PAGE_SHARE
     if (
         options.focus != "precision"

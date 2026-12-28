@@ -25,9 +25,8 @@ from typing import Any
 from lxml.etree import iterwalk, tostring
 from lxml.html import HtmlElement, fragment_fromstring
 
-from .settings import CONSENT_TOKENS, COOKIE_CONSENT_RE
 from .utils import load_html, lru_cache, text_bound, trim
-from .xpaths import _alt
+from .xpaths import CONSENT_TOKENS, COOKIE_CONSENT_RE, _alt
 
 LOGGER = logging.getLogger(__name__)
 

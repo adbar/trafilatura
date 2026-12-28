@@ -34,7 +34,7 @@ from .settings import (
     TAG_CATALOG,
     Extractor,
 )
-from .utils import FORMATTING_PROTECTED, SPACING_PROTECTED, image_src, sanitize_tree, text_chars_test, trim
+from .utils import FORMATTING_PROTECTED, SPACING_PROTECTED, image_src, sanitize_tree, text_chars_test, text_of, trim
 from .xml import _strip_block_whitespace, delete_element, separates_inline
 from .xpaths import (
     BODY_XPATH,
@@ -67,7 +67,7 @@ NOT_AT_THE_END = {"head", "ref"}
 DEFERRED_ATTR = "deferred"
 # article-like frames, merged with their peers (#488, #780)
 ARTICLE_BODY_XPATH = BODY_XPATH[:3]
-# sentence end of a div lead (#21)
+# sentence end of a lead (#21)
 LEAD_END = ".!?:;…。！？\"'”»)"
 # tags allowed inside a blockquote paragraph
 _QUOTE_TAGS = set(TAG_CATALOG) | {"ref", "graphic"}
@@ -83,7 +83,7 @@ def _elem_text(element: _Element) -> str:
     these checks must use it, or invented spaces defeat the comparison. (deduplication.py's
     duplicate_test uses its own " "-joined rendering for the separate LRU dedup.)
     Not text_content(): callers pass lxml.etree elements, which lack that lxml.html method."""
-    return trim(tostring(element, method="text", encoding="unicode", with_tail=False))
+    return trim(text_of(element))
 
 
 def _wraps_inline(element: _Element) -> bool:
@@ -174,7 +174,7 @@ def update_elem_rendition(elem: _Element, new_elem: _Element) -> None:
 
 def is_text_element(elem: _Element | None) -> bool:
     "Find if the element contains text."
-    return elem is not None and text_chars_test(tostring(elem, method="text", encoding="unicode", with_tail=False)) is True
+    return elem is not None and text_chars_test(text_of(elem))
 
 
 def _copy_attrs(source: _Element, target: _Element) -> None:
@@ -725,13 +725,16 @@ def _has_enough_paragraph_text(tree: _Element, minimum: int) -> bool:
     return False
 
 
+def _is_sentence(text: str) -> bool:
+    return len(text) >= 50 and text[-1] in LEAD_END
+
+
 def _div_lead(element: _Element) -> _Element | None:
     "The sentence-like lead of a div holding blocks, as a paragraph (#21)."
     text = element.text.strip() if element.tag == "div" and element.text else ""
     if (
-        len(text) < 50
+        not _is_sentence(text)
         or "w3-code" in element.get("class", "")
-        or text[-1] not in LEAD_END
         or all(child.tag in INLINE_CARRIED for child in element)
     ):
         return None
@@ -781,7 +784,15 @@ def _merge_peers(frame: HtmlElement, tree: HtmlElement, threads: bool = False) -
             peers = [p for p in peers if twin(p)]
             if len(peers) < 2 or peers[0] is not frame or sum(size(p) for p in peers) < 0.2 * size(common):
                 return frame
-            members = peers
+            # the twins and the sentences between them
+            order = list(common.iter(str(frame.tag), "p"))
+            inside = set(peers)
+            members = [
+                e
+                for e in order[order.index(peers[0]) : order.index(peers[-1]) + 1]
+                if e in inside
+                or (e.tag == "p" and not any(a in inside for a in e.iterancestors()) and _is_sentence(trim(e.text_content())))
+            ]
         ancestor = common
     sizes = [size(p) for p in peers]
     total = sum(sizes)
@@ -873,7 +884,7 @@ def _region_leads(region: HtmlElement) -> list[HtmlElement]:
         for prev in node.itersiblings("p", preceding=True):
             text = trim(" ".join(prev.itertext()))
             links = sum(len(" ".join(ref.itertext())) for ref in prev.iter("ref"))
-            if len(text) >= 50 and 2 * links < len(text) and text[-1] in LEAD_END:
+            if _is_sentence(text) and 2 * links < len(text):
                 found.append(prev)
     return found[::-1]
 
@@ -977,7 +988,7 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
             delete_element(result_body[-1], keep_tail=False)
         # exit once there is real content, not just a lone image or div leads
         if sum(e.tag != "graphic" and e not in leads for e in result_body) > 1:
-            LOGGER.debug(trim(str(expr)))
+            LOGGER.debug("frame: %s %s", subtree.tag, subtree.attrib)
             if lead is not None:
                 result_body.insert(start, lead)
                 subtree.text = None
@@ -1119,7 +1130,7 @@ def extract_comments(tree: HtmlElement, options: Extractor) -> tuple[_Element, s
                 comments_body.append(processed)
         # control
         if len(comments_body) > 0:  # if it has children
-            LOGGER.debug(expr)
+            LOGGER.debug("comments: %s %s", subtree.tag, subtree.attrib)
             # remove corresponding subtree
             delete_element(subtree, keep_tail=False)
             break

@@ -35,8 +35,8 @@ import re
 from lxml.etree import SubElement, _Element, iterwalk
 from lxml.html import Element, HtmlElement
 
-from .settings import BASIC_CLEAN_TAGS, BASIC_CLEAN_XPATH
 from .utils import INVALID_XML_CHARS
+from .xpaths import BASIC_CLEAN_TAGS, BASIC_CLEAN_XPATH
 
 PARAGRAPH_TAGS = frozenset(
     {

@@ -38,13 +38,13 @@ _ALLOWED_ARGS: dict[str, type | tuple[type, ...]] = {
             "include_tables",
             "include_images",
             "include_formatting",
-            "include_links",
             "with_metadata",
             "only_with_metadata",
             "tei_validation",
         ),
         bool,
     ),
+    "include_links": (bool, str),
     "prune_xpath": (str, list),
 }
 
@@ -84,6 +84,8 @@ def _parse_request(environ: "WSGIEnvironment", max_size: int) -> tuple[dict[str,
             isinstance(value, list) and not all(isinstance(v, str) for v in value)
         ):
             return {}, f"invalid argument: {key}"
+    if isinstance(args.get("include_links"), str) and args["include_links"] != "reference":
+        return {}, 'include_links must be true, false or "reference"'
     if args.get("output_format", "txt") not in SUPPORTED_FMT_CLI:
         return {}, f"output_format must be one of: {', '.join(sorted(SUPPORTED_FMT_CLI))}"
     return payload, ""
