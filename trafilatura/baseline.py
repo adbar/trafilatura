@@ -14,7 +14,7 @@ from lxml.etree import Element, SubElement, _Element, strip_elements
 from lxml.html import HtmlElement, fragment_fromstring
 
 from .settings import BASIC_CLEAN_TAGS, BASIC_CLEAN_XPATH, DEDUPE_SCAN_CAP, MIN_DUPLICATE_LENGTH
-from .utils import HtmlInput, as_list, copy_clean_tree, load_html, remove_control_characters, trim
+from .utils import HtmlInput, as_list, copy_clean_tree, load_html, remove_control_characters, text_bound, text_of, trim
 from .xml import delete_element
 
 # detection (not removal, unlike HTML_STRIP_TAGS): must not fire on comparison-operator prose
@@ -305,10 +305,17 @@ def html2txt(content: HtmlInput, clean: bool = True) -> str:
     return _spaced_text(basic_cleaning(body) if clean else body)
 
 
-def page_text(tree: HtmlElement) -> str:
-    "html2txt() for a tree cleaned by load_html() or copy_clean_tree(), left untouched."
+def page_text(tree: HtmlElement, minimum: float = 0) -> str:
+    "html2txt() for a cleaned tree, left untouched. Empty if the text cannot exceed the minimum length."
     body = tree.find(".//body")
-    return _spaced_text(basic_cleaning(copy(tree if body is None else body)))
+    body = tree if body is None else body
+    if minimum:
+        dropped = (e for e in body.iter(*BASIC_CLEAN_TAGS) if next(e.iterancestors(*BASIC_CLEAN_TAGS), None) is None)
+        bound = text_bound(body) - sum(len(" ".join(text_of(elem).split())) for elem in dropped)
+        # the spacing adds two characters per block at most
+        if bound <= minimum and bound + 2 * sum(1 for _ in body.iter(*_BLOCK_ELEMS)) <= minimum:
+            return ""
+    return _spaced_text(basic_cleaning(copy(body)))
 
 
 def block_text(element: HtmlElement) -> str:

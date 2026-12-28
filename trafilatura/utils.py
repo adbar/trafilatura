@@ -56,7 +56,7 @@ except ImportError:
 
 from charset_normalizer import from_bytes
 from courlan import fix_relative_urls
-from lxml.etree import Comment, ElementDefaultClassLookup, ProcessingInstruction, _Element, strip_tags
+from lxml.etree import Comment, ElementDefaultClassLookup, ProcessingInstruction, XPath, _Element, strip_tags, tostring
 from lxml.html import HtmlComment, HtmlElement, HtmlEntity, HTMLParser, HtmlProcessingInstruction, fromstring
 
 # response types
@@ -155,7 +155,7 @@ def get_html_parser() -> HTMLParser:
 URL_BLACKLIST_REGEX = re.compile(r"^https?://|/+$")
 
 # Regex to check image file extensions
-IMAGE_EXTENSION = re.compile(r"\S\.(avif|bmp|gif|hei[cf]|jpe?g|png|webp)(\b|$)", re.IGNORECASE)
+IMAGE_EXTENSION = re.compile(r"\.(?<=\S\.)(?i:avif|bmp|gif|hei[cf]|jpe?g|png|webp)\b")
 
 # "ab" is a heading in TEI output
 FORMATTING_PROTECTED = {"ab", "cell", "head", "hi", "item", "p", "quote", "ref", "td"}
@@ -329,9 +329,9 @@ def is_dubious_html(beginning: str) -> bool:
     return "html" not in beginning
 
 
-def repair_faulty_html(htmlstring: str, beginning: str) -> str:
-    "Repair faulty HTML strings to make then palatable for libxml2."
-    data = htmlstring.encode("utf8", "surrogatepass")
+def repair_faulty_html(htmlstring: str, beginning: str, data: bytes | None = None) -> str:
+    "Repair faulty HTML strings for libxml2, `data` is the same string in UTF-8."
+    data = data or htmlstring.encode("utf8", "surrogatepass")
     if len(data.translate(None, _INVALID_XML_BYTES)) != len(data) or any(c in htmlstring for c in _INVALID_XML_NONASCII):
         htmlstring = INVALID_XML_CHARS.sub("", htmlstring)
         data = htmlstring.encode("utf8", "surrogatepass")
@@ -349,10 +349,11 @@ def repair_faulty_html(htmlstring: str, beginning: str) -> str:
     return htmlstring
 
 
-def fromstring_bytes(htmlobject: str) -> HtmlElement | None:
+def fromstring_bytes(htmlobject: str | bytes) -> HtmlElement | None:
     "Try to pass bytes to LXML parser."
     try:
-        return fromstring(htmlobject.encode("utf8", "surrogatepass"), parser=get_html_parser())
+        data = htmlobject.encode("utf8", "surrogatepass") if isinstance(htmlobject, str) else htmlobject
+        return fromstring(data, parser=get_html_parser())
     except Exception as err:
         LOGGER.error("lxml parser bytestring %s", err)
     return None
@@ -459,13 +460,20 @@ def load_html(htmlobject: HtmlInput, max_size: int | None = None) -> HtmlElement
         raise TypeError("incompatible input type", type(htmlobject))
     # start processing
     # try to guess encoding and decode file: if None then keep original
-    htmlobject = decode_file(htmlobject, max_size)
+    data = None
+    if isinstance(htmlobject, bytes):
+        data = handle_compressed_file(htmlobject, max_size)
+        try:
+            htmlobject = data.decode("utf-8")
+        except UnicodeDecodeError:
+            htmlobject, data = decode_file(htmlobject, max_size), None
     # sanity checks
     beginning = htmlobject[:50].lower()
     check_flag = is_dubious_html(beginning)
     # repair first
-    htmlobject = repair_faulty_html(htmlobject, beginning)
-    tree = fromstring_bytes(htmlobject)
+    repaired = repair_faulty_html(htmlobject, beginning, data)
+    # UTF-8 input without repairs is parsed as it is
+    tree = fromstring_bytes(data if data and repaired == htmlobject else repaired)
     # rejection test: is it (well-formed) HTML at all?
     # log parsing errors
     if tree is not None and check_flag is True and len(tree) < 2:
@@ -632,6 +640,26 @@ def trim(string: str) -> str:
         return " ".join(string.split())
     except (AttributeError, TypeError):
         return ""
+
+
+def text_of(elem: _Element) -> str:
+    "Same as text_content() and faster on small elements."
+    return tostring(elem, method="text", encoding="unicode", with_tail=False)
+
+
+NORMALIZED_LENGTH = XPath("string-length(normalize-space())")
+
+
+def text_bound(tree: HtmlElement, skipped: tuple[str, ...] = (), growth: int = 0, limit: float = float("inf")) -> int:
+    """Upper bound of the trimmed text length without the skipped tags, plus `growth` for each &, < and >,
+    not counted if the length is over the limit anyway."""
+    # not *skipped: iter() without arguments yields all elements
+    texts = [elem.text for elem in tree.iter(skipped) if elem.text]
+    length = int(NORMALIZED_LENGTH(tree)) - sum(len(" ".join(text.split())) for text in texts)
+    if growth and length <= limit:
+        length += growth * sum(map(tostring(tree, method="text", encoding="utf-8").count, (b"&", b"<", b">")))
+        length -= growth * sum(text.count(char) for text in texts for char in "&<>")
+    return length
 
 
 def as_list(value: Any) -> list[Any]:

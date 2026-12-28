@@ -17,6 +17,7 @@ from .htmlprocessing import convert_tags, prune_unwanted_nodes, tree_cleaning
 from .justext_lite import HEADINGS, extract_paragraphs, tidy_spacing
 from .main_extractor import handle_image
 from .readability_lxml import Document as ReadabilityDocument  # fork
+from .readability_lxml import summary_fits
 from .settings import Extractor
 from .utils import fromstring_bytes, trim
 from .xml import TEI_VALID_TAGS, delete_element
@@ -31,12 +32,12 @@ UNCLEAN_TAGS = "aside audio button fencedframe fieldset figure footer iframe inp
 JUSTEXT_OVERRIDE_RATIO = 3
 
 
-def try_readability(htmlinput: HtmlElement) -> HtmlElement:
-    """Safety net: try with the generic algorithm readability"""
+def try_readability(htmlinput: HtmlElement, limit: float = 0) -> HtmlElement:
+    "Safety net: try readability, a text up to the limit is of no use."
     try:
         doc = ReadabilityDocument(htmlinput, min_text_length=25)
         # force conversion to utf-8 (see #319)
-        summary = fromstring_bytes(doc.summary())
+        summary = fromstring_bytes(doc.summary(limit))
         return summary if summary is not None else HtmlElement()
     except Exception as err:
         LOGGER.warning("readability_lxml failed: %s", err)
@@ -48,33 +49,18 @@ def _is_deficient(body: _Element) -> bool:
     return not body.xpath("boolean(.//p//text())") or len(body.findall(".//table")) > len(body.findall(".//p"))
 
 
-def _prefer_readability(
-    body: _Element,
-    algo_text: str,
-    len_text: int,
-    len_algo: int,
-    options: Extractor,
-) -> bool:
+def _readability_minimum(body: _Element, len_text: int, options: Extractor) -> float:
+    "Length the readability output has to exceed: much longer, or to replace a deficient extraction long enough and at least half as long."
+    minimum = (1.5 if options.focus == "recall" else 2) * len_text
+    if _is_deficient(body):
+        minimum = max(min(minimum, 2 * options.min_extracted_size), (len_text - 1) / 2)
+    return minimum
+
+
+def _prefer_readability(algo_text: str, len_text: int, len_algo: int, limit: float) -> bool:
     """Decide whether the readability output should replace the own extraction."""
-    # readability empty, or same length as the own extraction (assumed same content)
-    if len_algo in (0, len_text):
-        return False
-    # own extraction much longer
-    if len_text > 2 * len_algo:
-        return False
-    # readability much longer, unless it grabbed raw JSON (#632)
-    if len_algo > (1.5 if options.focus == "recall" else 2) * len_text and not algo_text.startswith("{"):
-        return True
-    # own extraction structurally deficient: no paragraph text or table-dominated
-    return len_algo > options.min_extracted_size * 2 and _is_deficient(body)
-
-
-def _readability_bound(tree: HtmlElement) -> int:
-    "Upper bound of the readability text length: the page without scripts, markup read as text may grow by entities."
-    text = tree.text_content()
-    raw = "".join(elem.text or "" for elem in tree.iter("script", "style", "iframe"))
-    growth = sum(text.count(c) - raw.count(c) for c in "&<>")
-    return len(" ".join(text.split())) - len("".join(raw.split())) + 4 * growth
+    # not if the length is the same (assumed same content) or for raw JSON (#632)
+    return len_algo != len_text and not algo_text.startswith("{") and len_algo > limit
 
 
 def compare_extraction(
@@ -90,20 +76,19 @@ def compare_extraction(
     if options.focus == "recall" and len_text > options.min_extracted_size * 10:
         return body, text
 
-    # try with readability, unless it cannot win: at most twice as long and no reason to replace a sound extraction
-    bound = _readability_bound(tree) if len_text and options.focus != "recall" else None
-    if bound is not None and bound <= 2 * len_text and (bound <= 2 * options.min_extracted_size or not _is_deficient(body)):
+    limit = _readability_minimum(body, len_text, options)
+    if limit and summary_fits(tree, limit):
         temppost_algo = HtmlElement()
     else:
         raw_tree = copy(tree)
         if options.focus == "precision":
             raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
-        temppost_algo = try_readability(raw_tree)
+        temppost_algo = try_readability(raw_tree, limit)
     algo_text = trim(tostring(temppost_algo, method="text", encoding="unicode"))
     len_algo = len(algo_text)
     LOGGER.debug("extracted length: %s (algorithm) %s (extraction)", len_algo, len_text)
 
-    use_readability = _prefer_readability(body, algo_text, len_text, len_algo, options)
+    use_readability = _prefer_readability(algo_text, len_text, len_algo, limit)
     if use_readability:
         body, text, len_text = temppost_algo, algo_text, len_algo
     LOGGER.debug("using %s extraction: %s", "generic" if use_readability else "custom", options.source)

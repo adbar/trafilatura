@@ -73,7 +73,12 @@ SPACES = re.compile(r"[^\S\n]+")
 
 
 def _normalize(text: str) -> str:
-    return SPACES.sub(" ", NEWLINES.sub("\n", text))
+    if "\n" in text or "\r" in text:
+        return SPACES.sub(" ", NEWLINES.sub("\n", text))
+    core = " ".join(text.split())
+    if not core:
+        return " " if text else ""
+    return f"{' ' if text[0].isspace() else ''}{core}{' ' if text[-1].isspace() else ''}"
 
 
 def _classify(text: str, link_chars: int, in_select: bool) -> str:
@@ -161,16 +166,21 @@ def _build(text: str, kind: str, nodes: list[str | _Element | None]) -> HtmlElem
         block.text = INVALID_XML_CHARS.sub("", text)
         return block
     stack = [block]
-    for node in nodes:
+    run: list[str] = []
+    # adjacent texts are written at once, the last None closes the block
+    for node in (*nodes, None):
+        if isinstance(node, str):
+            run.append(node)
+            continue
+        if run:
+            joined = INVALID_XML_CHARS.sub("", "".join(run))
+            if len(stack[-1]):
+                stack[-1][-1].tail = joined
+            else:
+                stack[-1].text = joined
+            run.clear()
         if node is None:
             stack.pop()
-        elif isinstance(node, str):
-            node = INVALID_XML_CHARS.sub("", node)
-            cur = stack[-1]
-            if len(cur):
-                cur[-1].tail = (cur[-1].tail or "") + node
-            else:
-                cur.text = (cur.text or "") + node
         else:
             tag = str(node.tag).rpartition("}")[2]
             keep = INLINE_ATTRIBUTES.get(tag, ())
@@ -227,10 +237,10 @@ def extract_paragraphs(root: _Element) -> list[tuple[str, str, int, HtmlElement]
         nonlocal link_chars, opened
         if nodes:
             text = "".join(node for node in nodes if isinstance(node, str))
-            kind = _kind(stack)
-            # code keeps its indentation
-            text = text.lstrip("\r\n").rstrip() if kind == "code" else _normalize(text.strip())
-            if text:
+            if text.strip():
+                kind = _kind(stack)
+                # code keeps its indentation
+                text = text.lstrip("\r\n").rstrip() if kind == "code" else _normalize(text.strip())
                 blocks.append((text, kind, lists[0] if lists else 0, [*opened, *nodes]))
                 classes.append(_classify(text, link_chars, "select" in stack))
             nodes.clear()

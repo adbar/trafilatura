@@ -25,8 +25,9 @@ from typing import Any
 from lxml.etree import iterwalk, tostring
 from lxml.html import HtmlElement, fragment_fromstring
 
-from .settings import COOKIE_CONSENT_RE
-from .utils import load_html, lru_cache, trim
+from .settings import CONSENT_TOKENS, COOKIE_CONSENT_RE
+from .utils import load_html, lru_cache, text_bound, trim
+from .xpaths import _alt
 
 LOGGER = logging.getLogger(__name__)
 
@@ -44,18 +45,21 @@ TAG_SCORES = {
 REGEXES = {
     # matched against lowercased attributes
     "unlikelyCandidatesRe": re.compile(
-        r"combx|comment|community|disqus|extra|foot|header|menu|remark|rss|shoutbox|sidebar|sponsor|ad-break|agegate|pagination|pager|popup|tweet|twitter"
+        _alt(
+            [
+                *"combx comment community disqus extra foot header menu remark rss shoutbox sidebar sponsor ad-break agegate pagination pager popup tweet twitter".split(),
+                *CONSENT_TOKENS,
+            ]
+        )
     ),
     # cookie banners go in any case (#1228)
     "consentRe": re.compile(COOKIE_CONSENT_RE),
     "okMaybeItsACandidateRe": re.compile(r"and|article|body|column|content|main|shadow"),
-    "positiveRe": re.compile(
-        r"article|body|content|entry|hentry|main|page|pagination|post|text|blog|story",
-        re.IGNORECASE,
-    ),
+    "positiveRe": re.compile(_alt("article body content entry hentry main page pagination post text blog story".split())),
     "negativeRe": re.compile(
-        r"button|combx|comment|com-|contact|figure|foot|footer|footnote|form|input|masthead|media|meta|outbrain|promo|related|scroll|shoutbox|sidebar|sponsor|shopping|tags|tool|widget",
-        re.IGNORECASE,
+        _alt(
+            "button combx comment com- contact figure foot footer footnote form input masthead media meta outbrain promo related scroll shoutbox sidebar sponsor shopping tags tool widget".split()
+        )
     ),
 }
 
@@ -63,6 +67,13 @@ REGEXES = {
 DIV_TO_P_PREFIXES = ("address", "article", "aside", "audio", "blockquote", "dl", "div", "img", "ol", "p", "table", "ul")
 
 FRAME_TAGS = {"body", "html"}
+
+DROPPED_TAGS = ("script", "style", "fencedframe", "iframe", "embed")
+
+
+def summary_fits(tree: HtmlElement, limit: float) -> bool:
+    "Whether the summary text cannot be longer than the limit, markup read as text may grow by entities."
+    return text_bound(tree, DROPPED_TAGS, growth=4, limit=limit) <= limit
 
 
 def text_length(elem: HtmlElement) -> int:
@@ -73,6 +84,7 @@ def text_length(elem: HtmlElement) -> int:
 @lru_cache(maxsize=4096)
 def _attribute_weight(attribute: str) -> int:
     "Score a class or id value, cached since pages repeat the same values."
+    attribute = attribute.lower()
     return (-25 if REGEXES["negativeRe"].search(attribute) else 0) + (25 if REGEXES["positiveRe"].search(attribute) else 0)
 
 
@@ -96,22 +108,25 @@ class Document:
         self.doc = doc
         self.min_text_length = min_text_length
 
-    def summary(self) -> str:
+    def summary(self, limit: float = 0) -> str:
         """
         Given a HTML file, extracts the text of the article.
+        Gives up early if the text cannot be longer than the limit.
 
         Warning: It mutates internal DOM representation of the HTML document,
         so it is better to call other API methods before this one.
         """
-        for elem in list(self.doc.iter("script", "style", "fencedframe", "iframe", "embed")):
+        for elem in list(self.doc.iter(DROPPED_TAGS)):
             elem.drop_tree()
 
         # no retry: it would rerun on the same mutated tree
         self.remove_unlikely_candidates()
+        if limit and summary_fits(self.doc, limit):
+            return "<div/>"
         self.transform_misused_divs_into_paragraphs()
         scores = self.score_paragraphs()
         if scores:
-            article = self.get_article(scores, max(scores, key=scores.__getitem__))
+            article = self.get_article(scores, self.scale_scores(scores))
         else:
             LOGGER.debug("No candidate found, returning raw html")
             body = self.doc.find("body")
@@ -128,7 +143,7 @@ class Document:
         parent = best.getparent()
         siblings = list(parent) if parent is not None else [best]
         for sibling in siblings:
-            append = sibling is best or scores.get(sibling, 0) >= threshold
+            append = sibling is best or (scores.get(sibling, 0) >= threshold)
             if not append and sibling.tag == "p":
                 link_density = self.get_link_density(sibling)
                 text = sibling.text or ""
@@ -156,17 +171,20 @@ class Document:
             if elem_text_len < self.min_text_length:
                 continue
 
-            score = 1 + len(elem_text.split(",")) + min((elem_text_len / 100), 3)
+            score = 2 + elem_text.count(",") + min((elem_text_len / 100), 3)
             for node, share in ((parent_node, score), (parent_node.getparent(), score / 2)):
                 if node is not None:
                     if node not in scores:
                         scores[node] = self.class_weight(node) + TAG_SCORES.get(str(node.tag).lower(), 0)
                     scores[node] += share
 
-        # Scale the final candidates score based on link density. Good content
-        # should have a relatively small link density (5% or less) and be
-        # mostly unaffected by this operation.
-        return {elem: score * (1 - self.get_link_density(elem)) for elem, score in scores.items()}
+        return scores
+
+    def scale_scores(self, scores: dict[HtmlElement, float]) -> HtmlElement:
+        "Scale the scores by link density and return the best candidate."
+        for elem in scores:
+            scores[elem] *= 1 - self.get_link_density(elem)
+        return max(scores, key=scores.__getitem__)
 
     def class_weight(self, elem: HtmlElement) -> float:
         return sum(_attribute_weight(attribute) for attribute in filter(None, (elem.get("class"), elem.get("id"))))
@@ -180,8 +198,8 @@ class Document:
             if attrs not in verdicts:
                 low = attrs.lower()
                 verdicts[attrs] = bool(
-                    REGEXES["consentRe"].search(low)
-                    or (REGEXES["unlikelyCandidatesRe"].search(low) and not REGEXES["okMaybeItsACandidateRe"].search(low))
+                    REGEXES["unlikelyCandidatesRe"].search(low)
+                    and (REGEXES["consentRe"].search(low) or not REGEXES["okMaybeItsACandidateRe"].search(low))
                 )
             if verdicts[attrs] and elem.tag not in FRAME_TAGS and elem is not self.doc:
                 unlikely.append(elem)

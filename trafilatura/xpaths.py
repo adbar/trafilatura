@@ -5,7 +5,7 @@ and to extract metadata.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from functools import lru_cache
 from typing import Any
 
@@ -15,11 +15,23 @@ from lxml.html import HtmlElement
 REGEXP_NS = "http://exslt.org/regular-expressions"
 
 
-def _alt(tokens: tuple[str, ...]) -> str:
-    "Join concept tokens into a regex alternation; reject an empty group (would match every element)."
+# zero-width test, first character and rest of a token, "|" only within a group
+_TOKEN = re.compile(r"(\^|\\b|\(\?<![^)]*\))?([\w -])(?![?*+{])((?:[^|()]|\([^()]*\))*)")
+
+
+def _alt(tokens: Sequence[str]) -> str:
+    """Join tokens into a regex with one branch per first character, which re searches several times faster.
+    A test before the first character moves behind it: ^ab -> a(?<=^a)b."""
     if not tokens:  # not an assert: must hold under python -O
         raise ValueError("empty token group would make re:test(...) match everything")
-    return "|".join(tokens)
+    branches: dict[str, list[str]] = {}
+    for token in tokens:
+        parts = _TOKEN.fullmatch(token)
+        if parts is None:
+            raise ValueError(f"token without a plain first character or with a bare |: {token}")
+        test, char, rest = parts.groups()
+        branches.setdefault(char, []).append((f"(?<={test}{char})" if test else "") + rest)
+    return "|".join(char + (f"(?:{'|'.join(rest)})" if len(rest) > 1 else rest[0]) for char, rest in branches.items())
 
 
 def _xpath(expression: str) -> XPath:
@@ -40,14 +52,16 @@ def matcher(
     lower: bool = False,
     also: Callable[[HtmlElement], Any] | None = None,
     unless: Callable[[HtmlElement], Any] | None = None,
-) -> Callable[[Any], list[HtmlElement]]:
-    """Find descendants by id or class. Several times faster than re:test() in an XPath, which is
-    a Python callback for each element. Class values repeat within a page and are tested once."""
+) -> Callable[..., list[HtmlElement]]:
+    """Find descendants by id or class, up to `limit` or only those in `among`. Faster than re:test() in an XPath,
+    class values repeat within a page and are tested once."""
     in_id, in_class = re.compile(id_regex).search, re.compile(class_regex).search
 
-    def find(tree: HtmlElement) -> list[HtmlElement]:
+    def find(tree: HtmlElement, limit: int | None = None, among: list[HtmlElement] | None = None) -> list[HtmlElement]:
         found, verdicts = [], {"": False}
-        for elem in tree.iterdescendants(*tags):
+        for elem in tree.iterdescendants(*tags) if among is None else among:
+            if among is not None and (elem.tag not in tags or tree not in elem.iterancestors()):
+                continue
             elem_id, elem_class = elem.get("id", ""), elem.get("class", "")
             if elem_class not in verdicts:
                 verdicts[elem_class] = bool(in_class(elem_class.lower() if lower else elem_class))
@@ -57,6 +71,8 @@ def matcher(
                 or (also is not None and also(elem))
             ) and not (unless is not None and unless(elem)):
                 found.append(elem)
+                if len(found) == limit:
+                    break
         return found
 
     return find
@@ -67,7 +83,9 @@ def matcher(
 # Content-area token vocabulary for BODY_XPATH, grouped per stage, composed via _alt() into the
 # re:test(...) alternations below.
 _ARTICLE_CONTENT_ID_TOKENS = (
-    "(?:entry|article|art)-content",
+    "entry-content",
+    "article-content",
+    "art-content",
     "article__content",
     "article(?:-|__)?body",
     "articleBody",
@@ -81,7 +99,11 @@ _ARTICLE_CONTENT_CLASS_TOKENS = (
     "postContent",
     "article-?text",
     "articleText",
-    "(?:entry|page|text|article|art)-content",
+    "entry-content",
+    "page-content",
+    "text-content",
+    "article-content",
+    "art-content",
     "article__content",
     "article(?:-|__)?body",
     "articleBody",
@@ -91,33 +113,37 @@ _ARTICLE_CONTENT_CLASS_TOKENS = (
 )
 _STORY_ID_TOKENS = ("^primary", "story-body")
 _STORY_CLASS_TOKENS = (
-    "(?i:fulltext)",
+    "f(?i:ulltext)",
+    "F(?i:ulltext)",
     "^article ",
     "story-?content",
-    "(?:theme|blog|section|single)-content",
+    "theme-content",
+    "blog-content",
+    "section-content",
+    "single-content",
     "single-post",
     "main-column",
     "wpb_text_column",
     "story-body",
     "field-body",
 )
-_MAIN_CONTENT_ID_TOKENS = ("content-main", "content-body", "contentBody", "[Mm]ain-[Cc]ontent")
-_MAIN_CONTENT_CLASS_TOKENS = ("content[-_]main", "content(?:-|__)body", "[Mm]ain-[Cc]ontent")
+_MAIN_CONTENT_ID_TOKENS = ("content-main", "content-body", "contentBody", "main-[Cc]ontent", "Main-[Cc]ontent")
+_MAIN_CONTENT_CLASS_TOKENS = ("content[-_]main", "content(?:-|__)body", "main-[Cc]ontent", "Main-[Cc]ontent")
 
 _FRAME_TAGS = ("article", "div", "main", "section")
-BODY_XPATH: list[Callable[[HtmlElement], Any]] = [
+BODY_XPATH: list[Callable[..., Any]] = [
     matcher(
         _FRAME_TAGS,
         _alt((r"^articleContent\Z", *_ARTICLE_CONTENT_ID_TOKENS)),
-        _alt((r"^(?:post|entry)\Z", *_ARTICLE_CONTENT_CLASS_TOKENS)),
+        _alt((r"^post\Z", r"^entry\Z", *_ARTICLE_CONTENT_CLASS_TOKENS)),
         also=lambda elem: elem.get("itemprop") == "articleBody",
     ),
     # (…)[1] = first occurrence
     _xpath("(.//article)[1]"),
     matcher(
         _FRAME_TAGS,
-        _alt((r"^(?:article|story)\Z", *_STORY_ID_TOKENS)),
-        _alt((r"^(?:text|story)\Z", *_STORY_CLASS_TOKENS)),
+        _alt((r"^article\Z", r"^story\Z", *_STORY_ID_TOKENS)),
+        _alt((r"^text\Z", r"^story\Z", *_STORY_CLASS_TOKENS)),
         also=lambda elem: elem.get("role") == "article",
     ),
     matcher(
@@ -134,7 +160,7 @@ _COMMENT_TAGS = ("div", "list", "section")
 _COMMENT_LIST_RE = re.compile("comment-?list")
 _COMMENT_START_RE = re.compile("^comment[s-]")
 # any of the tokens below: most pages have none
-COMMENTS_HINT = matcher(_COMMENT_TAGS, "comment|^(?:comol|disqus_thread|dsq-comments)", "omment")
+COMMENTS_HINT = matcher(_COMMENT_TAGS, "comment|^(?:comol|disqus_thread)", "omment")
 COMMENTS_XPATH = [
     matcher(
         _COMMENT_TAGS,
@@ -151,7 +177,7 @@ COMMENTS_XPATH = [
 ]
 
 _COMMENTS_ID = "[Cc]omment(?!ary)|comol|disqus_thread|dsq-comments"
-_COMMENTS_CLASS = "^[Cc]omment(?!ary)|(?:article|post)-comments"
+_COMMENTS_CLASS = _alt(("^comment(?!ary)", "^Comment(?!ary)", "article-comments", "post-comments"))
 REMOVE_COMMENTS_XPATH = [matcher((*_COMMENT_TAGS, "details"), f"^(?:{_COMMENTS_ID})", _COMMENTS_CLASS)]
 # plus ol/ul comment lists
 REMOVE_COMMENTS_AND_LISTS_XPATH = [
@@ -198,42 +224,49 @@ _DISCARD_BOTH_TOKENS = (
     # share, newsletter, tags
     *("^shar", "social", "newsletter", "syndication", "tags"),
     # interface, author
-    *("sidebar", "banner", "bread-?crumb", "button", "[Ff]ooter", "author"),
+    *("sidebar", "banner", "bread-?crumb", "button", "footer", "Footer", "author"),
 )
-_DISCARD_ID_TOKENS = ("[Ss]hare", "[Nn]av", "menu", "related", "premium", "^ad-")
+_DISCARD_ID_TOKENS = ("share", "Share", "nav", "Nav", "menu", "related", "premium", "^ad-")
 _DISCARD_CLASS_TOKENS = (
     # navigation
-    *("^(?:nav|post-nav|ZendeskForm)", "subnav", "avigation", "navbox", "menu", "bar"),
+    *("^nav", "^post-nav", "^ZendeskForm", "subnav", "avigation", "navbox", "menu", "bar"),
     # ads, "adv" alone: "advert-placement" wrappers hold the story between their slots
     *(
         " ad ",
         "-ad-",
-        "(?:^| )ad-",
-        "(?:^| )adv(?:$| )",
+        "^ad-",
+        " ad-",
+        "^adv(?:$| )",
+        " adv(?:$| )",
         "outbrain",
         "taboola",
         "criteo",
         "widget",
     ),
-    r"(?:^|\s)(?:js-)?(?:ad-?block|adchecker)(?:-notice|-screen)?(?:\s|$)",
+    r"(?<!\S)js-ad(?:-?block|checker)(?:-notice|-screen)?(?:\s|$)",
+    r"(?<!\S)ad(?:-?block|checker)(?:-notice|-screen)?(?:\s|$)",
     # share, embeds and players, but not Webflow's "w-embed" blocks: custom HTML such as article tables
-    *("share-", "sociable", r"(?<!\bw-)embed", "udio-?[Pp]layer", "video-js", "[Nn]ow[-_][Pp]laying", "NowPlaying"),
+    *("share-", "sociable", r"(?<!\bw-)embed", "udio-?[Pp]layer", "video-js"),
+    *("now[-_][Pp]laying", "Now[-_][Pp]laying", "NowPlaying"),
     # consent, "cookie" not on ids: section anchors on pages about cookies
     *("cookie", "consent", "modal-content", "permission"),
     # related content
     *("elated", "next-", "-stories", "most-popular", "more-on"),
     # metadata
-    *("[Bb]yline", "tag-list", "meta", "rating", "attachment", "timestamp", "user-info", "user-profile"),
+    *("byline", "Byline", "tag-list", "meta", "rating", "attachment", "timestamp", "user-info", "user-profile"),
     # interface
     *("slide", "viewport", "overlay", "options", "obfuscated"),
-    r"(?:^|\s)(?:siu-)?preferred-source(?:\s|$)",
+    r"(?<!\S)preferred-source(?:\s|$)",
+    r"(?<!\S)siu-preferred-source(?:\s|$)",
     # single sites
-    *("mol-factbox", r"\byin", "zlylin", "nfoline", "[_-]dayin"),
+    *("mol-factbox", r"\byin", "zlylin", "nfoline", "_dayin", "-dayin"),
 )
 _DISCARD_ID_RE = re.compile(_alt(_DISCARD_BOTH_TOKENS + _DISCARD_ID_TOKENS))
 _DISCARD_CLASS_RE = re.compile(_alt(_DISCARD_BOTH_TOKENS + _DISCARD_CLASS_TOKENS))
-_HIDDEN_CLASS_RE = re.compile("^reply-|^hide-|nocomments|-reply-|message|akismet|-hide-| hidden| hide|noprint")
-_HIDDEN_STYLE_RE = re.compile(r"display: ?none|visibility:\s*hidden")
+_HIDDEN_CLASS_RE = re.compile(
+    _alt(("^reply-", "^hide-", "nocomments", "-reply-", "message", "akismet", "-hide-", " hidden", " hide", "noprint"))
+)
+_HIDDEN_STYLE_RE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.IGNORECASE)
 _HIDDEN_ID_RE = re.compile("^reply-|reader-comments|akismet|hidden")
 # class values repeat within a page
 _discard_class = lru_cache(maxsize=4096)(_DISCARD_CLASS_RE.search)
@@ -248,19 +281,21 @@ def _discard(tree: HtmlElement) -> list[HtmlElement]:
     "Navigation, ads, share bars, footers and the like, hidden elements and comment leftovers."
     found = []
     for elem in tree.iterdescendants("*"):
-        elem_id, elem_class = elem.get("id", ""), elem.get("class", "")
+        if not elem.keys():
+            continue
+        elem_id, elem_class = elem.get("id"), elem.get("class")
         if (
-            _hidden_class(elem_class)
+            (elem_class and _hidden_class(elem_class))
             or elem.get("aria-hidden") == "true"
             # not overflow:hidden, a layout property
-            or _HIDDEN_STYLE_RE.search(elem.get("style", ""))
+            or ((style := elem.get("style")) and _HIDDEN_STYLE_RE.search(style))
             or (elem_id and _HIDDEN_ID_RE.search(elem_id))
             or (
                 elem.tag in _DISCARD_TAGS
                 and (
-                    _discard_class(elem_class)
+                    (elem_class and _discard_class(elem_class))
                     or (elem_id and _DISCARD_ID_RE.search(elem_id))
-                    or "nav" in elem.get("role", "").replace("N", "n")
+                    or ((role := elem.get("role")) and "nav" in role.replace("N", "n"))
                 )
             )
         ):
@@ -271,10 +306,11 @@ def _discard(tree: HtmlElement) -> list[HtmlElement]:
 OVERALL_DISCARD_XPATH: list[Callable[[HtmlElement], list[HtmlElement]]] = [_discard]
 
 # the following conditions focus on extraction precision
-TEASER_DISCARD_XPATH = [matcher(_DISCARD_TAGS, "[Tt]easer", "[Tt]easer")]
+_TEASER, _CAPTION = "teaser|Teaser", "caption"
+TEASER_DISCARD_XPATH = [matcher(_DISCARD_TAGS, _TEASER, _TEASER)]
 
 
-_BOTTOM_LINK_RE = re.compile(r"(?:^|\s)(?:bottom|link(?:\s|$))|bottom(?:\s|$)")
+_BOTTOM_LINK_RE = re.compile(_alt((r"(?<!\S)bottom", r"(?<!\S)link(?:\s|$)", r"bottom(?:\s|$)")))
 PRECISION_DISCARD_XPATH: list[Callable[[HtmlElement], Any]] = [
     _xpath(""".//header"""),
     # 'link' matched as a whole class token, not a substring (that dropped permalink/headline-link/
@@ -286,7 +322,9 @@ PRECISION_DISCARD_XPATH: list[Callable[[HtmlElement], Any]] = [
 ]
 
 
-DISCARD_IMAGE_ELEMENTS = [matcher(_DISCARD_TAGS, "caption", "caption")]
+DISCARD_IMAGE_ELEMENTS = [matcher(_DISCARD_TAGS, _CAPTION, _CAPTION)]
+# both in one walk
+CAPTION_TEASER_DISCARD_XPATH = [matcher(_DISCARD_TAGS, f"{_CAPTION}|{_TEASER}", f"{_CAPTION}|{_TEASER}")]
 
 
 _REPLY_RE = re.compile("^reply-|akismet")
@@ -296,7 +334,7 @@ COMMENTS_DISCARD_XPATH = [
         class_regex="comments-title|nocomments|-reply-|message|signin",
         also=lambda elem: (
             elem.tag in ("cite", "quote")
-            or "display:none" in elem.get("style", "")
+            or _HIDDEN_STYLE_RE.search(elem.get("style", ""))
             or (elem.tag in ("div", "section") and elem.get("id", "").startswith("respond"))
             or _REPLY_RE.search(_first_attr(elem, "id", "class"))
         ),

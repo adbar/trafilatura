@@ -956,6 +956,20 @@ def xmltotxt(xmloutput: _Element | None, include_formatting: bool, references: d
     returnlist: list[str] = []
 
     # Decode double-encoded prose before Markdown escaping, preserving URL attributes and the caller's tree.
+    plain = not include_formatting and next(xmloutput.iter("graphic"), None) is None
+    if not plain or "&" in tostring(xmloutput, method="text", encoding="unicode"):
+        xmloutput = _unescape_tree(xmloutput)
+    if include_formatting:
+        _escape_and_convert_math_tree(xmloutput)
+        _collapse_emphasis(xmloutput)
+        _merge_adjacent_hi(xmloutput)
+        _strip_block_whitespace(xmloutput)
+    process_element(xmloutput, returnlist, include_formatting, references=references)
+
+    return sanitize("".join(returnlist), True) or ""
+
+
+def _unescape_tree(xmloutput: _Element) -> _Element:
     xmloutput = deepcopy(xmloutput)
     for element in xmloutput.iter():
         if element.text:
@@ -966,15 +980,7 @@ def xmltotxt(xmloutput: _Element | None, include_formatting: bool, references: d
             for attribute in ("title", "alt"):
                 if value := element.get(attribute):
                     element.set(attribute, _unescape_text(value))
-
-    if include_formatting:
-        _escape_and_convert_math_tree(xmloutput)
-        _collapse_emphasis(xmloutput)
-        _merge_adjacent_hi(xmloutput)
-        _strip_block_whitespace(xmloutput)
-    process_element(xmloutput, returnlist, include_formatting, references=references)
-
-    return sanitize("".join(returnlist), True) or ""
+    return xmloutput
 
 
 def format_references(references: dict[str, int]) -> str:
