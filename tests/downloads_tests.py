@@ -1190,6 +1190,7 @@ def test_decode():
     """Test how responses are being decoded."""
     html_string = "<html><head/><body><div>ABC</div></body></html>"
     assert decode_file(b" ") is not None
+    assert decode_file(html_string) == html_string
 
     compressed_strings = [
         gzip.compress(html_string.encode("utf-8")),

@@ -4686,8 +4686,8 @@ _PROSE = "Some words, " * 74 + "and the end."
         (False, "p", 300, "{" + _PROSE[1:], False),
         (True, "p", 300, "{" + _PROSE[1:], False),
         (False, "head", 800, "{" + _PROSE[1:], False),
-        # markup read as text gets longer in the output
-        (False, "p", 504, f"{_PROSE[:510]}<xmp>{'1 &lt; 2 &amp; 3 ' * 20}</xmp>", True),
+        # markup read as text gets longer in the output, libxml2 2.14+ reads <xmp> this way
+        (False, "p", 504, f"{_PROSE[:510]}<xmp>{'1 &lt; 2 &amp; 3 ' * 20}</xmp>", etree.LIBXML_VERSION >= (2, 14)),
     ],
 )
 def test_readability_wins(recall, own_tag, own_len, content, wins):
