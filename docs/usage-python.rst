@@ -159,7 +159,7 @@ Customize the extraction process by including or excluding specific HTML element
 
 .. warning::
     .. versionchanged:: 2.4.0
-        With ``include_tables=False``, text inside layout tables is removed as well.
+        With ``include_tables=False``, text inside layout tables is removed as well, unless the page has hardly any other text.
 
 .. versionadded:: 2.4.0
     Images from more lazy-loading attributes (``data-lazy-src``, ``data-original``), ``srcset``, ``<picture>`` and ``<noscript>``.
@@ -361,7 +361,7 @@ Date
 
 Among metadata extraction, dates are handled by an external module: `htmldate <https://github.com/adbar/htmldate>`_. Dates are only extracted with ``with_metadata=True``. By default, focus is on original dates and the extensive search is activated (``EXTENSIVE_DATE_SEARCH`` in ``settings.cfg``).
 
-`Custom parameters <https://htmldate.readthedocs.io/en/latest/corefunctions.html#handling-date-extraction>`_ can be passed through the extraction function or through the ``extract_metadata`` function in ``trafilatura.metadata``, most notably:
+`Custom parameters <https://htmldate.readthedocs.io/en/latest/options.html>`_ can be passed through the extraction function or through the ``extract_metadata`` function in ``trafilatura.metadata``, most notably:
 
 -  ``extensive_search`` (boolean), to activate further heuristics (higher recall, lower precision)
 -  ``original_date`` (boolean) to look for the original publication date,

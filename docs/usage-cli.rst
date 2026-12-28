@@ -80,7 +80,7 @@ Several elements can be included or discarded (see list of options below):
 
 .. warning::
     .. versionchanged:: 2.4.0
-        With ``--no-tables``, text inside layout tables is removed as well.
+        With ``--no-tables``, text inside layout tables is removed as well, unless the page has hardly any other text.
 
 .. versionadded:: 2.4.0
     Images from more lazy-loading attributes (``data-lazy-src``, ``data-original``), ``srcset``, ``<picture>`` and ``<noscript>``.

@@ -197,20 +197,23 @@ def test_server_roundtrip(caplog):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url, data = f"http://127.0.0.1:{server.server_port}/extract", json.dumps({"htmldata": HTML}).encode()
     headers = {"Content-Type": "application/json"}
-    try:
-        request = urllib.request.Request(url, data, headers)
-        with caplog.at_level("INFO", logger="trafilatura.api"), urllib.request.urlopen(request, timeout=10) as response:
-            assert response.headers["Content-Type"] == "application/json"
-            assert json.loads(response.read())["result"].startswith("A sentence long enough")
-        # the served app checks the Host header
-        request = urllib.request.Request(url, data, headers | {"Host": "evil.example"})
-        with pytest.raises(urllib.error.HTTPError) as err:
-            urllib.request.urlopen(request, timeout=10)
-        assert err.value.code == 403
-        err.value.close()
-    finally:
-        server.shutdown()
-        server.server_close()
+    # access log written after the response: let server_close() wait for it
+    server.daemon_threads = False
+    with caplog.at_level("INFO", logger="trafilatura.api"):
+        try:
+            request = urllib.request.Request(url, data, headers)
+            with urllib.request.urlopen(request, timeout=10) as response:
+                assert response.headers["Content-Type"] == "application/json"
+                assert json.loads(response.read())["result"].startswith("A sentence long enough")
+            # the served app checks the Host header
+            request = urllib.request.Request(url, data, headers | {"Host": "evil.example"})
+            with pytest.raises(urllib.error.HTTPError) as err:
+                urllib.request.urlopen(request, timeout=10)
+            assert err.value.code == 403
+            err.value.close()
+        finally:
+            server.shutdown()
+            server.server_close()
     assert '127.0.0.1 - "POST /extract HTTP/1.1" 200' in caplog.text
 
 

@@ -492,19 +492,14 @@ def test_cli_probe_prints_urls(cli_server):
 
 
 def test_input_type(capsys):
-    testfile = "docs/trafilatura-demo.gif"
     with patch.object(sys, "argv", ["", "-u", "http"]), pytest.raises(SystemExit) as err:
         cli.main()
     assert err.value.code == 1
     args = cli.parse_args(["-v"])
-    with open(testfile, "rb") as f:
-        teststring = f.read(1024)
-    assert cli.examine(teststring, args) is None
+    # binary data, wrong type, plain text
+    assert cli.examine(b"GIF89a" + bytes(range(256)) * 4, args) is None
     assert cli.examine([1, 2, 3], args) is None
-    testfile = "docs/usage.rst"
-    with open(testfile, encoding="utf-8") as f:
-        teststring = f.read()
-    assert cli.examine(teststring, args) is None
+    assert cli.examine(Path(RESOURCES_DIR, "redundant-urls.txt").read_text(encoding="utf-8"), args) is None
     capsys.readouterr()
     assert cli.examine(None, args) is None
     assert "ERROR: empty document" in capsys.readouterr().err

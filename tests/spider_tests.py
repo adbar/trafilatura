@@ -6,7 +6,6 @@ Unit tests for the spidering part of the trafilatura library.
 import logging
 import sys
 from collections import deque
-from pathlib import Path
 from unittest.mock import patch
 from urllib.robotparser import RobotFileParser
 
@@ -92,7 +91,7 @@ def test_meta_redirections():
     [
         # meta refresh inside <noscript> is ignored
         (
-            (Path(__file__).parent / "cache" / "jolie.de.adele.html").read_text(encoding="utf-8"),
+            '<html><head><noscript><meta http-equiv="refresh" content="0; url=/new"></noscript></head></html>',
             "https://example.org/",
             "https://example.org/",
         ),

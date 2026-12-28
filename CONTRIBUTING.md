@@ -10,11 +10,13 @@ A special thanks to all the [contributors](https://github.com/adbar/trafilatura/
 
 Search the [open issues](https://github.com/adbar/trafilatura/issues) and pull requests first. Someone may already be working on it. One pull request per issue: the first complete one with tests is usually merged.
 
-Contributions are welcome on output formats, HTML elements, discovery (feeds, sitemaps, crawling), downloads and network, Unicode handling and the API. Text extraction is maintained more closely (main content selection, fallback extractors and heuristics). For these changes, please open an issue first to discuss the approach.
+Contributions are welcome on output formats, HTML elements, discovery (feeds, sitemaps, crawling), downloads and network, Unicode handling and the API. Text extraction is maintained more closely (main content selection, fallback extractors and heuristics). For these changes and for new features or integrations, please open an issue first and wait for a reply. Issues opened or confirmed by the maintainer are ready to work on.
 
 Keep pull requests short. A bug fix is ideally the smallest change that fixes the bug. Reuse existing helpers, in Trafilatura or in dependencies such as courlan, and avoid new dependencies. There is no need to edit HISTORY.md. The maintainer updates it.
 
-Add tests for the changed behavior, ideally one that fails before the change. Test through the public functions as far as possible. Similar cases can be grouped with `pytest.mark.parametrize`.
+Add tests for the changed behavior, ideally one that fails before the change. Test through the public functions as far as possible. For CLI changes, test the whole command with the input a user would give. Similar cases can be grouped with `pytest.mark.parametrize`.
+
+If you add a pattern, a token or a special case, please link a real page where the problem occurs. Check changes to formatting or structure in TXT, Markdown and XML/TEI. Download changes should behave the same with `urllib3` and `pycurl` if possible.
 
 Pull requests are squash-merged, so only the title needs to follow [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(sitemaps): ...` or `feat(cli): ...`. Please rebase on master if your pull request conflicts with it. Pull requests are reviewed oldest first, up to 3 per author at a time.
 
@@ -52,7 +54,7 @@ python tests/eval_gate.py
 Notes:
 
 - On Windows, activate the environment with `.venv\Scripts\activate`.
-- The `-e` matters: a plain install would use the PyPI release instead of your changes.
+- The `-e` matters: with a plain install, scripts such as `tests/eval_gate.py` don't see your later changes.
 - Drop `--check` to let `ruff format` fix the formatting in place.
 - CI also runs the documentation tests. They need Python 3.12 or later: `uv pip install -e ".[docs]"` then `pytest docs/docs_tests.py`.
 - CI tests Python 3.10 to 3.15 on Linux and 3.11 on macOS and Windows, mostly with `".[dev]"` only. Code has to run on Python 3.10 and without the optional dependencies of the `all` extra.
@@ -68,7 +70,7 @@ If your change raises a score or edits the annotated pages, re-pin with `python 
 
 If you work on text extraction, please report scores before and after on these benchmarks if possible, using the evaluation tool each one provides:
 
-- [AEB](https://github.com/scrapinghub/article-extraction-benchmark), article extraction benchmark (articles only).
+- [AEB](https://github.com/scrapinghub/article-extraction-benchmark), article extraction benchmark (articles only, archived).
 - [WCXB](https://github.com/Murrough-Foley/web-content-extraction-benchmark), web content extraction benchmark (7 page types), on the `test` split.
 - [WMB](https://github.com/opendatalab/WebMainBench), WebMainBench.
 
