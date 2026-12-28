@@ -1578,3 +1578,23 @@ def test_archived_name_from_url(tmp_path, archived, expected_prefix):
     [bak_file] = list(backup_dir.glob("*.html.gz"))
     assert out_file.stem.startswith(expected_prefix)
     assert bak_file.name == f"{out_file.stem}.html.gz"
+
+
+def test_archived_name_from_url_process_args(tmp_path, monkeypatch):
+    "End-to-end --archived --name-from-url through cli.process_args() handles collapsed Wayback scheme slashes (#1119)."
+    output_dir, backup_dir = tmp_path / "output", tmp_path / "backup"
+    html = Path(RESOURCES_DIR, "httpbin_sample.html").read_text(encoding="utf-8")
+
+    def fake_downloads(bufferlist, parallel, options=None):
+        return [(url, html if "web.archive.org" in url else None) for url in bufferlist]
+
+    monkeypatch.setattr(cli_utils, "buffered_downloads", fake_downloads)
+    args = cli.parse_args([
+        "--name-from-url", "--archived", "-u", "https://www.example.com/page3",
+        "-o", str(output_dir), "--backup-dir", str(backup_dir), "--markdown",
+    ])
+    cli.process_args(args)
+    [out_file] = list(output_dir.glob("*.md"))
+    [bak_file] = list(backup_dir.glob("*.html.gz"))
+    assert out_file.stem == "www.example.com_page3-67eb6bd757a48a52"
+    assert bak_file.name == f"{out_file.stem}.html.gz"

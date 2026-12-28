@@ -84,6 +84,7 @@ EXTENSION_MAPPING = {
 }
 
 WAYBACK_PREFIX = "https://web.archive.org/web/20/"
+WAYBACK_PREFIX_RE = re.compile(r"^https://web\.archive\.org/web/20/(https?:)/+")
 
 
 def load_input_urls(args: argparse.Namespace) -> list[str]:
@@ -283,7 +284,7 @@ def file_processing(filename: str, args: argparse.Namespace, counter: int, optio
 
 def process_result(htmlstring: str, args: argparse.Namespace, counter: int, options: Extractor, url: str | None = None) -> int:
     "Extract text and metadata from a download webpage and eventually write out the result."
-    slug_url = url.removeprefix(WAYBACK_PREFIX) if args.archived and url else url
+    slug_url = WAYBACK_PREFIX_RE.sub(r"\1//", url) if args.archived and url else url
     fileslug = generate_url_filename(slug_url) if args.name_from_url and slug_url else ""
     # backup option
     if args.backup_dir:
