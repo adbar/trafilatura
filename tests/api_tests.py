@@ -193,13 +193,16 @@ def test_extract_url():
 
 
 def test_server_roundtrip(caplog):
+    caplog.set_level("INFO", logger="trafilatura.api")
     server = api._make_server(0)
+    # requests are logged after the response is sent: let server_close() wait for their threads
+    server.daemon_threads = False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url, data = f"http://127.0.0.1:{server.server_port}/extract", json.dumps({"htmldata": HTML}).encode()
     headers = {"Content-Type": "application/json"}
     try:
         request = urllib.request.Request(url, data, headers)
-        with caplog.at_level("INFO", logger="trafilatura.api"), urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=10) as response:
             assert response.headers["Content-Type"] == "application/json"
             assert json.loads(response.read())["result"].startswith("A sentence long enough")
         # the served app checks the Host header
