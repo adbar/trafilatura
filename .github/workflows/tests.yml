@@ -70,9 +70,12 @@ jobs:
         python-version: ["3.10", "3.12", "3.14"]
         minimal: [true, false]
         include:
-          # custom OS / Python combinations (minimal dependencies)
-          # pinned: the macos-latest jobs were skipped
-          - os: macos-15
+          # custom OS / Python combinations
+          # Intel: arm64 runners often unavailable (actions/runner-images#15291)
+          - os: macos-15-intel
+            python-version: "3.11"
+            minimal: true
+          - os: ubuntu-latest
             python-version: "3.11"
             minimal: true
           - os: windows-latest

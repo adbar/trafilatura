@@ -153,13 +153,13 @@ Customize the extraction process by including or excluding specific HTML element
    ``include_formatting=True``
         Keep structural elements related to formatting (``<b>``/``<strong>``, ``<i>``/``<emph>`` etc.)
    ``include_links=True``
-        Keep link targets (in ``href="..."``; pass ``include_links="reference"`` for numbered links)
+        Keep link targets (in ``href="..."``; pass ``include_links="reference"`` for numbered links, unreleased)
    ``include_images=True``
         Keep track of images along with their targets (``<img>`` attributes: alt, src, title), also from lazy-loading attributes, ``srcset``, ``<picture>`` and ``<noscript>``
 
 .. warning::
     .. versionchanged:: 2.4.0
-        With ``include_tables=False``, text inside layout tables is removed as well, unless the page has hardly any other text.
+        With ``include_tables=False``, text inside layout tables is removed as well, unless the page has hardly any other text. With ``favor_precision=True`` it can be removed even then.
 
 .. versionadded:: 2.4.0
     Images from more lazy-loading attributes (``data-lazy-src``, ``data-original``), ``srcset``, ``<picture>`` and ``<noscript>``.
@@ -587,7 +587,7 @@ The links are also seamlessly filtered for patterns given by the user, e.g. usin
 
 An optional ``external`` argument controls whether URLs from other domains are included. By default, only URLs matching the input domain are returned (``external=False``).
 
-To update a collection, the ``since`` argument keeps only the entries modified on or after an ISO date, based on the ``<lastmod>`` values in the sitemaps. Entries without a readable date are kept. Child sitemaps of an index are skipped and not downloaded when their date in the index is earlier, note that some websites do not update these dates.
+To update a collection, the ``since`` argument (unreleased) keeps only the entries modified on or after an ISO date, based on the ``<lastmod>`` values in the sitemaps. Entries without a readable date are kept. Child sitemaps of an index are skipped and not downloaded when their date in the index is earlier, note that some websites do not update these dates.
 
 .. code-block:: python
 
@@ -603,7 +603,7 @@ Pass your HTTP client's decoded response text or a cached sitemap to ``parse_sit
     sitemap_text = Path("sitemap.xml").read_text(encoding="utf-8")
     links = parse_sitemap(sitemap_text, "https://example.org/sitemap.xml")
 
-The result contains sorted unique links. For a sitemap index, these are nested sitemap addresses. Fetch and parse those separately with your own HTTP client. The ``target_lang``, ``external`` and ``since`` options apply the same filters as ``sitemap_search()``.
+The result contains sorted unique links. For a sitemap index, these are nested sitemap addresses. Fetch and parse those separately with your own HTTP client. The ``target_lang``, ``external`` and ``since`` (unreleased) options apply the same filters as ``sitemap_search()``.
 
 .. versionadded:: 2.4.0
     ``parse_sitemap()``

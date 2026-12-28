@@ -30,7 +30,7 @@ The default file included in the package is `settings.cfg <https://github.com/ad
 The settings in detail:
 
 - Download
-   * ``DOWNLOAD_TIMEOUT`` the time (in seconds) before requests are dropped
+   * ``DOWNLOAD_TIMEOUT`` the time (in seconds) before requests are dropped, for each attempt. A higher value can also mean longer waits between `retries <downloads.html#simple-downloads>`_
    * ``SLEEP_TIME`` time between requests (in seconds, higher is better to avoid detection)
    * ``USER_AGENTS`` (one per line, a random one is picked for each request) and ``COOKIE`` for HTTP requests
    * ``COOKIE_FILE`` path to a ``cookies.txt`` file in Netscape format, only the cookies matching each URL's domain and path are sent. Takes precedence over ``COOKIE``

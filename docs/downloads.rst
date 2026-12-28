@@ -38,6 +38,8 @@ Running simple downloads is straightforward with the ``fetch_url()`` function. T
 
 For efficiency reasons the function makes use of a connection pool where connections are kept open (unless too many websites are retrieved at once). You may see warnings in logs about it which you can safely ignore.
 
+If a server is overloaded or temporarily failing (status 429 and most 5xx errors), the download is tried up to two more times. The wait before a retry depends on ``DOWNLOAD_TIMEOUT`` (see `settings <settings.html>`_) or on the answer of the server, and is capped at 30 seconds. With the default settings, a page that keeps failing can take 30 seconds or more.
+
 
 ``Response`` object
 ~~~~~~~~~~~~~~~~~~~
