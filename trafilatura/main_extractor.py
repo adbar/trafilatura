@@ -31,6 +31,7 @@ from .settings import (
 from .utils import FORMATTING_PROTECTED, SPACING_PROTECTED, image_src, sanitize_tree, text_chars_test, trim
 from .xml import _strip_block_whitespace, delete_element, separates_inline
 from .xpaths import (
+    ARTICLE_XPATH,
     BODY_XPATH,
     COMMENTS_DISCARD_XPATH,
     COMMENTS_DIV_TEXT_XPATH,
@@ -731,7 +732,36 @@ def _has_enough_paragraph_text(tree: _Element, minimum: int) -> bool:
     return False
 
 
-def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[str]]:
+def merge_top_level_articles(subtree: HtmlElement, tree: HtmlElement, minimum: int) -> HtmlElement:
+    """Merge the other top-level <article> elements into the one selected (#1245).
+
+    Some pages split a single document into several top-level <article> elements, one per
+    section, so taking only the first one loses everything after it. Nested articles are
+    left alone: their content already comes with the top-level article they belong to.
+    Recall mode only, the default and precision modes keep the first article alone.
+
+    The first article has to hold text of its own: the merge adds to a frame the stage
+    would have accepted anyway, and never takes over from the recovery path that a short
+    first article falls back to."""
+    if len(subtree.text_content().strip()) < minimum:
+        return subtree
+    articles = [a for a in tree.iter("article") if next(a.iterancestors("article"), None) is None]
+    if len(articles) < 2:
+        return subtree
+    for article in articles:
+        if article is subtree:
+            continue
+        if text_chars_test(article.text):
+            # the section's own leading text, kept ahead of its children
+            lead = Element("p")
+            lead.text = article.text
+            subtree.append(lead)  # type: ignore[arg-type]
+        for child in list(article):
+            subtree.append(child)  # moves the element, tail included
+    return subtree
+
+
+def _extract(tree: HtmlElement, options: Extractor, *, merge_articles: bool = False) -> tuple[_Element, str, set[str]]:
     # init
     potential_tags = set(TAG_CATALOG)
     if options.tables is True:
@@ -747,6 +777,9 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
         subtree = next((s for s in expr(tree) if s is not None), None)
         if subtree is None:
             continue
+        # a document split into several top-level articles, recall mode only (#1245)
+        if merge_articles and expr is ARTICLE_XPATH:
+            subtree = merge_top_level_articles(subtree, tree, options.min_extracted_size)
         # prune the subtree
         subtree = prune_unwanted_sections(subtree, potential_tags, options)
         # skip if empty tree
@@ -816,16 +849,23 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
     return result_body, temp_text, potential_tags
 
 
-def extract_content(cleaned_tree: HtmlElement, options: Extractor) -> tuple[_Element, str]:
+def extract_content(
+    cleaned_tree: HtmlElement, options: Extractor, *, merge_articles: bool | None = None
+) -> tuple[_Element, str]:
     """Find the main content of a page using a set of XPath expressions,
     then extract relevant elements, strip them of unwanted subparts and
-    convert them"""
+    convert them
+
+    merge_articles: join the top-level <article> elements of a page split into
+    sections (#1245). Defaults to on in recall mode, off otherwise."""
+    if merge_articles is None:
+        merge_articles = options.focus == "recall"
     # backup
     backup_tree = deepcopy(cleaned_tree)
     # source order before the main pass moves elements, the backup keeps it
     order = list(cleaned_tree.iter())
 
-    result_body, temp_text, potential_tags = _extract(cleaned_tree, options)
+    result_body, temp_text, potential_tags = _extract(cleaned_tree, options, merge_articles=merge_articles)
 
     # try parsing wild <p> elements if nothing found or text too short
     # todo: test precision and recall settings here
