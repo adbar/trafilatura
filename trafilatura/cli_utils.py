@@ -55,14 +55,16 @@ from .settings import (
     Extractor,
     args_to_extractor,
 )
-from .sitemaps import SCHEME_AND_WWW, filter_by_prefix, is_sitemap_url, sitemap_search
+from .sitemaps import is_sitemap_url, sitemap_search
 from .utils import (
     LANGID_FLAG,
     Response,
     detectable_languages,
+    filter_by_prefix,
     is_acceptable_length,
     language_classifier,
     make_chunks,
+    url_key,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -348,7 +350,7 @@ def process_website_urls(
                     sleep(sleep_time)
                 links = func(baseurl + "/")
                 searched = True
-            found = links if is_home else filter_by_prefix(links, SCHEME_AND_WWW.sub("", url))
+            found = links if is_home else filter_by_prefix(links, url_key(url))
             if found or is_home:
                 results.append((url, found))
                 continue
@@ -382,7 +384,7 @@ def cli_discovery(args: argparse.Namespace) -> int:
     # the URLs of a website are processed in the same thread
     websites: dict[str, list[str]] = {}
     for url in input_urls:
-        websites.setdefault(get_base_url(url), []).append(url)
+        websites.setdefault(url_key(get_base_url(url)), []).append(url)
 
     # link discovery and storage
     with ThreadPoolExecutor(max_workers=args.parallel) as executor:

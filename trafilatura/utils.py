@@ -55,7 +55,7 @@ except ImportError:
     cchardet_detect = None  # type: ignore[assignment]
 
 from charset_normalizer import from_bytes
-from courlan import fix_relative_urls
+from courlan import clean_url, fix_relative_urls
 from lxml.etree import Comment, ElementDefaultClassLookup, ProcessingInstruction, _Element, strip_tags
 from lxml.html import HtmlComment, HtmlElement, HtmlEntity, HTMLParser, HtmlProcessingInstruction, fromstring
 
@@ -797,3 +797,19 @@ def text_chars_test(string: str | None) -> bool:
     if string and ("\u200c" in string or "\u200d" in string):
         string = string.translate(ZERO_WIDTH_TABLE)
     return bool(string and not string.isspace())
+
+
+SCHEME_AND_WWW = re.compile(r"^https?://(?:www\.)?", re.IGNORECASE)
+
+
+def url_key(url: str) -> str:
+    "Normalize a URL and strip scheme and leading www. for discovery comparisons."
+    return SCHEME_AND_WWW.sub("", clean_url(url) or url)
+
+
+def filter_by_prefix(links: list[str], prefix: str | None) -> list[str]:
+    "Keep the links starting with the prefix, regardless of scheme, www., host case, and URL encoding."
+    if prefix is None:
+        return links
+    key = url_key(prefix)
+    return [u for u in links if url_key(u).startswith(key)]

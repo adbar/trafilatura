@@ -13,7 +13,6 @@ from time import sleep
 from courlan import (
     check_url,
     clean_url,
-    filter_urls,
     get_hostinfo,
     is_valid_url,
 )
@@ -21,7 +20,7 @@ from courlan import (
 from .deduplication import is_similar_domain
 from .downloads import fetch_url
 from .settings import DEFAULT_CONFIG, MAX_FEEDS_CHECKED, MAX_LINKS
-from .utils import document_base_url, load_html, safe_relative_url
+from .utils import document_base_url, filter_by_prefix, load_html, safe_relative_url, url_key
 
 LOGGER = logging.getLogger(__name__)
 
@@ -256,7 +255,7 @@ def probe_gnews(params: FeedParameters, urlfilter: str | None, config: ConfigPar
         )
         if downloaded:
             feed_links = extract_links(downloaded, params)
-            feed_links = filter_urls(feed_links, urlfilter)
+            feed_links = sorted(set(filter_by_prefix(feed_links, urlfilter)))
             LOGGER.debug("%s Google news links found for %s", len(feed_links), params.domain)
             return feed_links
     return []
@@ -313,10 +312,10 @@ def find_feed_urls(
                     feed_links.extend(extract_links(feed_string, feed_params))
             # filter triggered, prepare it
             if len(url) > len(baseurl) + 2:
-                urlfilter = url
+                urlfilter = url_key(url)
         # return links found
         if feed_links:
-            feed_links = filter_urls(feed_links, urlfilter)
+            feed_links = sorted(set(filter_by_prefix(feed_links, urlfilter)))
             LOGGER.debug("%s feed links found for %s", len(feed_links), domain)
             return feed_links
         LOGGER.debug("No usable feed links found: %s", url)

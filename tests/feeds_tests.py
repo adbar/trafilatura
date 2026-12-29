@@ -607,3 +607,37 @@ def test_feed_links_from_items_only(feed, expected):
     "The link of the feed itself is not one of its items (#1172)."
     with patch("trafilatura.feeds.fetch_url", return_value=feed):
         assert find_feed_urls("https://example.org/feed", sleep_time=0) == expected
+
+
+@pytest.mark.parametrize(
+    "input_url,feed_link",
+    [
+        ("https://example.org/blog/", "https://example.org/blog/post"),
+        ("https://www.example.org/blog/", "https://example.org/blog/post"),
+        ("https://EXAMPLE.ORG/blog/", "https://example.org/blog/post"),
+        ("http://example.org/blog/", "https://example.org/blog/post"),
+        ("https://example.org/blog/", "https://www.example.org/blog/post"),
+        ("https://example.org/@user/", "https://example.org/%40user/post"),
+        ("https://example.org/%40user/", "https://example.org/@user/post"),
+    ],
+)
+def test_find_feed_urls_subpage_url_forms(input_url, feed_link):
+    "Subpage filtering matches regardless of www., scheme, host case, or @ vs %40 (#1161)."
+    page = '<html><head><link rel="alternate" type="application/rss+xml" href="/rss"></head></html>'
+    rss = (
+        "<rss><channel>"
+        f"<item><link>{feed_link}</link></item>"
+        "<item><link>https://example.org/other/post</link></item>"
+        "</channel></rss>"
+    )
+
+    def fetch(url, **_):
+        if url.endswith("/rss"):
+            return rss
+        return page
+
+    with patch("trafilatura.feeds.fetch_url", side_effect=fetch):
+        result = find_feed_urls(input_url, sleep_time=0)
+    assert len(result) == 1
+    assert result[0].endswith("/post")
+    assert "other" not in result[0]

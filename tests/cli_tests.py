@@ -1439,6 +1439,29 @@ def test_discovery_waits_after_a_sitemap_url(tmp_path, monkeypatch):
     assert log == [OTHER, "sleep", ROBOTS, MAIN]
 
 
+def test_discovery_groups_equivalent_website_forms(tmp_path, monkeypatch):
+    "Seeds differing only by www., scheme, or host case share one website search (#1161)."
+    urls = SITEMAP.format("".join(f"<url><loc>https://example.org{p}</loc></url>" for p in ("/en/a", "/de/b", "/fr/c")))
+    pages = {
+        ROBOTS: f"Sitemap: {MAIN}",
+        MAIN: urls,
+    }
+    downloads = []
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda url, **kwargs: downloads.append(url) or pages.get(url))
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda url, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
+    monkeypatch.setattr(cli_utils, "sleep", lambda seconds: None)
+    (tmp_path / "seeds.txt").write_text(
+        "https://example.org/en/\nhttps://www.example.org/de/\nhttp://EXAMPLE.ORG/fr/", encoding="utf-8"
+    )
+    found = []
+    with patch.object(cli_utils, "url_processing_pipeline", lambda args, store: found.extend(store.dump_urls()) or 0):
+        args = cli.parse_args(["--sitemap", "-i", str(tmp_path / "seeds.txt"), "--parallel", "2"])
+        assert cli_utils.cli_discovery(args) == 0
+    assert sorted(downloads) == [ROBOTS, MAIN]
+    assert sorted(found) == ["https://example.org/de/b", "https://example.org/en/a", "https://example.org/fr/c"]
+
+
 def test_cli_api(tmp_path):
     config_file = tmp_path / "api.cfg"
     config_file.write_text("[DEFAULT]\nSLEEP_TIME = 1\n")
