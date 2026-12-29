@@ -274,6 +274,20 @@ def test_json_feed_skips_invalid_entries():
     assert extract_links(feed, params) == ["https://example.org/first", "https://example.org/second"]
 
 
+def test_json_feed_ids_are_not_relative_links():
+    feed = """{"version": "https://jsonfeed.org/version/1.1", "title": "News", "items": [
+        {"id": "2", "content_text": "No permalink."},
+        {"id": "story-42", "content_text": "No permalink either."},
+        {"id": "https://example.org/legacy", "content_text": "ID is the permalink."},
+        {"id": "3", "url": "story-3", "content_text": "Explicit relative link."}
+    ]}"""
+    with patch("trafilatura.feeds.fetch_url", return_value=feed):
+        assert find_feed_urls("https://example.org/news/feed.json") == [
+            "https://example.org/legacy",
+            "https://example.org/news/story-3",
+        ]
+
+
 def test_feeds_helpers():
     """Test helper functions for feed extraction"""
     params = FeedParameters("https://example.org", "example.org", "https://example.org")
