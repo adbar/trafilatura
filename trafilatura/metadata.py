@@ -493,11 +493,10 @@ def extract_url(tree: HtmlElement, default_url: str | None = None) -> str | None
     elif url and url.startswith("/"):
         for element in tree.iterfind(".//head//meta[@content]"):
             attrtype = element.get("name") or element.get("property") or ""
-            if attrtype.startswith(("og:", "twitter:")):
-                base_url = get_base_url(element.attrib["content"])
-                if base_url:
-                    # prepend URL
-                    url = base_url + url
+            if attrtype in ("og:url", "twitter:url"):
+                valid, parsed = validate_url(element.attrib["content"])
+                if valid and parsed:
+                    url = get_base_url(parsed) + url
                     break
 
     # do not return invalid URLs

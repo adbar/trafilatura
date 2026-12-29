@@ -289,6 +289,12 @@ def test_url(head, default_url):
     assert extract_metadata(head_page(head), default_url).url == "https://example.org"
 
 
+def test_relative_canonical_with_image():
+    head = '<link rel="canonical" href="/story"/><meta property="og:image" content="https://cdn.elsewhere.net/i.png"/>'
+    default_url = "https://example.org/amp/story"
+    assert extract_metadata(head_page(head), default_url).url == default_url
+
+
 @pytest.mark.parametrize(
     ("head", "expected"),
     [
@@ -304,6 +310,13 @@ def test_url(head, default_url):
         # malformed base skipped
         (
             '<link rel="canonical" href="/p"/><meta property="og:url" content="//[::1"/><meta name="twitter:url" content="https://example.org"/>',
+            "https://example.org/p",
+        ),
+        (
+            (
+                '<link rel="canonical" href="/p"/><meta property="og:image" content="https://cdn.example.net/i.png"/>'
+                '<meta property="og:url" content="https://"/><meta name="twitter:url" content="https://example.org"/>'
+            ),
             "https://example.org/p",
         ),
         # protocol-relative canonical keeps its own host
