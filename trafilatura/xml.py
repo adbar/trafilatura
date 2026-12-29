@@ -1212,6 +1212,18 @@ def write_fullheader(teidoc: _Element, docmeta: Document) -> _Element:
     return header
 
 
+def _append_to_paragraph(paragraph: _Element, text: str) -> None:
+    "Add text at the end of a paragraph, after its last child if there is one."
+    text = text.strip()
+    if len(paragraph) == 0:
+        paragraph.text = " ".join(filter(None, [paragraph.text, text]))
+        return
+    last = paragraph[-1]
+    tail = (last.tail or "").rstrip()
+    # no space at the start of a line
+    last.tail = text if last.tag == "lb" and not tail else f"{tail} {text}"
+
+
 def _handle_text_content_of_div_nodes(element: _Element) -> None:
     "Wrap loose text in <div> within <p> elements for TEI conformity."
     if element.text and element.text.strip():
@@ -1225,7 +1237,9 @@ def _handle_text_content_of_div_nodes(element: _Element) -> None:
 
     if element.tail and element.tail.strip():
         if len(element) > 0 and element[-1].tag == "p":
-            element[-1].text = f"{element[-1].text or ''} {element.tail}".strip()
+            # the text between the paragraph and the end of the div comes first
+            _handle_unwanted_tails(element[-1])
+            _append_to_paragraph(element[-1], element.tail)
         else:
             new_child = Element("p")
             new_child.text = element.tail
@@ -1240,7 +1254,7 @@ def _handle_unwanted_tails(element: _Element) -> None:
         return
 
     if element.tag == "p":
-        element.text = " ".join(filter(None, [element.text, element.tail]))
+        _append_to_paragraph(element, element.tail)
     else:
         new_sibling = Element("p")
         new_sibling.text = element.tail
