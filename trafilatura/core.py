@@ -176,8 +176,14 @@ def _recall_retry(esc_tree: HtmlElement, r_options: Extractor, url: str | None) 
     """Stage-4 retry: re-run cascade stages 1-2 in recall mode on the escalation input
     (arrives comment-pruned, or intact on a thread-forum where posts are content).
     Deliberately no comment capture, no baseline (it already ran on the full page; on a
-    comment-pruned tree it only yields an indistinguishable boilerplate dump), no escalation."""
-    return _extract_and_compare(_prepare_tree(esc_tree, r_options, url), esc_tree, r_options)
+    comment-pruned tree it only yields an indistinguishable boilerplate dump), no escalation.
+    The article merge (#1245) is off here: this retry serves balanced callers, and the merge
+    stays inside the extractions a caller asked for with favor_recall."""
+    cleaned_tree = _prepare_tree(esc_tree, r_options, url)
+    postbody, temp_text = extract_content(cleaned_tree, r_options, merge_articles=False)
+    if not r_options.fast:
+        postbody, temp_text = compare_extraction(esc_tree, postbody, temp_text, r_options)
+    return postbody, temp_text
 
 
 def trafilatura_sequence(
