@@ -71,7 +71,7 @@ def compare_extraction(
         return body, text
 
     limit = _readability_minimum(body, len_text, options)
-    if limit and summary_fits(tree, limit):
+    if summary_fits(tree, limit):
         temppost_algo = HtmlElement()
     else:
         raw_tree = copy(tree)
@@ -100,7 +100,7 @@ def compare_extraction(
             and len_text <= JUSTEXT_OVERRIDE_RATIO * len_text2
             and (not options.images or body.find(".//graphic") is None)
         )
-        if text2 and accept:
+        if accept:
             LOGGER.debug("using justext, length: %s", len_text2)
             body, text, len_text = body2, text2, len_text2
             use_readability = False

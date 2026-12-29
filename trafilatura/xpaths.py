@@ -290,21 +290,23 @@ def _discard(tree: HtmlElement) -> list[HtmlElement]:
     "Navigation, ads, share bars, footers and the like, hidden elements and comment leftovers."
     found = []
     for elem in tree.iterdescendants("*"):
-        if not elem.keys():
+        names = elem.keys()
+        if not names:
             continue
-        elem_id, elem_class = elem.get("id"), elem.get("class")
+        elem_id = elem.get("id") if "id" in names else None
+        elem_class = elem.get("class") if "class" in names else None
         if (
             (elem_class and _hidden_class(elem_class))
-            or elem.get("aria-hidden") == "true"
+            or ("aria-hidden" in names and elem.get("aria-hidden") == "true")
             # not overflow:hidden, a layout property
-            or ((style := elem.get("style")) and _HIDDEN_STYLE_RE.search(style))
+            or ("style" in names and (style := elem.get("style")) and _HIDDEN_STYLE_RE.search(style))
             or (elem_id and _HIDDEN_ID_RE.search(elem_id))
             or (
                 elem.tag in _DISCARD_TAGS
                 and (
                     (elem_class and _discard_class(elem_class))
                     or (elem_id and _DISCARD_ID_RE.search(elem_id))
-                    or ((role := elem.get("role")) and "nav" in role.replace("N", "n"))
+                    or ("role" in names and (role := elem.get("role")) and "nav" in role.replace("N", "n"))
                 )
             )
         ):

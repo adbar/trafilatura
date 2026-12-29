@@ -61,10 +61,6 @@ CODE_LANGUAGE = re.compile(r"[\w+#.-]+")
 # blocks rebuilt as new elements by handle_textelem(), which leaves the source tail behind
 REBUILT_BLOCKS = CODES_QUOTES | {"list", "table"}
 NOT_AT_THE_END = {"head", "ref"}
-# marks a list recovered after a colon paragraph (#431): left out of the length that gates the
-# later rescues when the rest is long enough on its own, counted once the cascade has chosen
-# (trafilatura_sequence)
-DEFERRED_ATTR = "deferred"
 # article-like frames, merged with their peers (#488, #780)
 ARTICLE_BODY_XPATH = BODY_XPATH[:3]
 # sentence end of a lead (#21)
@@ -72,7 +68,7 @@ LEAD_END = ".!?:;…。！？\"'”»)"
 # tags allowed inside a blockquote paragraph
 _QUOTE_TAGS = set(TAG_CATALOG) | {"ref", "graphic"}
 # tags that cannot be a region frame
-REGION_SKIP = {"cell", "code", "del", "graphic", "head", "hi", "item", "lb", "p", "quote", "ref", "row"}
+REGION_SKIP = {"code", "del", "graphic", "head", "hi", "item", "lb", "p", "quote", "ref"}
 # the group saves a string per word
 WORD = re.compile(r"(\w)\w*")
 
@@ -665,9 +661,6 @@ def recover_wild_text(
             or (under_cap and ((len(text) > MIN_DUPLICATE_LENGTH and text in existing) or (fragment and fragment in existing)))
         ):
             continue
-        # in the default mode only the colon rule above adds lists here
-        if options.focus == "balanced" and processed.tag == "list":
-            processed.set(DEFERRED_ATTR, "1")
         result_body.append(processed)
         if under_cap:
             existing += "\n" + (fragment or text)
@@ -693,9 +686,9 @@ def prune_unwanted_sections(
         tree = prune_unwanted_nodes(tree, DISCARD_IMAGE_ELEMENTS)
     if favor_precision:
         tree = prune_unwanted_nodes(tree, PRECISION_DISCARD_XPATH)
-    # remove elements by link density, several passes
+    # remove elements by link density, twice: a removal can make another one stand out
     for tag in ("div", "list", "p") * 2:
-        tree = delete_by_link_density(tree, tag, backtracking=tag == "div", favor_precision=favor_precision)
+        tree = delete_by_link_density(tree, tag, favor_precision=favor_precision)
     # tables
     if "table" in potential_tags or favor_precision:
         # collect before deleting: removing a table mid-iteration can make tree.iter() skip a table
@@ -706,8 +699,8 @@ def prune_unwanted_sections(
         # delete trailing titles
         while len(tree) > 0 and (tree[-1].tag == "head"):
             delete_element(tree[-1], keep_tail=False)
-        tree = delete_by_link_density(tree, "head", backtracking=False, favor_precision=True)
-        tree = delete_by_link_density(tree, "quote", backtracking=False, favor_precision=True)
+        tree = delete_by_link_density(tree, "head", favor_precision=True)
+        tree = delete_by_link_density(tree, "quote", favor_precision=True)
     # after the link density tests, which need the refs
     strip_tags(tree, "span", *(() if "ref" in potential_tags else ("ref",)))
     return tree
@@ -1055,15 +1048,6 @@ def extract_content(
         rest = cleaned_tree if len(result_body) > 0 else rebuild()
         result_body = recover_wild_text(rest, result_body, options, potential_tags, full_len)
         temp_text = trim(" ".join(result_body.itertext()))
-        # the recovered lists are left out of the rescue lengths only if the rest is long enough on its own
-        deferred = result_body.findall(f"list[@{DEFERRED_ATTR}]")
-        if deferred:
-            gated_text = trim(" ".join(t for e in result_body if e not in deferred for t in (*e.itertext(), e.tail or "")))
-            if len(gated_text) >= options.min_extracted_size:
-                temp_text = gated_text
-            else:
-                for elem in deferred:
-                    del elem.attrib[DEFERRED_ATTR]
     # drop substantial elements repeating the previous one (overlapping-candidate / recovery artifact);
     # length-gated so short genuine repeats stay for the dedup (#778) and tree-size guards
     previous = None

@@ -2396,11 +2396,21 @@ def _posts(*marks, attrs="class='post'", link=""):
         ),
         # nor if the main pass keeps too little of it (a layout table), the recovery searches the whole page
         f"{_NAV}<table><tr><td><p>Kept cell. ~</p></td></tr><tr><td>Kept row. ~~~</td></tr></table><p>Kept loose. ~</p>",
+        # a link-rich paragraph goes once the one after it is gone
+        (
+            "<div class='article-body'><p>Kept one. ~</p><p>Kept two. ~</p>"
+            "<p><a href='/a'>Dropped text of a longer link</a> more</p><p><a href='/b'>Dropped link</a></p></div>"
+        ),
         # in an article frame what follows the best region goes, also after an ancestor of the region
         f"<article><p>Kept opening.</p><div><p>Kept a. ~</p><p>Kept b. ~</p></div>{_NAV}<div><p>Dropped note.</p></div></article>",
         (
             f"<article><p>Kept opening.</p><section><div><p>Kept a. ~</p><p>Kept b. ~</p></div>{_NAV}</section>"
             "<div><p>Dropped note.</p></div></article>"
+        ),
+        # not in a merged frame: the region can be the first peer
+        f"<div>{_ONE}<ul><li>{_NAV}</li></ul>{_TWO}</div>".replace("</p>", "</p><p>Kept more. ~~~</p>", 1),
+        f"<article><section>{_ONE}</section>{_NAV}<section>{_TWO}</section></article>".replace(
+            "</p>", "</p><p>Kept more. ~~~</p>", 1
         ),
         # not if the region holds too little of the frame, or if the frame is a generic one
         f"<article><p>Kept opening.</p><div><p>Kept a. ~</p><p>Kept b. ~</p></div>{_NAV * 9}<div><p>Kept note.</p></div></article>",
@@ -2443,6 +2453,43 @@ def test_frames(body):
             ),
             {"config": use_config()},
         ),
+        # the text right after that paragraph and the region's own text stay, in page order
+        *(
+            (
+                f"{_NAV}<p>Kept paragraph introducing the content{end}<div>Kept own text.<p>Kept a. ~</p><p>Kept b. ~</p></div>{_NAV * 3}",
+                {"config": use_config()},
+            )
+            for end in (" below, a full sentence.</p>Kept stray text.", " below,<br>a full sentence.</p>")
+        ),
+        # that paragraph is not pruned as a teaser, and its length does not count against a short region
+        *(
+            (
+                (
+                    f"{_NAV}<p class='teaser'>Kept paragraph introducing the content below, a full sentence.{more}</p>"
+                    "<div><h2>Kept heading</h2><p>Kept a. This sentence carries real article content, with enough words to count as a text.</p>"
+                    "<p>Kept b. This sentence carries real article content, with enough words to count as a text.</p>"
+                    "<ul><li>Kept point</li></ul></div>"
+                ),
+                {"config": use_config()},
+            )
+            for more in ("", " It goes on with more details." * 6)
+        ),
+        # the text right after a custom element stays, in a region or a named frame
+        *(
+            (
+                f"{_NAV}<div{attrs}><x-emoji><i>E</i></x-emoji>Kept opening <a href='/a'>link</a> words. ~<br>Kept second. ~</div>",
+                {"config": use_config()},
+            )
+            for attrs in ("", " class='article-body'")
+        ),
+        # that paragraph does not make up for a region the main pass keeps too little of (a layout table)
+        (
+            (
+                f"{_NAV}<p>Kept paragraph introducing the content below, a full sentence. ~~ End.</p>"
+                f"<table><tr><td><p>Kept cell. ~</p></td></tr><tr><td>Kept row. ~~~</td></tr></table>{_NAV}"
+            ),
+            {"config": use_config()},
+        ),
         # the div of an accepted lead is consumed, the recall recovery does not emit it again
         (
             f"<div class='article-body'><div>{_LEAD}<p>Kept a.</p><p>Kept b.</p></div></div><p>Kept outside. ~~</p>",
@@ -2453,6 +2500,17 @@ def test_frames(body):
 def test_frames_options(body, kwargs):
     "Frame selection depending on the options."
     _check_frame(body, **kwargs)
+
+
+def test_region_lead_inline():
+    "A paragraph before the region does not split the region's own text at inline elements."
+    lead = "A paragraph introducing the content below, a full sentence."
+    body = f"{_NAV}<p>{lead}</p><div>Own text with a <b>bold</b> word and a <a href='/z'>linked</a> one. {_FILLER}<br>Second line. {_FILLER}</div>"
+    result = extract(
+        f"<html><body>{body}</body></html>", output_format="markdown", include_links=True, fast=True, config=use_config()
+    )
+    assert lead in result
+    assert "Own text with a **bold** word and a [linked](/z) one." in result
 
 
 @pytest.mark.parametrize(
@@ -2922,24 +2980,13 @@ def test_recover_wild_text_list_after_colon():
     # precision mode is unchanged
     assert "conduct data analysis" not in recovered(core.Extractor(precision=True))
 
-    # the rest of the text is short: the recovered list counts toward the rescue lengths
-    body, text = extract_content(html.fromstring(htmlstring), core.Extractor())
-    assert intro in text
-    assert "conduct data analysis" in text
-
-    # the rest is long enough on its own: the list is left out of the length that gates the later rescues
+    # the recovered list counts toward the text, whatever the length of the rest
     closing = "Unrelated closing paragraph. " + "Some more words here. " * 12
-    long_html = htmlstring.replace("Unrelated closing paragraph.", closing)
-    body, text = extract_content(html.fromstring(long_html), core.Extractor())
-    assert "conduct data analysis" in "".join(body.itertext())
-    assert intro in text
-    assert "conduct data analysis" not in text
-
-    # once the cascade has chosen, the list is counted and the marker is gone
-    for doc in (htmlstring, long_html):
-        result = extract(doc, output_format="xml", config=ZERO_CONFIG)
-        assert "conduct data analysis" in result
-        assert "deferred" not in result
+    for doc in (htmlstring, htmlstring.replace("Unrelated closing paragraph.", closing)):
+        _, text = extract_content(html.fromstring(doc), core.Extractor())
+        assert intro in text
+        assert "conduct data analysis" in text
+        assert "conduct data analysis" in extract(doc, output_format="xml", config=ZERO_CONFIG)
 
 
 _MED_REF = '<ref target="/x">' + "x" * 250 + "</ref>"
@@ -3026,15 +3073,36 @@ def test_link_density_test(items, short, expected):
     element = html.fromstring(f"<body><div>{items}</div><p>real article sibling here</p></body>")[0]
     length = len(trim(element.text_content()))
     assert 100 < length < 150 if short else length > 300
-    assert trafilatura.htmlprocessing.link_density_test(element)[0] is expected
+    assert trafilatura.htmlprocessing.link_density_test(element) is expected
 
 
-def test_delete_by_link_density_backtracking():
-    "a short div with 3+ children and some link text is not dense, but backtracking still drops it"
-    htmlstring = "<html><body><div><p>Some intro text</p><p>More words</p><ref>A link text</ref></div></body></html>"
+@pytest.mark.parametrize(
+    ("children", "length", "precision", "kept"),
+    [(3, 60, False, False), (2, 60, False, True), (3, 150, False, True), (1, 150, True, False), (1, 250, True, True)],
+)
+def test_delete_by_link_density_short_div(children, length, precision, kept):
+    "A short div with some link text goes although it is not dense, depending on its children and length."
+    blocks = "<ref>A link text</ref>" + "<p>word</p>" * (children - 1)
+    tree = html.fromstring(f"<html><body><div>{'x' * (length - 15)}{blocks}</div></body></html>")
     delete = trafilatura.htmlprocessing.delete_by_link_density
-    assert delete(html.fromstring(htmlstring), "div").find(".//div") is not None
-    assert delete(html.fromstring(htmlstring), "div", backtracking=True).find(".//div") is None
+    assert (delete(tree, "div", favor_precision=precision).find(".//div") is not None) is kept
+
+
+@pytest.mark.parametrize(("tag", "kept"), [("item", True), ("td", True), ("th", True), ("div", False)])
+def test_delete_by_link_density_paragraph_parent(tag, kept):
+    "A linked paragraph stays if it is the content of a list item or a cell (#788)."
+    tree = etree.fromstring(f"<body><{tag}><p><ref>A link text</ref></p></{tag}></body>")
+    assert (trafilatura.htmlprocessing.delete_by_link_density(tree, "p").find(".//p") is not None) is kept
+
+
+def test_delete_by_link_density_second_round():
+    "a paragraph that a deletion makes the last one goes in the second round"
+    tree = html.fromstring(
+        f"<html><body><div><p>{'Plain words. ' * 10}</p>"
+        "<p><ref>A link text of thirty-five characters</ref> more</p><p><ref>Short link</ref></p></div></body></html>"
+    )
+    delete = trafilatura.htmlprocessing.delete_by_link_density
+    assert [len(delete(tree, "p").findall(".//p")) for _ in range(2)] == [2, 1]
 
 
 # Converted-tree shape of a pandoc footnotes section: a <list> of
@@ -3063,14 +3131,14 @@ def test_link_density_footnote_list_kept():
     "a footnotes list (short backlinks, ~1% link text) is not a link farm"
     element = html.fromstring(_FOOTNOTE_LIST)
     assert element.tag == "list"
-    assert trafilatura.htmlprocessing.link_density_test(element)[0] is False
+    assert trafilatura.htmlprocessing.link_density_test(element) is False
 
 
 def test_link_density_menu_list_pruned():
     "a list whose items are only short links is still pruned"
     element = html.fromstring(_MENU_LIST)
     assert element.tag == "list"
-    assert trafilatura.htmlprocessing.link_density_test(element)[0] is True
+    assert trafilatura.htmlprocessing.link_density_test(element) is True
 
 
 _FOOTNOTE_DOC = """<!DOCTYPE html>

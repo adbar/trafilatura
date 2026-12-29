@@ -341,8 +341,10 @@ def repair_faulty_html(htmlstring: str, beginning: str, data: bytes | None = Non
         htmlstring = INVALID_XML_CHARREFS.sub("", htmlstring)
     # libxml2/LXML issue: https://bugs.launchpad.net/lxml/+bug/1955915
     if "doctype" in beginning:
-        firstline, _, rest = htmlstring.partition("\n")
-        htmlstring = DOCTYPE_TAG.sub("", firstline, count=1) + "\n" + rest
+        end = htmlstring.find("\n")
+        if end < 0 or DOCTYPE_TAG.match(htmlstring, 0, end):
+            firstline, _, rest = htmlstring.partition("\n")
+            htmlstring = DOCTYPE_TAG.sub("", firstline, count=1) + "\n" + rest
     # self-closing <html/> in the first lines
     for line in htmlstring[:4096].splitlines()[:4]:
         if "<html" in line and line.endswith("/>"):
@@ -646,6 +648,8 @@ def trim(string: str) -> str:
 
 def text_of(elem: _Element) -> str:
     "Same as text_content() and faster on small elements."
+    if len(elem) == 0:
+        return elem.text or ""
     return tostring(elem, method="text", encoding="unicode", with_tail=False)
 
 

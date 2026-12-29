@@ -22,7 +22,7 @@ from .settings import (
     Document,
     Extractor,
 )
-from .utils import LINK_FARM_RATIO, image_src, safe_relative_url, text_of, textfilter, trim
+from .utils import LINK_FARM_RATIO, image_src, safe_relative_url, text_chars_test, text_of, textfilter, trim
 from .xml import delete_element, meta_items, remove_empty_elements, separates_inline
 
 LOGGER = logging.getLogger(__name__)
@@ -197,8 +197,14 @@ def tree_cleaning(tree: HtmlElement, options: Extractor) -> HtmlElement:
     # prefixed tags like Word's <o:p> or <fb:like> are not valid element names in the output, keep their text
     # the list keeps the element proxies alive for the walks below
     elems = list(tree.iter("*"))
-    if prefixed := {tag for tag in {elem.tag for elem in elems} if isinstance(tag, str) and ":" in tag}:
+    tags = {str(tag) for tag in {elem.tag for elem in elems}}
+    if prefixed := {tag for tag in tags if ":" in tag}:
         strip_tags(tree, *prefixed)
+    # keep the text right after a custom element like <tg-emoji>, as after a span
+    if custom := {tag for tag in tags if "-" in tag}:
+        for elem in tree.iter(*custom):
+            if text_chars_test(elem.tail):
+                elem.tag = "span"
 
     return prune_html(tree, options.focus)
 
@@ -243,13 +249,9 @@ def prune_unwanted_nodes(
     return tree
 
 
-def link_lengths(links: list[HtmlElement], known: dict[HtmlElement, int] | None = None) -> list[int]:
-    "Text lengths of the links that hold text, cached in `known`."
-    known = {} if known is None else known
-    for elem in links:
-        if elem not in known:
-            known[elem] = len(trim(text_of(elem)))
-    return [length for elem in links if (length := known[elem])]
+def link_lengths(links: list[HtmlElement]) -> list[int]:
+    "Text lengths of the links that hold text."
+    return [length for elem in links if (length := len(trim(text_of(elem))))]
 
 
 def is_paragraph_listing(links_xpath: list[HtmlElement]) -> bool:
@@ -264,49 +266,40 @@ def is_paragraph_listing(links_xpath: list[HtmlElement]) -> bool:
     return True
 
 
-def link_density_test(
-    element: HtmlElement,
-    favor_precision: bool = False,
-    known: dict[HtmlElement, int] | None = None,
-    inner: dict[HtmlElement, int] | None = None,
-) -> tuple[bool, bool]:
-    "Remove sections which are rich in links (probably boilerplate), flag short linked ones."
+def link_density_test(element: HtmlElement, favor_precision: bool = False) -> bool:
+    "Find sections which are rich in links (probably boilerplate)."
     links_xpath = list(element.iterdescendants("ref"))
     if not links_xpath:
-        return False, False
-    lengths = link_lengths(links_xpath, known)
+        return False
+    lengths = link_lengths(links_xpath)
     linklen = sum(lengths)
-    # 300 characters or more go only if mostly links: the inner blocks or the start of the text can settle it
+    # from 300 characters on only link farms go: the start of the text can settle it
     needed = max(300, linklen / LINK_FARM_RATIO + 1)
-    inner = {} if inner is None else inner
-    if inner.get(element, 0) >= needed:
-        return False, False
     content = text_of(element)
-    start = len(" ".join(content[: int(2 * needed)].split()))
-    inner[element] = max(start, inner.get(element, 0))
-    if start >= needed:
-        return False, False
+    if len(" ".join(content[: int(2 * needed)].split())) >= needed:
+        return False
     # preserve image containers
     if next(element.iterdescendants("graphic"), None) is not None:
-        return False, False
+        return False
     is_last, elemlen = element.getnext() is None, len(trim(content))
-    # shortcut
     if len(links_xpath) == 1 and linklen > (10 if favor_precision else 100) and linklen > elemlen * LINK_FARM_RATIO:
-        return True, False
+        return True
     if elemlen < ((60 if is_last else 30) if element.tag == "p" else (300 if is_last else 100)):
         if not lengths:
-            return True, False
+            return True
         short = sum(length < 10 for length in lengths)
         LOGGER.debug("list link text/total: %s/%s – short elems/total: %s/%s", linklen, elemlen, short, len(lengths))
-        return linklen > elemlen * 0.8 or (len(lengths) > 1 and short / len(lengths) > 0.8 and linklen > elemlen * 0.02), True
-    # large near-total-link farms ("latest news" sidebars) at/above limitlen, which the size gate
-    # above never tests (#584); small farms are already caught there at the plain 0.8 ratio.
-    # >4: a farm is MANY links -- a handful of long sentence-links is editorial (knowtechie realworld test)
-    if len(links_xpath) > 4:
-        # avg link len >= 100 => catalog/listing content (one link per card), not a farm: keep it
-        if elemlen * LINK_FARM_RATIO < linklen < 100 * len(lengths) and not is_paragraph_listing(links_xpath):
-            return True, False
-    return False, False
+        if linklen > elemlen * 0.8 or (len(lengths) > 1 and short / len(lengths) > 0.8 and linklen > elemlen * 0.02):
+            return True
+        # short divs of several blocks
+        min_blocks, max_len = (1, 200) if favor_precision else (3, 100)
+        return element.tag == "div" and len(element) >= min_blocks and elemlen < max_len
+    # large farms ("latest news" sidebars, #584), not a few long sentence-links or cards of 100+ characters per link
+    return (
+        len(links_xpath) > 4
+        and elemlen * LINK_FARM_RATIO < linklen < 100 * len(lengths)
+        and not is_paragraph_listing(links_xpath)
+    )
 
 
 def link_density_test_tables(element: HtmlElement) -> bool:
@@ -326,43 +319,14 @@ def link_density_test_tables(element: HtmlElement) -> bool:
     return linklen > 0.8 * elemlen if elemlen < 1000 else linklen > 0.5 * elemlen
 
 
-def delete_by_link_density(
-    subtree: HtmlElement,
-    tagname: str,
-    backtracking: bool = False,
-    favor_precision: bool = False,
-) -> HtmlElement:
-    """Determine the link density of elements with respect to their length,
-    and remove the elements identified as boilerplate."""
-    deletions = []
-    len_threshold = 200 if favor_precision else 100
-    depth_threshold = 1 if favor_precision else 3
-
-    known: dict[HtmlElement, int] = {}
-    inner: dict[HtmlElement, int] = {}
-    for elem in reversed(list(subtree.iter(tagname))):
-        result, short_with_links = link_density_test(elem, favor_precision, known, inner)
-        if elem in inner:
-            outer = next(elem.iterancestors(tagname), None)
-            if outer is not None:
-                inner[outer] = inner.get(outer, 0) + inner[elem]
-        if result or (
-            backtracking
-            and short_with_links
-            and len(elem) >= depth_threshold
-            and len(trim(elem.text_content())) < len_threshold
-        ):
-            # a paragraph that holds the content of a list item is kept: the
-            # link density of the whole list is checked separately, and
-            # removing it here would leave the item empty (GH #788)
-            parent = elem.getparent()
-            if tagname == "p" and parent is not None and parent.tag in ("item", "td", "th"):
-                continue
-            deletions.append(elem)
-
-    for elem in reversed(deletions):
-        delete_element(elem)
-
+def delete_by_link_density(subtree: HtmlElement, tagname: str, favor_precision: bool = False) -> HtmlElement:
+    "Remove the elements identified as boilerplate by their link density."
+    # collected first, a deletion can end the walk
+    for elem in [e for e in subtree.iter(tagname) if link_density_test(e, favor_precision)]:
+        # not the content of a list item or cell, the whole list or table is tested separately (#788)
+        parent = elem.getparent()
+        if tagname != "p" or parent is None or parent.tag not in ("item", "td", "th"):
+            delete_element(elem)
     return subtree
 
 

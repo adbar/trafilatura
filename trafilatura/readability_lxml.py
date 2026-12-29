@@ -120,7 +120,7 @@ class Document:
 
         # no retry: it would rerun on the same mutated tree
         self.remove_unlikely_candidates()
-        if limit and summary_fits(self.doc, limit):
+        if summary_fits(self.doc, limit):
             return "<div/>"
         self.transform_misused_divs_into_paragraphs()
         scores = self.score_paragraphs()
