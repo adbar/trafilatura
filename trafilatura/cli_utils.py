@@ -78,9 +78,13 @@ EXTENSION_MAPPING = {
     "csv": ".csv",
     "html": ".html",
     "json": ".json",
+    "markdown": ".md",
     "xml": ".xml",
     "xmltei": ".xml",
 }
+
+WAYBACK_PREFIX = "https://web.archive.org/web/20/"
+WAYBACK_PREFIX_RE = re.compile(r"^https://web\.archive\.org/web/20/(https?:)/+")
 
 
 def load_input_urls(args: argparse.Namespace) -> list[str]:
@@ -133,6 +137,9 @@ def check_outputdir_status(directory: str) -> bool:
         Path(directory).mkdir(parents=True, exist_ok=True)
     except OSError:
         sys.stderr.write("ERROR: Destination directory cannot be created: " + directory + "\n")
+        return False
+    if not os.access(directory, os.W_OK | os.X_OK):
+        sys.stderr.write("ERROR: Destination directory is not writable: " + directory + "\n")
         return False
     return True
 
@@ -277,7 +284,8 @@ def file_processing(filename: str, args: argparse.Namespace, counter: int, optio
 
 def process_result(htmlstring: str, args: argparse.Namespace, counter: int, options: Extractor, url: str | None = None) -> int:
     "Extract text and metadata from a download webpage and eventually write out the result."
-    fileslug = generate_url_filename(url) if args.name_from_url and url else ""
+    slug_url = WAYBACK_PREFIX_RE.sub(r"\1//", url) if args.archived and url else url
+    fileslug = generate_url_filename(slug_url) if args.name_from_url and slug_url else ""
     # backup option
     if args.backup_dir:
         fileslug = archive_html(htmlstring, args, counter, new_filename=fileslug)
@@ -521,7 +529,7 @@ def url_processing_pipeline(args: argparse.Namespace, url_store: UrlStore) -> in
 
     if args.archived and errors:
         url_store = UrlStore()
-        url_store.add_urls(["https://web.archive.org/web/20/" + e for e in errors])
+        url_store.add_urls([WAYBACK_PREFIX + e for e in errors])
         with _progress_bar(args, url_store.total_url_number(), "URL") as progress:
             archived_errors, _ = download_queue_processing(url_store, args, counter, options, progress)
         LOGGER.debug("%s archived URLs out of %s could not be found", len(archived_errors), len(errors))
