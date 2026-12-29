@@ -104,6 +104,23 @@ def _handle_forms(tree: HtmlElement) -> None:
             delete_element(form)
 
 
+def _handle_times(tree: HtmlElement) -> None:
+    """Remove standalone <time> elements; keep ones next to text in the same block."""
+    kept = False
+    for elem in list(tree.iter("time")):
+        parent = elem.getparent()
+        if parent is None:
+            continue
+        prev = elem.getprevious()
+        before = parent.text if prev is None else prev.tail
+        if (before and before.strip()) or (elem.tail and elem.tail.strip()):
+            kept = True
+        else:
+            delete_element(elem)
+    if kept:
+        strip_tags(tree, "time")
+
+
 # fallback or embedded copies: paragraphs inside them neither count as removed nor as surviving content
 ALTERNATE_CONTENT = {"noscript", "fencedframe"}
 # non-content elements (scripts, styles, head, noscript) can never hold swallowed article prose
@@ -117,10 +134,12 @@ def tree_cleaning(tree: HtmlElement, options: Extractor) -> HtmlElement:
     recover_math(tree)
     # determine cleaning strategy
     cleaning_list, stripping_list = set(MANUALLY_CLEANED), set(MANUALLY_STRIPPED)
-    # forms are handled separately below, once the rest of the noise is gone. MANUALLY_CLEANED is
-    # public API users mutate in place, so honour a removed "form" instead of assuming it is there.
+    # forms and times are handled separately below, once the rest of the noise is gone. MANUALLY_CLEANED is
+    # public API users mutate in place, so honour a removed entry instead of assuming it is there.
     clean_forms = "form" in cleaning_list
     cleaning_list.discard("form")
+    clean_times = "time" in cleaning_list
+    cleaning_list.discard("time")
     if not options.tables:
         cleaning_list |= {"table", "td", "th", "tr"}
     else:
@@ -197,6 +216,8 @@ def tree_cleaning(tree: HtmlElement, options: Extractor) -> HtmlElement:
 
     if clean_forms:
         _handle_forms(tree)
+    if clean_times:
+        _handle_times(tree)
 
     return prune_html(tree, options.focus)
 

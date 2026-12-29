@@ -2916,6 +2916,55 @@ def test_wrapper_form_kept():
     assert "form" in MANUALLY_CLEANED
 
 
+@pytest.mark.parametrize(
+    ("fragment", "expected"),
+    [
+        ("<p>La boutique ouvre le <time>8 mai 2026</time> à Lyon.</p>", "La boutique ouvre le 8 mai 2026 à Lyon."),
+        ("<p><time>8 mai 2026</time> marks the opening.</p>", "8 mai 2026 marks the opening."),
+        ("<p>Published on <time>8 mai 2026</time></p>", "Published on 8 mai 2026"),
+        ("<p>From <time>8 mai</time> to <time>10 mai</time>.</p>", "From 8 mai to 10 mai."),
+    ],
+)
+def test_inline_time_kept(fragment, expected):
+    "Keep <time> text when it sits next to surrounding text in the same block."
+    filler = "<p>" + "Some more text. " * 20 + "</p>"
+    page = f"<html><body><article>{fragment}{filler}</article></body></html>"
+    result = extract(page)
+    assert result is not None
+    assert expected in result
+
+
+@pytest.mark.parametrize(
+    "fragment",
+    [
+        "<p><time>8 mai 2026</time></p>",
+        "<div><time>8 mai 2026</time></div>",
+        '<div class="byline"><a>Jenny Smith</a> <time>2026-05-08</time></div>',
+        "<nav><p>Updated <time>8 mai 2026</time></p></nav>",
+    ],
+)
+def test_standalone_time_removed(fragment):
+    "Standalone <time> elements and ones inside cleaned containers stay removed."
+    filler = "<p>" + "Some more text. " * 20 + "</p>"
+    page = f"<html><body><article>{fragment}{filler}</article></body></html>"
+    cleaned = tree_cleaning(load_html(page), core.Extractor(config=ZERO_CONFIG))
+    assert "8 mai 2026" not in cleaned.text_content()
+    assert "2026-05-08" not in cleaned.text_content()
+
+
+def test_time_honours_manually_cleaned_removal():
+    "Removing 'time' from MANUALLY_CLEANED keeps standalone <time> elements."
+    page = "<html><body><p><time>8 mai 2026</time></p></body></html>"
+    index = MANUALLY_CLEANED.index("time")
+    MANUALLY_CLEANED.remove("time")
+    try:
+        cleaned = tree_cleaning(load_html(page), core.Extractor(config=ZERO_CONFIG))
+        assert "8 mai 2026" in cleaned.text_content()
+    finally:
+        MANUALLY_CLEANED.insert(index, "time")
+    assert "time" in MANUALLY_CLEANED
+
+
 def test_no_duplicate_paragraph_from_lb_tail():
     "A text-bearing div moved into result_body is not revisited (alsumaria.tv), whitespace-only <lb> tails are dropped."
     html = (
