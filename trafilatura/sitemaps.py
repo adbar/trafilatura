@@ -25,7 +25,7 @@ from .deduplication import is_similar_domain
 from .downloads import fetch_url, is_live_page
 from .feeds import FeedParameters, extract_links, has_rss_root
 from .settings import DEFAULT_CONFIG, MAX_LINKS, MAX_SITEMAPS_SEEN
-from .utils import safe_relative_url
+from .utils import filter_by_prefix, safe_relative_url, url_key
 
 LOGGER = logging.getLogger(__name__)
 
@@ -33,7 +33,6 @@ SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
 XHTML_NAMESPACE = "http://www.w3.org/1999/xhtml"
 # sitemaps.org (http or https, with or without a trailing slash) and the legacy Google namespaces
 SITEMAP_NAMESPACE_REGEX = re.compile(r"https?://(?:www\.)?(?:sitemaps\.org|google\.com)/schemas/sitemap/[\d.]+/?$")
-SCHEME_AND_WWW = re.compile(r"^https?://(?:www\.)?", re.IGNORECASE)
 WHITELISTED_PLATFORMS = re.compile(
     r"(?:blogger|blogpost|ghost|hubspot|livejournal|medium|typepad|squarespace|tumblr|weebly|wix|wordpress)\."
 )
@@ -303,13 +302,6 @@ def is_sitemap_url(url: str) -> bool:
     return path.endswith((".gz", "sitemap", ".xml", ".txt")) or "/sitemap/" in path
 
 
-def filter_by_prefix(links: list[str], prefix: str | None) -> list[str]:
-    "Keep the links starting with the prefix, regardless of scheme and www."
-    if prefix is None:
-        return links
-    return [u for u in links if SCHEME_AND_WWW.sub("", u).startswith(prefix)]
-
-
 def sitemap_search(
     url: str,
     target_lang: str | None = None,
@@ -378,8 +370,8 @@ def sitemap_search(
 
     sitemap = SitemapObject(baseurl, domainname, sitemapurls, target_lang, external, sitemap_config, since_date)
 
-    # A sitemap can use a different scheme or www. form of the same host.
-    prefix = SCHEME_AND_WWW.sub("", urlfilter) if urlfilter is not None else None
+    # A sitemap can use a different scheme, www. form, host case, or encoding.
+    prefix = url_key(urlfilter) if urlfilter is not None else None
     # Guesses are fallbacks, while listed and discovered sitemaps are all followed.
     guesses: Iterator[str] = iter(())
     if not sitemap.sitemap_urls:
@@ -394,7 +386,7 @@ def sitemap_search(
             next_guess = next((guess for guess in guesses if guess not in sitemap.seen), None)
             # entries skipped by date also mean that a sitemap was found
             found = [*sitemap.urls, *sitemap.skipped]
-            if next_guess is None or any(prefix is None or SCHEME_AND_WWW.sub("", u).startswith(prefix) for u in found):
+            if next_guess is None or any(prefix is None or url_key(u).startswith(prefix) for u in found):
                 break
             sitemap.current_url = next_guess
 

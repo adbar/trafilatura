@@ -1048,3 +1048,20 @@ def test_robots_feed_is_read(monkeypatch, body):
     monkeypatch.setattr(sitemaps, "is_live_page", lambda fetched, config: True)
     monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
     assert sitemaps.sitemap_search("https://example.org/") == ["https://example.org/b"]
+
+
+@pytest.mark.parametrize(
+    "search_url,sitemap_loc,expected",
+    [
+        ("https://EXAMPLE.ORG/blog", "https://example.org/blog/post", ["https://example.org/blog/post"]),
+        ("https://example.org/@user/", "https://example.org/%40user/post", ["https://example.org/%40user/post"]),
+        ("https://example.org/%40user/", "https://example.org/@user/post", ["https://example.org/%40user/post"]),
+    ],
+)
+def test_subpage_filter_ignores_case_and_encoding(monkeypatch, search_url, sitemap_loc, expected):
+    "Subpage filtering matches regardless of host case or @ vs %40 encoding (#1161)."
+    body = f"<urlset><url><loc>{sitemap_loc}</loc></url><url><loc>https://example.org/other/post</loc></url></urlset>"
+    monkeypatch.setattr(sitemaps, "fetch_url", lambda url, **kwargs: body if url.endswith("/sitemap.xml") else None)
+    monkeypatch.setattr(sitemaps, "is_live_page", lambda url, config: True)
+    monkeypatch.setattr(sitemaps, "sleep", lambda seconds: None)
+    assert sitemaps.sitemap_search(search_url, sleep_time=0) == expected
