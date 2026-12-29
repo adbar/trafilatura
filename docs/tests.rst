@@ -79,7 +79,7 @@ Drop ``--check`` to let ``ruff format`` fix the formatting in place.
 Documentation tests
 -------------------
 
-The documentation tests need the ``docs`` extra, which requires Python 3.12 or later:
+The documentation tests need the ``docs`` extra, which requires Python 3.13 or later:
 
 .. code-block:: bash
 
@@ -224,7 +224,7 @@ an API key. Keep it off so that scores stay comparable.
 Building the documentation
 --------------------------
 
-The documentation needs the ``docs`` extra, which requires Python 3.12 or later. From the root of the repository:
+The documentation needs the ``docs`` extra, which requires Python 3.13 or later. From the root of the repository:
 
 .. code-block:: bash
 

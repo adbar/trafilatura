@@ -77,7 +77,7 @@ Good to know:
 - On Windows, activate the environment with `.venv\Scripts\activate`
 - The `-e` matters: with a plain install, scripts such as `tests/eval_gate.py` don't see your later changes
 - Code has to run on Python 3.10 and without the optional dependencies of the `all` extra
-- CI also runs the documentation tests. They need Python 3.12 or later: `uv pip install -e ".[docs]"` then `pytest docs/docs_tests.py`
+- CI also runs the documentation tests. They need Python 3.13 or later: `uv pip install -e ".[docs]"` then `pytest docs/docs_tests.py`
 - To check the coverage locally: `pytest --cov=trafilatura --cov-report=term-missing`
 
 ### Quality gate
