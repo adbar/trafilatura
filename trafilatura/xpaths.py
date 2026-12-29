@@ -66,6 +66,9 @@ _STORY_CLASS_TOKENS = (
 _MAIN_CONTENT_ID_TOKENS = ("content-main", "content-body", "contentBody")
 _MAIN_CONTENT_CLASS_TOKENS = ("content[-_]main", "content(?:-|__)body")
 
+# Stage 2 of BODY_XPATH, named so that the main extractor can widen it in recall mode (#1245).
+ARTICLE_XPATH = XPath("(.//article)[1]")
+
 BODY_XPATH = [
     XPath(
         f"""
@@ -79,7 +82,7 @@ BODY_XPATH = [
         namespaces={"re": REGEXP_NS},
     ),
     # (…)[1] = first occurrence
-    XPath("(.//article)[1]"),
+    ARTICLE_XPATH,
     XPath(
         f"""
         (.//*[self::article or self::div or self::main or self::section][
