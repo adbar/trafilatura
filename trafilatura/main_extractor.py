@@ -856,6 +856,20 @@ def extract_content(cleaned_tree: HtmlElement, options: Extractor) -> tuple[_Ele
             previous = current
     # filter output
     strip_elements(result_body, "done")
+    # Preserve word boundaries when stripping block <div> elements inside list items (#1239).
+    for div in result_body.iter("div"):
+        parent = div.getparent()
+        if parent is None or parent.tag != "item" or not (div.text or len(div)):
+            continue
+        prev = div.getprevious()
+        if prev is not None:
+            if not (prev.tail and prev.tail[-1].isspace()):
+                prev.tail = (prev.tail or "") + " "
+        elif parent.text and not parent.text[-1].isspace():
+            parent.text += " "
+        tail, following = div.tail or "", div.getnext()
+        if not tail[:1].isspace() and (tail or (following is not None and following.tag in INLINE_CARRIED)):
+            div.tail = " " + tail
     strip_tags(result_body, "div")
     # stripping the divs above merges their indentation into the preceding <lb>'s tail, so an
     # <lb> that only separated pruned blocks (ad slots, clearfix spacers) ends up carrying a
