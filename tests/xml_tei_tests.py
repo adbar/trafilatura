@@ -558,3 +558,33 @@ def test_space_before_inline_element_in_head():
     assert '<ab rend="h2" type="header">The <hi rend="#i">best</hi> option</ab>' in result
     assert '<ab rend="h2" type="header">Read the <ref target="https://example.org/guide">guide</ref></ab>' in result
     assert validate_tei(fromstring(result.encode()))
+
+
+def test_standalone_graphic_in_paragraph():
+    htmlstring = """<html><body><article>
+    <p>A first paragraph that is long enough to be kept as the main text of the article.</p>
+    <img src="https://example.org/p.jpg">
+    <p>See the chart <img src="https://example.org/chart.png"> for details.</p>
+    </article></body></html>"""
+    result = extract(htmlstring, output_format="xmltei", include_images=True, include_links=True, include_formatting=True)
+    doc = fromstring(result.encode())
+    assert validate_tei(doc)
+    entry = doc.find(".//{*}div[@type='entry']")
+    assert [child.tag.rsplit("}", 1)[-1] for child in entry] == ["p", "p", "p"]
+    assert entry[1][0].get("url") == "https://example.org/p.jpg"
+    assert entry[2][0].get("url") == "https://example.org/chart.png"
+    assert entry[2][0].tail == " for details."
+
+
+def test_standalone_graphic_tail_and_order():
+    doc = fromstring(
+        "<TEI><text><body><div><div><p>before</p></div>"
+        '<graphic src="https://example.org/p.jpg"/>caption'
+        "</div>after</body></text></TEI>"
+    )
+    check_tei(doc, None)
+    assert tostring(doc.find(".//body")) == (
+        b"<body><div><div><p>before</p></div><div>"
+        b'<p><graphic url="https://example.org/p.jpg"/>caption</p><p>after</p>'
+        b"</div></div></body>"
+    )
