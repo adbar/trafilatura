@@ -802,6 +802,8 @@ def test_robots_after_http_redirect(start, expected):
     "robots, todo, expected",
     [
         ("User-agent: *\nDisallow: /", None, ["/robots.txt"]),
+        # a leading BOM does not hide the first rule group
+        ("\ufeffUser-agent: *\nDisallow: /", None, ["/robots.txt"]),
         ("User-agent: *\nDisallow: /b", ["https://example.org/b"], ["/robots.txt"]),
         ("", None, ["/robots.txt", "/", "/a"]),
     ],

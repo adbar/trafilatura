@@ -237,7 +237,8 @@ def parse_robots(robots_url: str, data: str) -> RobotFileParser | None:
     rules.set_url(robots_url)
     # exceptions happening here
     try:
-        rules.parse(data.splitlines())
+        # a leading BOM is not whitespace, so it would hide the first User-agent line
+        rules.parse(data.lstrip("\ufeff").splitlines())
     except Exception as exc:
         LOGGER.error("cannot read robots.txt: %s", exc)
         return None
