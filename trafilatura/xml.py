@@ -342,11 +342,14 @@ def check_tei(xmldoc: _Element, url: str | None) -> _Element:
         if elem.tag not in TEI_VALID_TAGS:
             LOGGER.warning("not a TEI element, removing: %s %s", elem.tag, url)
             merge_with_parent(elem)
+    for elem in xmldoc.findall(".//text/body"):
+        _wrap_standalone_graphics(elem)
     for elem in xmldoc.findall(".//text/body//*"):
         if elem.tag in TEI_REMOVE_TAIL:
             _handle_unwanted_tails(elem)
         elif elem.tag == "div":
             _handle_text_content_of_div_nodes(elem)
+            _wrap_standalone_graphics(elem)
             _wrap_unwanted_siblings_of_div(elem)
         elif elem.tag in TEI_DIV_SIBLINGS and getattr(elem.getparent(), "tag", None) == "div":
             _handle_unwanted_tails(elem)  # e.g. text left behind by a merged element
@@ -1210,6 +1213,14 @@ def write_fullheader(teidoc: _Element, docmeta: Document) -> _Element:
     SubElement(application, "ptr", target="https://github.com/adbar/trafilatura")
 
     return header
+
+
+def _wrap_standalone_graphics(element: _Element) -> None:
+    "Wrap graphics directly inside a body or div in paragraphs for TEI conformity."
+    for graphic in element.findall("graphic"):
+        paragraph = Element("p")
+        graphic.addprevious(paragraph)
+        paragraph.append(graphic)
 
 
 def _handle_text_content_of_div_nodes(element: _Element) -> None:
