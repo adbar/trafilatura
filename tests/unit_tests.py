@@ -1489,6 +1489,8 @@ def test_external(options):
     bad_xml = '<p>Testing</p><ul style="" padding:1px; margin:15px""><b>Features:</b> <li>Saves the cost of two dedicated phone lines.</li> al station using Internet or cellular technology.</li> <li>Requires no change to the existing Fire Alarm Control Panel configuration. The IPGSM-4G connects directly to the primary and secondary telephone ports.</li>'
     res = extract(bad_xml, output_format="xml")
     assert "Features" in res
+    elem = html.fromstring('<p a:b="x" c:d class="y">Text</p>')
+    assert trafilatura.utils.sanitize_tree(elem).attrib == {"class": "y"}
 
 
 @pytest.mark.skipif(not LANGID_FLAG, reason="py3langid not installed")

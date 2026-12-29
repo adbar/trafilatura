@@ -1,7 +1,6 @@
 # pylint:disable-msg=W1401
 """
 Unit tests for the trafilatura library.
-Not included in releases due to cached pages.
 """
 
 import functools

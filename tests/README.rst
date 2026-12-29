@@ -17,9 +17,7 @@ These decisions are prompted by the need to find cost-efficient ways to define a
 Caveats
 -------
 
-This type of evaluation does not probe for duplicate segments, but Trafilatura features a LRU cache for detection of duplicate text parts.
-
-It is not evaluated whether the extracted segments are in the right order, although they are generally few and far apart.
+The scores don't cover repeated segments or the order of the text. Both are checked on the same pages in ``realworld_tests.py``.
 
 
 Running the code

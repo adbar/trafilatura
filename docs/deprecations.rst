@@ -24,7 +24,7 @@ Changes that can break existing code or alter its results without an error messa
 
 **2.4.0**
 
-- **Text inside layout tables is removed when tables are turned off**, see `choice of HTML elements <usage-python.html#choice-of-html-elements>`_
+- **Text inside layout tables is removed when tables are turned off**, unless the page has hardly any other text, see `choice of HTML elements <usage-python.html#choice-of-html-elements>`_
 - **CSV rows have 18 columns instead of 11**, see `metadata fields <usage-python.html#metadata-fields>`_
 - **Without** ``--list``, **the feed or sitemap URL itself is no longer processed**, see `link discovery <usage-cli.html#link-discovery>`_
 - **Custom date extraction parameters are merged with the defaults**, see `date <usage-python.html#date>`_

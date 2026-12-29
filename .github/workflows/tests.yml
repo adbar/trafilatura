@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ master ]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -19,7 +22,7 @@ jobs:
       with:
         python-version: "3.13"
     - name: Install uv
-      uses: astral-sh/setup-uv@v10.2.0
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         enable-cache: true
         cache-dependency-glob: pyproject.toml
@@ -29,6 +32,30 @@ jobs:
       run: |
         ruff check .
         ruff format --check --diff .
+
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+    - name: Install uv
+      uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: true
+        cache-dependency-glob: pyproject.toml
+    - name: Install dependencies
+      run: uv pip install --system -e ".[dev,all]"
+    - name: Evaluation quality gate
+      run: python tests/eval_gate.py
+    - name: Repeated segments and text order on the evaluation pages
+      if: ${{ !cancelled() }}
+      run: >-
+        python -m pytest
+        tests/realworld_tests.py::test_no_repeated_segments_eval
+        tests/realworld_tests.py::test_chunk_order_eval
 
   build:
 
@@ -43,8 +70,12 @@ jobs:
         python-version: ["3.10", "3.12", "3.14"]
         minimal: [true, false]
         include:
-          # custom OS / Python combinations (minimal dependencies)
-          - os: macos-latest
+          # custom OS / Python combinations
+          # Intel: arm64 runners often unavailable (actions/runner-images#15291)
+          - os: macos-15-intel
+            python-version: "3.11"
+            minimal: true
+          - os: ubuntu-latest
             python-version: "3.11"
             minimal: true
           - os: windows-latest
@@ -66,20 +97,12 @@ jobs:
       uses: actions/setup-python@v7
       with:
         python-version: ${{ matrix.python-version }}
-        # 3.15 is a release candidate until its final release
-        allow-prereleases: true
 
     - name: Install uv
-      uses: astral-sh/setup-uv@v10.2.0
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         enable-cache: true
         cache-dependency-glob: pyproject.toml
-
-    - name: Install packages required by pycurl
-      if: ${{ !matrix.minimal }}
-      run: |
-        sudo apt-get update
-        sudo apt-get install libcurl4-gnutls-dev libgnutls28-dev
 
     - name: Install dependencies
       run: uv pip install --system -e ".[dev${{ !matrix.minimal && ',all' || '' }}]"
@@ -90,14 +113,14 @@ jobs:
         mypy -p trafilatura
 
     - name: Test with pytest
+      env:
+        COVERAGE_CORE: sysmon
       # coverage only in the cell that uploads it
-      run: python -m pytest ${{ !matrix.minimal && matrix.python-version == '3.13' && '--cov=./ --cov-report=xml' || '' }}
-
-    - name: Evaluation quality gate
-      # deterministic given the corpus; one cell is enough, no need for the whole matrix
-      if: ${{ !matrix.minimal && matrix.python-version == '3.13' }}
-      run: |
-        python tests/eval_gate.py
+      # evaluation pages: eval job, and here once without extras
+      run: >-
+        python -m pytest
+        ${{ !matrix.minimal && matrix.python-version == '3.13' && '--cov=./ --cov-report=xml' || '' }}
+        ${{ !(matrix.minimal && matrix.python-version == '3.10') && '--deselect tests/realworld_tests.py::test_no_repeated_segments_eval --deselect tests/realworld_tests.py::test_chunk_order_eval' || '' }}
 
     - name: Test docs
       # version matches .readthedocs.yaml
