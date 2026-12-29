@@ -5,17 +5,23 @@ Functions related to the main Trafilatura extractor.
 
 import logging
 import re  # import regex as re
+from collections.abc import Callable, Iterator
 from copy import deepcopy
+from itertools import takewhile
+from typing import Any
 from urllib.parse import urljoin
 
 from lxml.etree import Element, SubElement, _Element, strip_elements, strip_tags, tostring
 from lxml.html import HtmlElement
 
 # own
+from .deduplication import duplicate_test
 from .htmlprocessing import (
     delete_by_link_density,
     handle_textnode,
+    keeps_enough,
     link_density_test_tables,
+    outer_matches,
     process_node,
     prune_unwanted_nodes,
 )
@@ -28,12 +34,14 @@ from .settings import (
     TAG_CATALOG,
     Extractor,
 )
-from .utils import FORMATTING_PROTECTED, SPACING_PROTECTED, image_src, sanitize_tree, text_chars_test, trim
+from .utils import FORMATTING_PROTECTED, SPACING_PROTECTED, image_src, sanitize_tree, text_chars_test, text_of, trim
 from .xml import _strip_block_whitespace, delete_element, separates_inline
 from .xpaths import (
     BODY_XPATH,
+    CAPTION_TEASER_DISCARD_XPATH,
     COMMENTS_DISCARD_XPATH,
     COMMENTS_DIV_TEXT_XPATH,
+    COMMENTS_HINT,
     COMMENTS_XPATH,
     DISCARD_IMAGE_ELEMENTS,
     OVERALL_DISCARD_XPATH,
@@ -53,12 +61,16 @@ CODE_LANGUAGE = re.compile(r"[\w+#.-]+")
 # blocks rebuilt as new elements by handle_textelem(), which leaves the source tail behind
 REBUILT_BLOCKS = CODES_QUOTES | {"list", "table"}
 NOT_AT_THE_END = {"head", "ref"}
-# marks a list recovered after a colon paragraph (#431): left out of the length that gates the
-# later rescues when the rest is long enough on its own, counted once the cascade has chosen
-# (trafilatura_sequence)
-DEFERRED_ATTR = "deferred"
+# article-like frames, merged with their peers (#488, #780)
+ARTICLE_BODY_XPATH = BODY_XPATH[:3]
+# sentence end of a lead (#21)
+LEAD_END = ".!?:;…。！？\"'”»)"
 # tags allowed inside a blockquote paragraph
 _QUOTE_TAGS = set(TAG_CATALOG) | {"ref", "graphic"}
+# tags that cannot be a region frame
+REGION_SKIP = {"code", "del", "graphic", "head", "hi", "item", "lb", "p", "quote", "ref"}
+# the group saves a string per word
+WORD = re.compile(r"(\w)\w*")
 
 
 def _elem_text(element: _Element) -> str:
@@ -67,7 +79,7 @@ def _elem_text(element: _Element) -> str:
     these checks must use it, or invented spaces defeat the comparison. (deduplication.py's
     duplicate_test uses its own " "-joined rendering for the separate LRU dedup.)
     Not text_content(): callers pass lxml.etree elements, which lack that lxml.html method."""
-    return trim("".join(element.itertext()))
+    return trim(text_of(element))
 
 
 def _wraps_inline(element: _Element) -> bool:
@@ -158,7 +170,7 @@ def update_elem_rendition(elem: _Element, new_elem: _Element) -> None:
 
 def is_text_element(elem: _Element | None) -> bool:
     "Find if the element contains text."
-    return elem is not None and text_chars_test("".join(elem.itertext())) is True
+    return elem is not None and text_chars_test(text_of(elem))
 
 
 def _copy_attrs(source: _Element, target: _Element) -> None:
@@ -457,9 +469,6 @@ def handle_table(table_elem: _Element, potential_tags: set[str], options: Extrac
     newtable = Element("table")
     ptags_with_div = potential_tags | {"div"}
 
-    # strip these structural elements
-    strip_tags(table_elem, "thead", "tbody", "tfoot")
-
     # Collect elements inside nested <table> descendants.  Used only in the inner cell
     # walk: skip without "done"-marking so the main extraction loop can call handle_table()
     # on each nested table separately.  Must hold the elements (not id()) — lxml proxies are
@@ -585,7 +594,7 @@ def recover_wild_text(
     result_body: _Element,
     options: Extractor,
     potential_tags: set[str] | None = None,
-    pairs: list[tuple[HtmlElement, HtmlElement]] | None = None,
+    full_len: int | None = None,
 ) -> _Element:
     """Look for all previously unconsidered wild elements, including outside of the determined
     frame and throughout the document to recover potentially missing text parts.
@@ -595,8 +604,8 @@ def recover_wild_text(
     the stronger rescues that run after this one (compare_extraction, the baseline rescue,
     the recall escalation).
 
-    `pairs` maps the main pass sources to their copies in `tree`, so that what the main
-    pass took is removed after pruning, which still sees the whole page.
+    `tree` is what the main pass left of the page, `full_len` the text length before it,
+    so that the prune guard still judges the whole page.
     """
     LOGGER.debug("Recovering wild text elements")
     # copy: the recall branch below mutates potential_tags, must not leak back to the caller
@@ -611,30 +620,17 @@ def recover_wild_text(
         search_expr += (
             "|.//list[preceding-sibling::*[1][self::p][substring(normalize-space(), string-length(normalize-space()))=':']]"
         )
-    # prune; in fast mode (no external comparator to defer to) keep teaser-class blocks, some of
-    # which are real content — this is the last-resort path after the confident extractor failed
-    pairs = pairs or []
-    # texts and tails the main pass took after copying them, before pruning merges tails into them
-    for source, twin in pairs:
-        if twin.text and not source.text:
-            twin.text = None
-        moved = source.getroottree().getroot() is result_body
-        if twin.tail and (moved or (source.tag == "done" and source.tail is None)):
-            twin.tail = None
-    parents = {twin for _, twin in pairs if len(twin) > 0 and twin.getparent() is not None}
-    search_tree = prune_unwanted_sections(tree, potential_tags, options, keep_teasers=options.fast)
-    # remove sources marked done or moved into the output, and containers left empty,
-    # bottom-up so that nested containers empty out in turn
-    for source, twin in reversed(pairs):
-        moved = source.getroottree().getroot() is result_body
-        emptied = twin in parents and len(twin) == 0 and not twin.text
-        if source.tag == "done" or moved or emptied:
-            # emitted tails were cleared above, the removed block separated the texts around it
-            if twin.tail and not twin.tail[0].isspace():
-                twin.tail = " " + twin.tail
-            delete_element(twin)
+    # drop what the main pass took: consumed elements and the containers it emptied, innermost first
+    for elem in reversed(list(tree.iter("done", "article", "div", "main", "section"))):
+        if elem.tag == "done" or (len(elem) == 0 and not elem.text):
+            # the removed block separated the texts around it
+            if elem.tail and not elem.tail[0].isspace():
+                elem.tail = " " + elem.tail
+            delete_element(elem)
+    # last resort in fast mode: keep teasers, some are real content
+    search_tree = prune_unwanted_sections(tree, potential_tags, options, keep_teasers=options.fast, full_len=full_len)
     subelems = search_tree.xpath(search_expr)
-    # dedup against the pre-main-pass snapshot: skip what the main pass already took -- exact
+    # dedup against the main text: skip what the main pass already took -- exact
     # match (not length-gated, #634; accepted cost: identical-text elements collapse) or a
     # length-gated substring (a <p> folded into its <list> container)
     elem_texts = [_elem_text(el) for el in result_body]
@@ -665,9 +661,6 @@ def recover_wild_text(
             or (under_cap and ((len(text) > MIN_DUPLICATE_LENGTH and text in existing) or (fragment and fragment in existing)))
         ):
             continue
-        # in the default mode only the colon rule above adds lists here
-        if options.focus == "balanced" and processed.tag == "list":
-            processed.set(DEFERRED_ATTR, "1")
         result_body.append(processed)
         if under_cap:
             existing += "\n" + (fragment or text)
@@ -680,40 +673,34 @@ def prune_unwanted_sections(
     potential_tags: set[str],
     options: Extractor,
     keep_teasers: bool = False,
+    full_len: int | None = None,
 ) -> HtmlElement:
     "Rule-based deletion of targeted document sections"
     favor_precision = options.focus == "precision"
     # prune the rest
-    tree = prune_unwanted_nodes(tree, OVERALL_DISCARD_XPATH, with_backup=True)
-    # decide if images are preserved
-    if "graphic" not in potential_tags:
+    tree = prune_unwanted_nodes(tree, OVERALL_DISCARD_XPATH, with_backup=True, full_len=full_len)
+    drop_captions = "graphic" not in potential_tags
+    if options.focus != "recall" and not keep_teasers:
+        tree = prune_unwanted_nodes(tree, CAPTION_TEASER_DISCARD_XPATH if drop_captions else TEASER_DISCARD_XPATH)
+    elif drop_captions:
         tree = prune_unwanted_nodes(tree, DISCARD_IMAGE_ELEMENTS)
-    # balance precision/recall
-    if options.focus != "recall":
-        # teaser-class blocks are sometimes real content; keep them on the recovery path,
-        # which only runs once the confident extractor has already come up short
-        if not keep_teasers:
-            tree = prune_unwanted_nodes(tree, TEASER_DISCARD_XPATH)
-        if favor_precision:
-            tree = prune_unwanted_nodes(tree, PRECISION_DISCARD_XPATH)
-    # remove elements by link density, several passes
-    for _ in range(2):
-        tree = delete_by_link_density(tree, "div", backtracking=True, favor_precision=favor_precision)
-        tree = delete_by_link_density(tree, "list", backtracking=False, favor_precision=favor_precision)
-        tree = delete_by_link_density(tree, "p", backtracking=False, favor_precision=favor_precision)
+    if favor_precision:
+        tree = prune_unwanted_nodes(tree, PRECISION_DISCARD_XPATH)
+    # remove elements by link density, twice: a removal can make another one stand out
+    for tag in ("div", "list", "p") * 2:
+        tree = delete_by_link_density(tree, tag, favor_precision=favor_precision)
     # tables
     if "table" in potential_tags or favor_precision:
         # collect before deleting: removing a table mid-iteration can make tree.iter() skip a table
         # that follows a deleted one containing a nested table (iterator descends into the detached subtree)
-        boilerplate_tables = [elem for elem in tree.iter("table") if link_density_test_tables(elem) is True]
-        for elem in boilerplate_tables:
+        for elem in [e for e in tree.iter("table") if link_density_test_tables(e)]:
             delete_element(elem, keep_tail=False)
     if favor_precision:
         # delete trailing titles
         while len(tree) > 0 and (tree[-1].tag == "head"):
             delete_element(tree[-1], keep_tail=False)
-        tree = delete_by_link_density(tree, "head", backtracking=False, favor_precision=True)
-        tree = delete_by_link_density(tree, "quote", backtracking=False, favor_precision=True)
+        tree = delete_by_link_density(tree, "head", favor_precision=True)
+        tree = delete_by_link_density(tree, "quote", favor_precision=True)
     # after the link density tests, which need the refs
     strip_tags(tree, "span", *(() if "ref" in potential_tags else ("ref",)))
     return tree
@@ -731,7 +718,186 @@ def _has_enough_paragraph_text(tree: _Element, minimum: int) -> bool:
     return False
 
 
+def _is_sentence(text: str) -> bool:
+    return len(text) >= 50 and text[-1] in LEAD_END
+
+
+def _div_lead(element: _Element) -> _Element | None:
+    "The sentence-like lead of a div holding blocks, as a paragraph (#21)."
+    text = element.text.strip() if element.tag == "div" and element.text else ""
+    if (
+        not _is_sentence(text)
+        or "w3-code" in element.get("class", "")
+        or all(child.tag in INLINE_CARRIED for child in element)
+    ):
+        return None
+    lead = Element("p")
+    lead.text = trim(text)
+    return lead
+
+
+def _merge_peers(frame: HtmlElement, tree: HtmlElement, threads: bool = False) -> HtmlElement:
+    "Merge an article split over elements sharing the frame's tag and class (#488, #780)."
+    cls = frame.get("class", "")
+    tokens = set(cls.split())
+
+    def same(elem: _Element) -> bool:
+        return elem.tag == frame.tag and elem.get("class") == cls
+
+    def size(elem: HtmlElement) -> int:
+        return len(elem.text_content())
+
+    own = size(frame)
+    # no class, or already a whole document (preloaded next articles)
+    if not tokens or own >= 5000:
+        return frame
+    members: list[HtmlElement] = []
+    parent = next(frame.iterancestors())
+    peers = [elem for elem in parent if same(elem)]
+    siblings = len(peers) >= 2
+    if siblings:
+        ancestor = parent
+    else:
+        # peers elsewhere in the page: inside one article, else only twins of the frame
+        peers = [elem for elem in tree.iter(str(frame.tag)) if same(elem) and not any(same(a) for a in elem.iterancestors())]
+        if len(peers) < 2:
+            return frame
+        # in page order: what holds the first and the last peer holds them all
+        others = set(peers[-1].iterancestors())
+        common = next(a for a in peers[0].iterancestors() if a in others)
+        if not any(a.tag == "article" for a in (common, *common.iterancestors())):
+            # articles are self-contained items (cards, reviews, blog index entries)
+            if frame.tag == "article":
+                return frame
+
+            def twin(elem: HtmlElement) -> bool:
+                text, links = size(elem), sum(size(r) for r in elem.iter("ref"))
+                return elem is frame or (text >= 0.2 * own and 2 * links < text)
+
+            peers = [p for p in peers if twin(p)]
+            if len(peers) < 2 or peers[0] is not frame or sum(size(p) for p in peers) < 0.2 * size(common):
+                return frame
+            # the twins and the sentences between them
+            order = list(common.iter(str(frame.tag), "p"))
+            inside = set(peers)
+            members = [
+                e
+                for e in order[order.index(peers[0]) : order.index(peers[-1]) + 1]
+                if e in inside
+                or (e.tag == "p" and not any(a in inside for a in e.iterancestors()) and _is_sentence(trim(e.text_content())))
+            ]
+        ancestor = common
+    sizes = [size(p) for p in peers]
+    total = sum(sizes)
+    # include_links moves href to target
+    linked = all(p.xpath(".//ref[starts-with(@href,'http') or starts-with(@target,'http')]") for p in peers)
+    # separately addressable articles: forum posts with ids, product cards linking out
+    ids = {p.get("id") for p in peers if p.get("id")}
+    if frame.tag == "article" and not threads and (2 * len(ids) > len(peers) or linked):
+        return frame
+    # teaser cards, unless a full-size peer sits among more text outside the peers (accordion)
+    exempt = max(sizes) >= 2000 and size(ancestor) - total > total
+    teasers = own < 1000 and linked and not exempt
+    if teasers or total / len(peers) < 300:
+        return frame
+    # siblings that are peers or share a class with the frame, without other same-tag boxes (sidebars)
+    if siblings and not exempt:
+        keep = {i for i, e in enumerate(parent) if e.tag == frame.tag and tokens & set(e.get("class", "").split())}
+        first, last = min(keep), max(keep)
+        members = [e for i, e in enumerate(parent) if first <= i <= last and (i in keep or e.tag != frame.tag)]
+    if members:
+        ancestor = frame.makeelement("div", {})
+        peers[0].addprevious(ancestor)
+        ancestor.extend(members)
+    # each peer's own lead becomes a paragraph
+    for peer in peers:
+        if text_chars_test(peer.text):
+            peer_lead = peer.makeelement("p", {})
+            peer_lead.text, peer.text = peer.text, None
+            peer.insert(0, peer_lead)
+    return ancestor
+
+
+def _words(text: str | None) -> int:
+    return len(WORD.findall(text)) if text and not text.isspace() else 0
+
+
+def _top_region(tree: HtmlElement) -> tuple[HtmlElement | None, float]:
+    """The container balancing the share of the page's non-link words it holds and its non-link density,
+    with its share of all words."""
+    body = tree.find(".//body")
+    body = tree if body is None else body
+    order = list(body.iter("*"))
+    in_link = {elem for ref in body.iter("ref") for elem in ref.iter()}
+    total, linked, widest = dict.fromkeys(order, 0), dict.fromkeys(order, 0), dict.fromkeys(order, 0)
+    # children before parents
+    for elem in reversed(order):
+        total[elem] += _words(elem.text)
+        if elem in in_link:
+            linked[elem] = total[elem]
+        parent = elem.getparent()
+        if elem is not body and parent is not None:
+            total[parent] += total[elem] + _words(elem.tail)
+            linked[parent] += linked[elem]
+            widest[parent] = max(widest[parent], total[elem])
+    page, page_text = max(total[body], 1), max(total[body] - linked[body], 1)
+
+    def score(elem: HtmlElement) -> float:
+        recall = (total[elem] - linked[elem]) / page_text
+        # relative to the page's density, capped at 3 times
+        purity = min(recall / (total[elem] / page), 3) / 3
+        # weighted harmonic mean
+        return 1.5 * recall * purity / (0.5 * purity + recall + 1e-9)
+
+    # no wrappers whose words all sit in one child
+    candidates = [elem for elem in order if elem.tag not in REGION_SKIP and widest[elem] < total[elem]]
+    region = max(candidates, key=score, default=None)
+    return region, 0 if region is None else total[region] / page
+
+
+def _cut_after_region(frame: HtmlElement) -> None:
+    "Remove what follows the best region inside the frame if it holds most of the frame's words."
+    region, share = _top_region(frame)
+    if region is None or region.tag not in ("div", "section", "article", "main") or not 0.6 <= share < 1:
+        return
+    for elem in (region, *region.iterancestors()):
+        if elem is frame:
+            break
+        elem.tail = None
+        for sibling in list(elem.itersiblings()):
+            delete_element(sibling, keep_tail=False)
+
+
+def _region_leads(region: HtmlElement) -> list[HtmlElement]:
+    "Sentence-like paragraphs before the region or one of its ancestors, in page order."
+    found = []
+    for node in (region, *region.iterancestors()):
+        if node.tag in ("body", "html"):
+            break
+        for prev in node.itersiblings("p", preceding=True):
+            text = trim(" ".join(prev.itertext()))
+            links = sum(len(" ".join(ref.itertext())) for ref in prev.iter("ref"))
+            if _is_sentence(text) and 2 * links < len(text):
+                found.append(prev)
+    return found[::-1]
+
+
+def _frames(tree: HtmlElement) -> Iterator[tuple[Callable[[HtmlElement], Any] | None, HtmlElement]]:
+    "The first match of each BODY_XPATH expression, else the best region of the page (expression None)."
+    found = False
+    for expr in BODY_XPATH:
+        subtree = next(iter(expr(tree, limit=1)), None)
+        if subtree is not None:
+            found = True
+            yield expr, subtree
+    # a region the discard guard would keep whole is no frame
+    region = None if found else _top_region(tree)[0]
+    if region is not None and keeps_enough(region, outer_matches(region, OVERALL_DISCARD_XPATH)):
+        yield None, region
+
+
 def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[str]]:
+    "Main pass over the content frames."
     # init
     potential_tags = set(TAG_CATALOG)
     if options.tables is True:
@@ -741,24 +907,34 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
     if options.links:
         potential_tags.add("ref")
     result_body = Element("body")
+    # div leads emitted in the main pass, with their source divs
+    leads: dict[_Element, _Element] = {}
+    # text length of the region frame (0 = no region) and the paragraphs leading into it
+    region_size = 0
+    region_leads: list[HtmlElement] = []
+    precision = options.focus == "precision"
     # iterate
-    for expr in BODY_XPATH:
-        # select tree if the expression has been found
-        subtree = next((s for s in expr(tree) if s is not None), None)
-        if subtree is None:
-            continue
+    for expr, subtree in _frames(tree):
+        if expr is None:
+            region_size = len(trim(" ".join(subtree.itertext())))
+            region_leads = _region_leads(subtree)
+        if expr in ARTICLE_BODY_XPATH:
+            # with precision the later posts of a thread have no other way in
+            frame, subtree = subtree, _merge_peers(subtree, tree, threads=precision)
+            if subtree is frame:
+                _cut_after_region(subtree)
         # prune the subtree
         subtree = prune_unwanted_sections(subtree, potential_tags, options)
         # skip if empty tree
         if len(subtree) == 0:
             continue
         # no paragraphs containing text, or not enough
-        factor = 1 if options.focus == "precision" else 3
-        if not _has_enough_paragraph_text(subtree, options.min_extracted_size * factor):
+        minimum = options.min_extracted_size * (1 if precision else 3)
+        if "div" not in potential_tags and not _has_enough_paragraph_text(subtree, minimum):
             potential_tags.add("div")
         LOGGER.debug(sorted(potential_tags))
 
-        subelems = subtree.xpath(".//*")
+        subelems: list[Any] = list(subtree.iterdescendants("*"))
         # a single text run (only lb or inline elements): process the frame itself
         # lb-only frames go there unconditionally, a failed main pass then hands them to the recovery
         tags = {e.tag for e in subelems}
@@ -781,12 +957,17 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
                 continue
             # handlers may rename the element to "done", so read these first
             tag, tail = elem.tag, elem.tail
+            if "div" not in potential_tags and (div_lead := _div_lead(elem)) is not None:
+                result_body.append(div_lead)
+                leads[div_lead] = elem
             processed_elem = handle_textelem(elem, potential_tags, options)
             if processed_elem is not None:
                 result_body.append(processed_elem)
-                # a copy leaves its source behind for a later, wider subtree
+                # a copy leaves its source behind for a later, wider subtree, without the tail it carries
                 if elem.getroottree().getroot() is not result_body:
                     elem.tag = "done"
+                    if processed_elem.tail is not None:
+                        elem.tail = None
             # text right after a rebuilt block is a paragraph of its own, like an <lb> tail,
             # unless the handler already carried it over (a code block copied as a whole)
             if tag in REBUILT_BLOCKS and text_chars_test(tail) and (processed_elem is None or processed_elem.tail is None):
@@ -795,56 +976,78 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
                 if process_node(tail_elem, options) is not None:
                     result_body.append(tail_elem)
                     elem.tail = None
-            # a tail carried by a copy is taken from the source too
-            elif (
-                processed_elem is not None
-                and processed_elem.tail is not None
-                and elem.getroottree().getroot() is not result_body
-            ):
-                elem.tail = None
         # remove trailing titles
         while len(result_body) > 0 and (result_body[-1].tag in NOT_AT_THE_END):
             delete_element(result_body[-1], keep_tail=False)
-        # exit once there is real content, not just a lone image
-        if sum(e.tag != "graphic" for e in result_body) > 1:
-            LOGGER.debug(trim(str(expr)))
+        # exit once there is real content, not just a lone image or div leads
+        if sum(e.tag != "graphic" and e not in leads for e in result_body) > 1:
+            LOGGER.debug("frame: %s %s", subtree.tag, subtree.attrib)
             if lead is not None:
                 result_body.insert(start, lead)
                 subtree.text = None
+            blocks = "\n".join(trim(" ".join(e.itertext())) for e in result_body if e not in leads) if leads else ""
+            for div_lead, div in leads.items():
+                # a lead repeated in the blocks or by an earlier lead is the dropped copy
+                text = trim(div_lead.text or "")
+                repeated = len(blocks) <= DEDUPE_SCAN_CAP and text in blocks
+                if repeated or (options.dedup and duplicate_test(div_lead, options)):
+                    result_body.remove(div_lead)
+                blocks += "\n" + text
+                div.tag = "done"
             break
-    temp_text = " ".join(result_body.itertext()).strip()
+        # rejected frame: the lead goes back to its div, unless blocks of this frame follow it
+        for div_lead in takewhile(leads.__contains__, result_body[::-1]):
+            result_body.remove(div_lead)
+            del leads[div_lead]
+        for div in leads.values():
+            div.text = None
+    # leads and top-level tails do not count toward the minimum size
+    temp_text = trim(" ".join(result_body.itertext()))
+    if leads or any(e.tail for e in result_body):
+        nolead = trim(" ".join(t for e in result_body if e not in leads for t in e.itertext()))
+        if len(nolead) < options.min_extracted_size:
+            temp_text = nolead
+    if region_size:
+        # too little of the region's text
+        if len(temp_text) < 0.3 * region_size:
+            return Element("body"), "", potential_tags
+        if region_leads:
+            processed = []
+            for region_lead in region_leads:
+                elem = handle_textelem(region_lead, potential_tags, options)
+                if elem is not None:
+                    processed.append(elem)
+                    # a copy leaves its source behind for the recovery
+                    if elem is not region_lead:
+                        region_lead.tag = "done"
+            result_body[:0] = processed
+            temp_text = trim(" ".join(result_body.itertext()))
     return result_body, temp_text, potential_tags
 
 
-def extract_content(cleaned_tree: HtmlElement, options: Extractor) -> tuple[_Element, str]:
+def extract_content(
+    cleaned_tree: HtmlElement, options: Extractor, rebuild: Callable[[], HtmlElement] | None = None
+) -> tuple[_Element, str]:
     """Find the main content of a page using a set of XPath expressions,
     then extract relevant elements, strip them of unwanted subparts and
     convert them"""
-    # backup
-    backup_tree = deepcopy(cleaned_tree)
-    # source order before the main pass moves elements, the backup keeps it
-    order = list(cleaned_tree.iter())
+    # backup for the recovery, a copy unless the tree can be built again
+    if rebuild is None:
+        backup_tree = deepcopy(cleaned_tree)
+        rebuild = lambda: backup_tree  # noqa: E731
+    full_len = len(cleaned_tree.text_content())
 
+    # live element proxies are reused by every walk of the main pass
+    _alive = list(cleaned_tree.iter("*"))
     result_body, temp_text, potential_tags = _extract(cleaned_tree, options)
 
     # try parsing wild <p> elements if nothing found or text too short
     # todo: test precision and recall settings here
     if len(result_body) == 0 or len(temp_text) < options.min_extracted_size:
-        pairs = list(zip(order, backup_tree.iter(), strict=True))
-        result_body = recover_wild_text(backup_tree, result_body, options, potential_tags, pairs)
-        temp_text = " ".join(result_body.itertext()).strip()
-        # the recovered lists are left out of the rescue lengths only if the rest is long enough on its own
-        deferred = result_body.findall(f"list[@{DEFERRED_ATTR}]")
-        if deferred:
-            gated = deepcopy(result_body)
-            for elem in gated.findall(f"list[@{DEFERRED_ATTR}]"):
-                delete_element(elem, keep_tail=False)
-            gated_text = " ".join(gated.itertext()).strip()
-            if len(gated_text) >= options.min_extracted_size:
-                temp_text = gated_text
-            else:
-                for elem in deferred:
-                    del elem.attrib[DEFERRED_ATTR]
+        # search what the main pass left, or the whole page if it found nothing (its pruning may have removed the text)
+        rest = cleaned_tree if len(result_body) > 0 else rebuild()
+        result_body = recover_wild_text(rest, result_body, options, potential_tags, full_len)
+        temp_text = trim(" ".join(result_body.itertext()))
     # drop substantial elements repeating the previous one (overlapping-candidate / recovery artifact);
     # length-gated so short genuine repeats stay for the dedup (#778) and tree-size guards
     previous = None
@@ -898,9 +1101,10 @@ def extract_comments(tree: HtmlElement, options: Extractor) -> tuple[_Element, s
     comments_body = Element("body")
     # define iteration strategy
     potential_tags = set(TAG_CATALOG)  # not div: trouble with <div class="comment-author meta">
-    for expr in COMMENTS_XPATH:
+    candidates = COMMENTS_HINT(tree)
+    for expr in COMMENTS_XPATH if candidates else ():
         # select tree if the expression has been found
-        subtree = next((s for s in expr(tree) if s is not None), None)
+        subtree = next(iter(expr(tree, limit=1, among=candidates)), None)
         if subtree is None:
             continue
         # prune
@@ -924,7 +1128,7 @@ def extract_comments(tree: HtmlElement, options: Extractor) -> tuple[_Element, s
                 comments_body.append(processed)
         # control
         if len(comments_body) > 0:  # if it has children
-            LOGGER.debug(expr)
+            LOGGER.debug("comments: %s %s", subtree.tag, subtree.attrib)
             # remove corresponding subtree
             delete_element(subtree, keep_tail=False)
             break

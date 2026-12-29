@@ -7,15 +7,16 @@ import json
 import logging
 import re
 import warnings
+from collections.abc import Callable
 from configparser import ConfigParser
 from copy import copy
 from typing import Any, Literal
 
-from lxml.etree import Element, XPath, _Element, strip_tags
+from lxml.etree import Element, XPath, _Element, strip_elements, strip_tags
 from lxml.html import HtmlElement
 
 # own
-from .baseline import baseline, html2txt
+from .baseline import baseline, page_text
 from .deduplication import LRUCache, content_fingerprint, duplicate_test
 from .external import compare_extraction, justext_rescue
 from .htmlprocessing import (
@@ -24,7 +25,7 @@ from .htmlprocessing import (
     prune_unwanted_nodes,
     tree_cleaning,
 )
-from .main_extractor import DEFERRED_ATTR, _elem_text, extract_comments, extract_content
+from .main_extractor import _elem_text, extract_comments, extract_content
 from .metadata import Document, extract_metadata
 from .settings import DEFAULT_CONFIG, Extractor, sanitize_source, use_config
 from .utils import (
@@ -160,24 +161,33 @@ def _forum_thread_page(tree: HtmlElement) -> bool:
 
 
 def _prepare_tree(tree: HtmlElement, options: Extractor, url: str | None) -> HtmlElement:
-    "Clean and convert a copy of the raw tree."
-    return convert_tags(tree_cleaning(copy(tree), options), options, url)
+    "Clean and convert the raw tree in place."
+    return convert_tags(tree_cleaning(tree, options), options, url)
 
 
-def _extract_and_compare(cleaned_tree: HtmlElement, tree: HtmlElement, options: Extractor) -> tuple[_Element, str]:
+def _extract_and_compare(
+    cleaned_tree: HtmlElement, tree: HtmlElement, options: Extractor, rebuild: Callable[[], HtmlElement] | None = None
+) -> tuple[_Element, str]:
     "Cascade stages 1-2: main extractor, then the external comparison unless in fast mode."
-    postbody, temp_text = extract_content(cleaned_tree, options)
+    postbody, temp_text = extract_content(cleaned_tree, options, rebuild)
     if not options.fast:
         postbody, temp_text = compare_extraction(tree, postbody, temp_text, options)
     return postbody, temp_text
 
 
-def _recall_retry(esc_tree: HtmlElement, r_options: Extractor, url: str | None) -> tuple[_Element, str]:
+def _recall_retry(esc_tree: HtmlElement, options: Extractor, url: str | None) -> tuple[_Element, str]:
     """Stage-4 retry: re-run cascade stages 1-2 in recall mode on the escalation input
     (arrives comment-pruned, or intact on a thread-forum where posts are content).
     Deliberately no comment capture, no baseline (it already ran on the full page; on a
     comment-pruned tree it only yields an indistinguishable boilerplate dump), no escalation."""
-    return _extract_and_compare(_prepare_tree(esc_tree, r_options, url), esc_tree, r_options)
+    # a copy so a shared Extractor never leaks the "recall" focus back to the caller
+    options = copy(options)
+    options.focus = "recall"
+
+    def prepare() -> HtmlElement:
+        return _prepare_tree(copy(esc_tree), options, url)
+
+    return _extract_and_compare(prepare(), esc_tree, options, prepare)
 
 
 def trafilatura_sequence(
@@ -201,30 +211,43 @@ def trafilatura_sequence(
     ``bare_extraction``/``extract`` instead.
     """
     is_forum = _forum_thread_page(tree)
+    # dead weight in every copy and text measure below, only baseline() reads the JSON-LD
+    for script in list(tree.iter("script", "style")):
+        if script.get("type") != "application/ld+json":
+            delete_element(script)
+    for head in tree.iterchildren("head"):
+        strip_elements(head, "link", "meta", with_tail=False)
     # raw-tree prune so the external extractors inherit it too: readability would otherwise
     # pick the longest appended article over the real one
     tree = prune_unwanted_nodes(tree, RAW_TREE_PRUNE_XPATH)
     # comments off: prune the raw tree so all stages inherit it, lists are still ol/ul here
     if not options.comments and (options.focus == "precision" or not is_forum):
         tree = prune_unwanted_nodes(tree, REMOVE_COMMENTS_AND_LISTS_XPATH)
-    cleaned_tree = _prepare_tree(tree, options, url)
+    # fast precision mode has no later stage that reads the raw tree
+    single_use = options.fast and options.focus == "precision" and not is_forum
 
-    commentsbody, temp_comments = Element("body"), ""
-    forum_posts = None
-    if options.comments:
-        commentsbody, temp_comments, cleaned_tree = extract_comments(cleaned_tree, options)
-        if temp_comments and is_forum:
-            # thread-forum: the "comments" are the posts -> rebuild the body from the raw tree;
-            # keep the capture aside, salvaged below if the cascade drops the posts
-            forum_posts = commentsbody
-            commentsbody, temp_comments = Element("body"), ""
-            cleaned_tree = _prepare_tree(tree, options, url)
-    if options.focus == "precision" and not is_forum:
-        # NOT redundant with the raw-tree prune above: this runs POST-conversion, where lists are <list>
-        # and match the xpath's self::list (dl lists, disqus ids, and all lists if comments are on)
-        cleaned_tree = prune_unwanted_nodes(cleaned_tree, REMOVE_COMMENTS_XPATH)
+    def prepare() -> tuple[HtmlElement, _Element, str, _Element | None]:
+        cleaned_tree = _prepare_tree(tree if single_use else copy(tree), options, url)
+        commentsbody, temp_comments = Element("body"), ""
+        forum_posts = None
+        if options.comments:
+            commentsbody, temp_comments, cleaned_tree = extract_comments(cleaned_tree, options)
+            if temp_comments and is_forum:
+                # thread-forum: the "comments" are the posts -> rebuild the body from the raw tree;
+                # keep the capture aside, salvaged below if the cascade drops the posts
+                forum_posts = commentsbody
+                commentsbody, temp_comments = Element("body"), ""
+                cleaned_tree = _prepare_tree(copy(tree), options, url)
+        if options.focus == "precision" and not is_forum:
+            # NOT redundant with the raw-tree prune above: this runs POST-conversion, where lists are <list>
+            # and match the xpath's self::list (dl lists, disqus ids, and all lists if comments are on)
+            cleaned_tree = prune_unwanted_nodes(cleaned_tree, REMOVE_COMMENTS_XPATH)
+        return cleaned_tree, commentsbody, temp_comments, forum_posts
 
-    postbody, temp_text = _extract_and_compare(cleaned_tree, tree, options)
+    cleaned_tree, commentsbody, temp_comments, forum_posts = prepare()
+    # the deduplication would count the comments twice
+    rebuild = None if single_use or options.dedup else lambda: prepare()[0]
+    postbody, temp_text = _extract_and_compare(cleaned_tree, tree, options, rebuild)
 
     # 3. rescue: baseline on the original tree, accepted only if it adds text (#896)
     if len(temp_text) < options.min_extracted_size and options.focus != "precision":
@@ -238,23 +261,21 @@ def trafilatura_sequence(
 
     # 4. recall escalation: a short extraction covering little of the page suggests
     # under-extraction (non-article layout). Try justext, then a recall retry in balanced mode.
-    # NOTE: the page measure html2txt(tree) is coupled to BASIC_CLEAN_XPATH — see settings.py.
+    # NOTE: the page measure page_text(tree) is coupled to BASIC_CLEAN_XPATH — see xpaths.py.
+    minimum = len(temp_text) / ESCALATION_PAGE_SHARE
     if (
         options.focus != "precision"
         and (options.focus == "balanced" or not options.fast)
         and 0 < len(temp_text) < ESCALATION_MAX_LENGTH
-        and len(temp_text) < ESCALATION_PAGE_SHARE * len(html2txt(tree))
+        and len(page_text(tree, minimum)) > minimum
     ):
-        # a copy so a shared Extractor never leaks the "recall" focus back to the caller
-        r_options = copy(options)
-        r_options.focus = "recall"
         # strip comment containers from the escalation input (dup risk if captured, reader comments if not),
         # ol/ul comment lists only if captured (#881). Not on a thread-forum, where the retry rescues the posts.
         # Comments off: already pruned
         esc_tree = (
             tree
             if is_forum or not options.comments
-            else prune_unwanted_nodes(copy(tree), REMOVE_COMMENTS_AND_LISTS_XPATH if temp_comments else REMOVE_COMMENTS_XPATH)
+            else prune_unwanted_nodes(tree, REMOVE_COMMENTS_AND_LISTS_XPATH if temp_comments else REMOVE_COMMENTS_XPATH)
         )
         # justext reaches div-buried content the rule retry misses, accepted when it clearly
         # outgrows the main text. No region scoping of its own -> esc_tree is comment-pruned above
@@ -272,18 +293,11 @@ def trafilatura_sequence(
         elif options.focus != "recall":
             r_text = ""
             try:
-                r_body, r_text = _recall_retry(esc_tree, r_options, url)
+                r_body, r_text = _recall_retry(esc_tree, options, url)
             except Exception as err:  # pragma: no cover
                 LOGGER.warning("recall retry failed: %s %s", err, url)
             if len(r_text) >= options.min_extracted_size and len(r_text) > ESCALATION_ACCEPT_RATIO * len_text:
                 postbody, temp_text, forum_posts = r_body, r_text, None
-
-    # lists recovered after a colon (#431) stayed out of the lengths above, count them now
-    deferred = postbody.findall(f"list[@{DEFERRED_ATTR}]")
-    if deferred:
-        for elem in deferred:
-            del elem.attrib[DEFERRED_ATTR]
-        temp_text = " ".join(postbody.itertext()).strip()
 
     if forum_posts is not None:
         # a gate (escalation length, precision) blocked the cascade from restoring the posts:

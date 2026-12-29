@@ -9,7 +9,7 @@ from copy import copy
 
 # third-party
 from lxml import html
-from lxml.etree import SubElement, _Element, strip_tags, tostring
+from lxml.etree import SubElement, _Element, strip_tags
 from lxml.html import HtmlElement
 
 # own
@@ -17,67 +17,44 @@ from .htmlprocessing import convert_tags, prune_unwanted_nodes, tree_cleaning
 from .justext_lite import HEADINGS, extract_paragraphs, tidy_spacing
 from .main_extractor import handle_image
 from .readability_lxml import Document as ReadabilityDocument  # fork
-from .settings import COOKIE_CONSENT_XPATH, Extractor
-from .utils import fromstring_bytes, trim
+from .readability_lxml import summary_fits
+from .settings import Extractor
+from .utils import fromstring_bytes, text_of, trim
 from .xml import TEI_VALID_TAGS, delete_element
 from .xpaths import OVERALL_DISCARD_XPATH
 
 LOGGER = logging.getLogger(__name__)
 
-SANITIZED_XPATH = ".//aside|.//audio|.//button|.//fencedframe|.//fieldset|.//figure|.//footer|.//iframe|.//input|.//label|.//link|.//nav|.//noindex|.//noscript|.//object|.//option|.//select|.//source|.//svg|.//time"
+UNCLEAN_TAGS = "aside audio button fencedframe fieldset figure footer iframe input label link nav noindex noscript object option select source svg time".split()
 
 # adopt justext only when the text it replaces is at most this much longer (swept 2-4: every
 # (3, 4]-band page was justext wrongly replacing a longer, closer-to-target extraction)
 JUSTEXT_OVERRIDE_RATIO = 3
 
 
-def try_readability(htmlinput: HtmlElement) -> HtmlElement:
-    """Safety net: try with the generic algorithm readability"""
+def try_readability(htmlinput: HtmlElement, limit: float = 0) -> HtmlElement:
+    "Safety net: try readability, a text up to the limit is of no use."
     try:
         doc = ReadabilityDocument(htmlinput, min_text_length=25)
         # force conversion to utf-8 (see #319)
-        summary = fromstring_bytes(doc.summary())
+        summary = fromstring_bytes(doc.summary(limit))
         return summary if summary is not None else HtmlElement()
     except Exception as err:
         LOGGER.warning("readability_lxml failed: %s", err)
         return HtmlElement()
 
 
-def _prefer_readability(
-    body: _Element,
-    algo_body: HtmlElement,
-    algo_text: str,
-    len_text: int,
-    len_algo: int,
-    options: Extractor,
-) -> bool:
-    """Decide whether the readability output should replace the own extraction."""
-    # readability empty, or same length as the own extraction (assumed same content)
-    if len_algo in (0, len_text):
-        return False
-    # own extraction much longer
-    if len_text > 2 * len_algo:
-        return False
-    return (
-        # own text empty
-        len_text == 0
-        # readability much longer, unless it grabbed raw JSON (#632)
-        or (len_algo > 2 * len_text and not algo_text.startswith("{"))
-        # own extraction structurally deficient: no paragraph text or table-dominated
-        or (
-            len_algo > options.min_extracted_size * 2
-            and (not body.xpath(".//p//text()") or len(body.findall(".//table")) > len(body.findall(".//p")))
-        )
-        # recall mode: readability output substantially longer
-        or (options.focus == "recall" and len_algo > 1.5 * len_text and not algo_text.startswith("{"))
-        # recall mode: readability recovers a headed article (#354)
-        or (
-            options.focus == "recall"
-            and not body.xpath(".//head")
-            and next(algo_body.iter("h2", "h3", "h4"), None) is not None
-            and len_algo > len_text
-        )
-    )
+def _is_deficient(body: _Element) -> bool:
+    "No paragraph text or more tables than paragraphs."
+    return not body.xpath("boolean(.//p//text())") or len(body.findall(".//table")) > len(body.findall(".//p"))
+
+
+def _readability_minimum(body: _Element, len_text: int, options: Extractor) -> float:
+    "Length the readability output has to exceed: much longer, or to replace a deficient extraction long enough and at least half as long."
+    minimum = (1.5 if options.focus == "recall" else 2) * len_text
+    if _is_deficient(body):
+        minimum = max(min(minimum, 2 * options.min_extracted_size), (len_text - 1) / 2)
+    return minimum
 
 
 def compare_extraction(
@@ -93,25 +70,26 @@ def compare_extraction(
     if options.focus == "recall" and len_text > options.min_extracted_size * 10:
         return body, text
 
-    # strip cookie banners before readability (#1228)
-    raw_tree = prune_unwanted_nodes(copy(tree), (COOKIE_CONSENT_XPATH,))
-    if options.focus == "precision":
-        raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
-
-    # try with readability
-    temppost_algo = try_readability(raw_tree)
-    # unicode fix necessary on certain systems (#331)
-    algo_text = trim(tostring(temppost_algo, method="text", encoding="utf-8").decode("utf-8"))
+    limit = _readability_minimum(body, len_text, options)
+    if summary_fits(tree, limit):
+        temppost_algo = HtmlElement()
+    else:
+        raw_tree = copy(tree)
+        if options.focus == "precision":
+            raw_tree = prune_unwanted_nodes(raw_tree, OVERALL_DISCARD_XPATH)
+        temppost_algo = try_readability(raw_tree, limit)
+    algo_text = trim(text_of(temppost_algo))
     len_algo = len(algo_text)
     LOGGER.debug("extracted length: %s (algorithm) %s (extraction)", len_algo, len_text)
 
-    use_readability = _prefer_readability(body, temppost_algo, algo_text, len_text, len_algo, options)
+    # not if the length is the same (assumed same content) or for raw JSON (#632)
+    use_readability = len_algo > limit and len_algo != len_text and not algo_text.startswith("{")
     if use_readability:
         body, text, len_text = temppost_algo, algo_text, len_algo
     LOGGER.debug("using %s extraction: %s", "generic" if use_readability else "custom", options.source)
 
     # override faulty extraction: try with justext
-    unclean = bool(body.xpath(SANITIZED_XPATH))
+    unclean = next(body.iterdescendants(UNCLEAN_TAGS), None) is not None
     if unclean or len_text < options.min_extracted_size:
         LOGGER.debug("unclean or short document triggering justext examination: %s", options.source)
         body2, text2 = justext_rescue(tree_cleaning(copy(tree), options), options)
@@ -122,7 +100,7 @@ def compare_extraction(
             and len_text <= JUSTEXT_OVERRIDE_RATIO * len_text2
             and (not options.images or body.find(".//graphic") is None)
         )
-        if text2 and accept:
+        if accept:
             LOGGER.debug("using justext, length: %s", len_text2)
             body, text, len_text = body2, text2, len_text2
             use_readability = False

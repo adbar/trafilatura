@@ -19,16 +19,14 @@ License of forked code: Apache-2.0.
 
 import logging
 import re
-from collections import Counter
-from dataclasses import dataclass
 from math import sqrt
-from operator import attrgetter
 from typing import Any
 
-from lxml.etree import tostring
+from lxml.etree import iterwalk, tostring
 from lxml.html import HtmlElement, fragment_fromstring
 
-from .utils import load_html, lru_cache, trim
+from .utils import load_html, lru_cache, text_bound, trim
+from .xpaths import CONSENT_TOKENS, COOKIE_CONSENT_RE, _alt
 
 LOGGER = logging.getLogger(__name__)
 
@@ -43,30 +41,38 @@ TAG_SCORES = {
     **dict.fromkeys(("h1", "h2", "h3", "h4", "h5", "h6", "th", "header", "footer", "nav"), -5),
 }
 
-TEXT_CLEAN_ELEMS = {"p", "img", "li", "a", "embed", "input"}
-
 REGEXES = {
     # matched against lowercased attributes
     "unlikelyCandidatesRe": re.compile(
-        r"combx|comment|community|disqus|extra|foot|header|menu|remark|rss|shoutbox|sidebar|sponsor|ad-break|agegate|pagination|pager|popup|tweet|twitter"
+        _alt(
+            [
+                *"combx comment community disqus extra foot header menu remark rss shoutbox sidebar sponsor ad-break agegate pagination pager popup tweet twitter".split(),
+                *CONSENT_TOKENS,
+            ]
+        )
     ),
+    # cookie banners go in any case (#1228)
+    "consentRe": re.compile(COOKIE_CONSENT_RE),
     "okMaybeItsACandidateRe": re.compile(r"and|article|body|column|content|main|shadow"),
-    "positiveRe": re.compile(
-        r"article|body|content|entry|hentry|main|page|pagination|post|text|blog|story",
-        re.IGNORECASE,
-    ),
+    "positiveRe": re.compile(_alt("article body content entry hentry main page pagination post text blog story".split())),
     "negativeRe": re.compile(
-        r"button|combx|comment|com-|contact|figure|foot|footer|footnote|form|input|masthead|media|meta|outbrain|promo|related|scroll|shoutbox|sidebar|sponsor|shopping|tags|tool|widget",
-        re.IGNORECASE,
+        _alt(
+            "button combx comment com- contact figure foot footer footnote form input masthead media meta outbrain promo related scroll shoutbox sidebar sponsor shopping tags tool widget".split()
+        )
     ),
-    "videoRe": re.compile(r"https?:\/\/(?:www\.)?(?:youtube|vimeo)\.com", re.IGNORECASE),
 }
 
 # block tag prefixes that keep a div from becoming a <p>, anchors are inline
 DIV_TO_P_PREFIXES = ("address", "article", "aside", "audio", "blockquote", "dl", "div", "img", "ol", "p", "table", "ul")
 
 FRAME_TAGS = {"body", "html"}
-LIST_TAGS = {"ol", "ul"}
+
+DROPPED_TAGS = ("script", "style", "fencedframe", "iframe", "embed")
+
+
+def summary_fits(tree: HtmlElement, limit: float) -> bool:
+    "Whether the summary text cannot be longer than the limit, markup read as text may grow by entities."
+    return text_bound(tree, DROPPED_TAGS, growth=4, limit=limit) <= limit
 
 
 def text_length(elem: HtmlElement) -> int:
@@ -74,17 +80,10 @@ def text_length(elem: HtmlElement) -> int:
     return len(trim(elem.text_content()))
 
 
-@dataclass(slots=True, eq=False)
-class Candidate:
-    "Defines a class to score candidate elements."
-
-    score: float
-    elem: HtmlElement
-
-
 @lru_cache(maxsize=4096)
 def _attribute_weight(attribute: str) -> int:
     "Score a class or id value, cached since pages repeat the same values."
+    attribute = attribute.lower()
     return (-25 if REGEXES["negativeRe"].search(attribute) else 0) + (25 if REGEXES["positiveRe"].search(attribute) else 0)
 
 
@@ -108,75 +107,61 @@ class Document:
         self.doc = doc
         self.min_text_length = min_text_length
 
-    def summary(self) -> str:
+    def summary(self, limit: float = 0) -> str:
         """
         Given a HTML file, extracts the text of the article.
+        Gives up early if the text cannot be longer than the limit.
 
         Warning: It mutates internal DOM representation of the HTML document,
         so it is better to call other API methods before this one.
         """
-        for elem in list(self.doc.iter("script", "style", "fencedframe")):
+        for elem in list(self.doc.iter(DROPPED_TAGS)):
             elem.drop_tree()
 
         # no retry: it would rerun on the same mutated tree
         self.remove_unlikely_candidates()
+        if summary_fits(self.doc, limit):
+            return "<div/>"
         self.transform_misused_divs_into_paragraphs()
-        candidates = self.score_paragraphs()
-        best_candidate = self.select_best_candidate(candidates)
-        if best_candidate:
-            article = self.get_article(candidates, best_candidate)
+        scores = self.score_paragraphs()
+        if scores:
+            article = self.get_article(scores, self.scale_scores(scores))
         else:
             LOGGER.debug("No candidate found, returning raw html")
             body = self.doc.find("body")
             article = body if body is not None else self.doc
-        return self.sanitize(article, candidates)
+        return self.sanitize(article)
 
-    def get_article(self, candidates: dict[HtmlElement, Candidate], best_candidate: Candidate) -> HtmlElement:
+    def get_article(self, scores: dict[HtmlElement, float], best: HtmlElement) -> HtmlElement:
         # Now that we have the top candidate, look through its siblings for
         # content that might also be related.
         # Things like preambles, content split by ads that we removed, etc.
-        sibling_score_threshold = max(10, best_candidate.score * 0.2)
+        threshold = max(10, scores[best] * 0.2)
         # create a new html document with a div
         output = fragment_fromstring("<div/>")
-        parent = best_candidate.elem.getparent()
-        siblings = list(parent) if parent is not None else [best_candidate.elem]
+        parent = best.getparent()
+        siblings = list(parent) if parent is not None else [best]
         for sibling in siblings:
-            append = False
-            # conditions
-            if sibling == best_candidate.elem or (
-                sibling in candidates and candidates[sibling].score >= sibling_score_threshold
-            ):
-                append = True
-            elif sibling.tag == "p":
+            append = sibling is best or (scores.get(sibling, 0) >= threshold)
+            if not append and sibling.tag == "p":
                 link_density = self.get_link_density(sibling)
-                node_content = sibling.text or ""
-                node_length = len(node_content)
-
-                if (node_length > 80 and link_density < 0.25) or (
-                    node_length <= 80 and link_density == 0 and DOT_SPACE.search(node_content)
-                ):
-                    append = True
-            # append to the output div
+                text = sibling.text or ""
+                append = link_density < 0.25 if len(text) > 80 else link_density == 0 and bool(DOT_SPACE.search(text))
             if append:
                 output.append(sibling)
         return output
 
-    def select_best_candidate(self, candidates: dict[HtmlElement, Candidate]) -> Candidate | None:
-        return max(candidates.values(), key=attrgetter("score"), default=None)
-
     def get_link_density(self, elem: HtmlElement) -> float:
-        total_length = text_length(elem) or 1
-        link_length = sum(text_length(link) for link in elem.findall(".//a"))
-        return link_length / total_length
+        links = elem.findall(".//a")
+        return sum(map(text_length, links)) / (text_length(elem) or 1) if links else 0
 
-    def score_paragraphs(self) -> dict[HtmlElement, Candidate]:
-        candidates = {}
+    def score_paragraphs(self) -> dict[HtmlElement, float]:
+        scores: dict[HtmlElement, float] = {}
 
         for elem in self.doc.iter("p", "pre", "td"):
             parent_node = elem.getparent()
             if parent_node is None:
                 continue
-            grand_parent_node = parent_node.getparent()
 
             elem_text = trim(elem.text_content())
             elem_text_len = len(elem_text)
@@ -185,43 +170,41 @@ class Document:
             if elem_text_len < self.min_text_length:
                 continue
 
-            for node in (parent_node, grand_parent_node):
-                if node is not None and node not in candidates:
-                    candidates[node] = self.score_node(node)
+            score = 2 + elem_text.count(",") + min((elem_text_len / 100), 3)
+            for node, share in ((parent_node, score), (parent_node.getparent(), score / 2)):
+                if node is not None:
+                    if node not in scores:
+                        scores[node] = self.class_weight(node) + TAG_SCORES.get(str(node.tag).lower(), 0)
+                    scores[node] += share
 
-            score = 1 + len(elem_text.split(",")) + min((elem_text_len / 100), 3)
+        return scores
 
-            candidates[parent_node].score += score
-            if grand_parent_node is not None:
-                candidates[grand_parent_node].score += score / 2
-
-        # Scale the final candidates score based on link density. Good content
-        # should have a relatively small link density (5% or less) and be
-        # mostly unaffected by this operation.
-        for elem, candidate in candidates.items():
-            candidate.score *= 1 - self.get_link_density(elem)
-
-        return candidates
+    def scale_scores(self, scores: dict[HtmlElement, float]) -> HtmlElement:
+        "Scale the scores by link density and return the best candidate."
+        for elem in scores:
+            scores[elem] *= 1 - self.get_link_density(elem)
+        return max(scores, key=scores.__getitem__)
 
     def class_weight(self, elem: HtmlElement) -> float:
         return sum(_attribute_weight(attribute) for attribute in filter(None, (elem.get("class"), elem.get("id"))))
 
-    def score_node(self, elem: HtmlElement) -> Candidate:
-        return Candidate(self.class_weight(elem) + TAG_SCORES.get(str(elem.tag).lower(), 0), elem)
-
     def remove_unlikely_candidates(self) -> None:
         verdicts: dict[str, bool] = {}
-        for elem in self.doc.findall(".//*"):
-            attrs = " ".join(filter(None, (elem.get("class"), elem.get("id"))))
-            if len(attrs) < 2 or elem.tag in FRAME_TAGS:
-                continue
+        unlikely = []
+        walker = iterwalk(self.doc, events=("start",))
+        for _, elem in walker:
+            attrs = f"{elem.get('class', '')} {elem.get('id', '')}"
             if attrs not in verdicts:
                 low = attrs.lower()
-                verdicts[attrs] = bool(REGEXES["unlikelyCandidatesRe"].search(low)) and not REGEXES[
-                    "okMaybeItsACandidateRe"
-                ].search(low)
-            if verdicts[attrs]:
-                elem.drop_tree()
+                verdicts[attrs] = bool(
+                    REGEXES["unlikelyCandidatesRe"].search(low)
+                    and (REGEXES["consentRe"].search(low) or not REGEXES["okMaybeItsACandidateRe"].search(low))
+                )
+            if verdicts[attrs] and elem.tag not in FRAME_TAGS and elem is not self.doc:
+                unlikely.append(elem)
+                walker.skip_subtree()
+        for elem in unlikely:
+            elem.drop_tree()
 
     def transform_misused_divs_into_paragraphs(self) -> None:
         for elem in self.doc.findall(".//div"):
@@ -245,7 +228,8 @@ class Document:
                 if child.tag == "br":
                     child.drop_tree()
 
-    def sanitize(self, node: HtmlElement, candidates: dict[HtmlElement, Candidate]) -> str:
+    def sanitize(self, node: HtmlElement) -> str:
+        "Drop headers and blocks that are mostly links, and blocks with next to no text."
         for header in list(node.iter("h1", "h2", "h3", "h4", "h5", "h6")):
             if self.class_weight(header) < 0 or self.get_link_density(header) > 0.33:
                 header.drop_tree()
@@ -253,67 +237,13 @@ class Document:
         for elem in list(node.iter("form", "textarea")):
             elem.drop_tree()
 
-        for elem in list(node.iter("iframe")):
-            if "src" in elem.attrib and REGEXES["videoRe"].search(elem.attrib["src"]):
-                elem.text = "VIDEO"  # ADD content to iframe text node to force <iframe></iframe> proper output
-            else:
-                elem.drop_tree()
-
-        # Conditionally clean <table>s, <ul>s, and <div>s
         for elem in reversed(list(node.iter("table", "ul", "div", "aside", "header", "footer", "section"))):
-            weight = self.class_weight(elem)
-            score = candidates[elem].score if elem in candidates else 0
-            if weight + score < 0:
-                LOGGER.debug(
-                    "Removed %s with score %6.3f and weight %-3s",
-                    elem.tag,
-                    score,
-                    weight,
-                )
+            text = elem.text_content()
+            if text.count(",") < 10 and (
+                (len(trim(text)) < self.min_text_length and elem.find(".//img") is None)
+                or self.get_link_density(elem) > (0.5 if self.class_weight(elem) >= 25 else 0.2)
+            ):
                 elem.drop_tree()
-            elif elem.text_content().count(",") < 10:
-                to_remove = True
-                counts = Counter(e.tag for e in elem.iterdescendants(*TEXT_CLEAN_ELEMS))
-                counts["li"] -= 100
-                counts["input"] -= len(elem.findall('.//input[@type="hidden"]'))
-
-                # Count the text length excluding any surrounding whitespace
-                content_length = text_length(elem)
-                link_density = self.get_link_density(elem)
-                if counts["p"] and counts["img"] > 1 + counts["p"] * 1.3:
-                    reason = f"too many images ({counts['img']})"
-                elif counts["li"] > counts["p"] and elem.tag not in LIST_TAGS:
-                    reason = "more <li>s than <p>s"
-                elif counts["input"] > (counts["p"] / 3):
-                    reason = "less than 3x <p>s than <input>s"
-                elif content_length < self.min_text_length and counts["img"] == 0:
-                    reason = f"too short content length {content_length} without a single image"
-                elif content_length < self.min_text_length and counts["img"] > 2:
-                    reason = f"too short content length {content_length} and too many images"
-                elif link_density > (0.5 if weight >= 25 else 0.2):
-                    reason = f"too many links {link_density:.3f} for its weight {weight}"
-                elif (counts["embed"] == 1 and content_length < 75) or counts["embed"] > 1:
-                    reason = "<embed>s with too short content length, or too many <embed>s"
-                elif not content_length:
-                    reason = "no content"
-                    # kept between long neighbours: the nearest non-empty sibling on each side
-                    nearest = (
-                        next((n for sib in sibs if (n := text_length(sib))), 0)
-                        for sibs in (elem.itersiblings(), elem.itersiblings(preceding=True))
-                    )
-                    to_remove = sum(nearest) <= 1000
-                else:
-                    to_remove = False
-
-                if to_remove:
-                    elem.drop_tree()
-                    LOGGER.debug(
-                        "Removed %6.3f %s with weight %s cause it has %s.",
-                        score,
-                        elem.tag,
-                        weight,
-                        reason or "",
-                    )
 
         return tostring(node, encoding=str, method="xml")
 
