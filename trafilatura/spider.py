@@ -59,7 +59,20 @@ def _can_fetch(rules: RobotFileParser | None, url: str, config: ConfigParser = D
 class CrawlParameters:
     "Store necessary information to manage a focused crawl."
 
-    __slots__ = ["base", "blacklist", "config", "i", "is_on", "known_num", "lang", "prune_xpath", "ref", "rules", "start"]
+    __slots__ = [
+        "_url_store",
+        "base",
+        "blacklist",
+        "config",
+        "i",
+        "is_on",
+        "known_num",
+        "lang",
+        "prune_xpath",
+        "ref",
+        "rules",
+        "start",
+    ]
 
     def __init__(
         self,
@@ -69,6 +82,8 @@ class CrawlParameters:
         prune_xpath: str | list[str] | None = None,
         config: ConfigParser = DEFAULT_CONFIG,
         blacklist: set[str] | None = None,
+        *,
+        url_store: UrlStore | None = None,
     ) -> None:
         self.start: str = start
         self.base: str = self._get_base_url(start)
@@ -81,6 +96,12 @@ class CrawlParameters:
         self.is_on: bool = True
         self.prune_xpath: str | list[str] | None = prune_xpath
         self.blacklist: set[str] = {URL_BLACKLIST_REGEX.sub("", b) for b in blacklist or ()}
+        self._url_store = url_store
+
+    @property
+    def url_store(self) -> UrlStore:
+        "Use the crawl's store or the current shared store for CLI and direct callers."
+        return URL_STORE if self._url_store is None else self._url_store
 
     def _get_base_url(self, start: str) -> str:
         "Set reference domain for the crawl."
@@ -304,7 +325,7 @@ def process_links(
         else:
             links.append(link)
 
-    URL_STORE.add_urls(urls=links, appendleft=links_priority)
+    params.url_store.add_urls(urls=links, appendleft=links_priority)
 
 
 def process_response(
@@ -315,7 +336,7 @@ def process_response(
     if response is None or not response.data:
         return
     # add final document URL to known_links
-    URL_STORE.add_urls([response.url], visited=True)
+    params.url_store.add_urls([response.url], visited=True)
     if response.status != 200:
         return
 
@@ -350,6 +371,8 @@ def init_crawl(
     prune_xpath: str | list[str] | None = None,
     config: ConfigParser = DEFAULT_CONFIG,
     blacklist: set[str] | None = None,
+    *,
+    url_store: UrlStore | None = None,
 ) -> CrawlParameters:
     """Initialize crawl by setting variables, copying values to the
     URL store and retrieving the initial page if the crawl starts."""
@@ -361,23 +384,23 @@ def init_crawl(
         if todo_base and todo_base != base and is_same_site(base, todo_base):
             start = start.replace(base, todo_base, 1)
 
-    params = CrawlParameters(start, lang, rules, prune_xpath, config, blacklist)
+    params = CrawlParameters(start, lang, rules, prune_xpath, config, blacklist, url_store=url_store)
 
     # known links count as visited, except the ones still waiting in the todo list
     pending = set(todo or ())
-    URL_STORE.add_urls(urls=[u for u in known or [] if u not in pending], visited=True)
-    URL_STORE.add_urls(urls=params.filter_list(todo))
-    URL_STORE.store_rules(params.base, params.rules)
+    params.url_store.add_urls(urls=[u for u in known or [] if u not in pending], visited=True)
+    params.url_store.add_urls(urls=params.filter_list(todo))
+    params.url_store.store_rules(params.base, params.rules)
     # robots.txt has just been requested
     if rules is None:
         sleep(get_crawl_delay(params))
 
     # visiting the start page if necessary
     if not todo:
-        URL_STORE.add_urls(urls=[params.start], visited=False)
+        params.url_store.add_urls(urls=[params.start], visited=False)
         params = crawl_page(params, initial=True)
     else:
-        params.update_metadata(URL_STORE)
+        params.update_metadata(params.url_store)
 
     return params
 
@@ -387,9 +410,9 @@ def crawl_page(
     initial: bool = False,
 ) -> CrawlParameters:
     """Examine a webpage, extract navigation links and links."""
-    url = URL_STORE.get_url(params.base)
+    url = params.url_store.get_url(params.base)
     if not url or not _can_fetch(params.rules, url, params.config):
-        params.update_metadata(URL_STORE)
+        params.update_metadata(params.url_store)
         return params
 
     if initial:
@@ -399,12 +422,12 @@ def crawl_page(
         )
         if htmlstring and homepage and new_base_url:
             params.i += 1
-            URL_STORE.add_urls([homepage], visited=True)
+            params.url_store.add_urls([homepage], visited=True)
             # follow the site's http -> https upgrade and the redirects between the bare domain and www
             if is_same_site(params.base, new_base_url):
                 params.ref = params.ref.replace(params.base, new_base_url, 1)
                 params.base = new_base_url
-                URL_STORE.store_rules(params.base, params.rules)
+                params.url_store.store_rules(params.base, params.rules)
                 process_links(htmlstring, params, url=homepage)
     else:
         params.i += 1
@@ -412,7 +435,7 @@ def crawl_page(
         process_response(response, params)
 
     # optional backup of gathered pages without nav-pages ? ...
-    params.update_metadata(URL_STORE)
+    params.update_metadata(params.url_store)
     return params
 
 
@@ -445,7 +468,8 @@ def focused_crawler(
         List of known links.
 
     """
-    params = init_crawl(homepage, lang, rules, todo, known_links, prune_xpath, config)
+    url_store = UrlStore(compressed=False, strict=False)
+    params = init_crawl(homepage, lang, rules, todo, known_links, prune_xpath, config, url_store=url_store)
 
     sleep_time = get_crawl_delay(params)
     fetched = 0
@@ -458,7 +482,7 @@ def focused_crawler(
         params = crawl_page(params)
 
     # refocus todo-list on URLs without navigation?
-    todo = list(dict.fromkeys(URL_STORE.find_unvisited_urls(params.base)))
+    todo = list(dict.fromkeys(url_store.find_unvisited_urls(params.base)))
     # [u for u in todo if not is_navigation_page(u)]
-    known_links = list(dict.fromkeys(URL_STORE.find_known_urls(params.base)))
+    known_links = list(dict.fromkeys(url_store.find_known_urls(params.base)))
     return todo, known_links

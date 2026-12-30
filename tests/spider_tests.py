@@ -727,6 +727,41 @@ def test_focused_crawler():
     # assert len(todo) == 1 and todo[0].startswith('https://httpbun.com/links/2')
 
 
+def test_focused_crawler_independent_calls():
+    "Fresh crawls have separate frontiers, even when they share a domain or seed."
+    rules = spider.parse_robots("", "User-agent: *\nAllow: /")
+    alpha = "https://example.org/alpha/"
+    beta = "https://example.org/beta/"
+    store = UrlStore()
+    queued = "https://other.org/pending"
+    store.add_urls([queued])
+    requested = []
+
+    def fake_fetch(url, **kwargs):
+        requested.append(url)
+        link = "child" if url.endswith("/") else "next"
+        return Response(f'<a href="{link}">link</a>'.encode(), 200, url)
+
+    with (
+        patch.object(spider, "URL_STORE", store),
+        patch.object(spider, "fetch_response", side_effect=fake_fetch),
+        patch.object(spider, "sleep"),
+    ):
+        for seed in (alpha, beta, alpha):
+            todo, known = spider.focused_crawler(seed, max_seen_urls=1, rules=rules)
+            assert todo == [seed + "child"]
+            assert set(known) == {seed, seed + "child"}
+
+        todo, known = spider.focused_crawler(alpha, max_seen_urls=1, todo=todo, known_links=known, rules=rules)
+        assert todo == [alpha + "next"]
+        assert set(known) == {alpha, alpha + "child", alpha + "next"}
+        assert spider.URL_STORE is store
+
+    assert requested == [alpha, beta, alpha, alpha + "child"]
+    assert store.dump_urls() == [queued]
+    assert store.find_unvisited_urls("https://other.org") == [queued]
+
+
 def test_robots():
     "Test robots.txt parsing"
     assert spider.get_rules("1234") is None
