@@ -59,7 +59,20 @@ def _can_fetch(rules: RobotFileParser | None, url: str, config: ConfigParser = D
 class CrawlParameters:
     "Store necessary information to manage a focused crawl."
 
-    __slots__ = ["base", "blacklist", "config", "i", "is_on", "known_num", "lang", "prune_xpath", "ref", "rules", "start"]
+    __slots__ = [
+        "_url_store",
+        "base",
+        "blacklist",
+        "config",
+        "i",
+        "is_on",
+        "known_num",
+        "lang",
+        "prune_xpath",
+        "ref",
+        "rules",
+        "start",
+    ]
 
     def __init__(
         self,
@@ -69,6 +82,8 @@ class CrawlParameters:
         prune_xpath: str | list[str] | None = None,
         config: ConfigParser = DEFAULT_CONFIG,
         blacklist: set[str] | None = None,
+        *,
+        url_store: UrlStore | None = None,
     ) -> None:
         self.start: str = start
         self.base: str = self._get_base_url(start)
@@ -81,6 +96,12 @@ class CrawlParameters:
         self.is_on: bool = True
         self.prune_xpath: str | list[str] | None = prune_xpath
         self.blacklist: set[str] = {URL_BLACKLIST_REGEX.sub("", b) for b in blacklist or ()}
+        self._url_store = url_store
+
+    @property
+    def url_store(self) -> UrlStore:
+        "Use the crawl's store or the current shared store for CLI and direct callers."
+        return URL_STORE if self._url_store is None else self._url_store
 
     def _get_base_url(self, start: str) -> str:
         "Set reference domain for the crawl."
@@ -271,8 +292,6 @@ def process_links(
     htmlstring: str,
     params: CrawlParameters,
     url: str | None = "",
-    *,
-    url_store: UrlStore | None = None,
 ) -> None:
     """Examine the HTML code and process the retrieved internal links.
     Extract and filter new internal links after an optional language check.
@@ -306,22 +325,18 @@ def process_links(
         else:
             links.append(link)
 
-    url_store = URL_STORE if url_store is None else url_store
-    url_store.add_urls(urls=links, appendleft=links_priority)
+    params.url_store.add_urls(urls=links, appendleft=links_priority)
 
 
 def process_response(
     response: Response | None,
     params: CrawlParameters,
-    *,
-    url_store: UrlStore | None = None,
 ) -> None:
     """Convert urllib3 response object and extract links."""
     if response is None or not response.data:
         return
-    url_store = URL_STORE if url_store is None else url_store
     # add final document URL to known_links
-    url_store.add_urls([response.url], visited=True)
+    params.url_store.add_urls([response.url], visited=True)
     if response.status != 200:
         return
 
@@ -333,7 +348,7 @@ def process_response(
         LOGGER.info("redirected to a path disallowed by robots.txt: %s", response.url)
         return
     url = response.url if final_base == params.base else params.base
-    process_links(decode_file(response.data), params, url, url_store=url_store)
+    process_links(decode_file(response.data), params, url)
 
 
 def get_crawl_delay(params: CrawlParameters) -> float:
@@ -369,24 +384,23 @@ def init_crawl(
         if todo_base and todo_base != base and is_same_site(base, todo_base):
             start = start.replace(base, todo_base, 1)
 
-    params = CrawlParameters(start, lang, rules, prune_xpath, config, blacklist)
-    url_store = URL_STORE if url_store is None else url_store
+    params = CrawlParameters(start, lang, rules, prune_xpath, config, blacklist, url_store=url_store)
 
     # known links count as visited, except the ones still waiting in the todo list
     pending = set(todo or ())
-    url_store.add_urls(urls=[u for u in known or [] if u not in pending], visited=True)
-    url_store.add_urls(urls=params.filter_list(todo))
-    url_store.store_rules(params.base, params.rules)
+    params.url_store.add_urls(urls=[u for u in known or [] if u not in pending], visited=True)
+    params.url_store.add_urls(urls=params.filter_list(todo))
+    params.url_store.store_rules(params.base, params.rules)
     # robots.txt has just been requested
     if rules is None:
         sleep(get_crawl_delay(params))
 
     # visiting the start page if necessary
     if not todo:
-        url_store.add_urls(urls=[params.start], visited=False)
-        params = crawl_page(params, initial=True, url_store=url_store)
+        params.url_store.add_urls(urls=[params.start], visited=False)
+        params = crawl_page(params, initial=True)
     else:
-        params.update_metadata(url_store)
+        params.update_metadata(params.url_store)
 
     return params
 
@@ -394,14 +408,11 @@ def init_crawl(
 def crawl_page(
     params: CrawlParameters,
     initial: bool = False,
-    *,
-    url_store: UrlStore | None = None,
 ) -> CrawlParameters:
     """Examine a webpage, extract navigation links and links."""
-    url_store = URL_STORE if url_store is None else url_store
-    url = url_store.get_url(params.base)
+    url = params.url_store.get_url(params.base)
     if not url or not _can_fetch(params.rules, url, params.config):
-        params.update_metadata(url_store)
+        params.update_metadata(params.url_store)
         return params
 
     if initial:
@@ -411,20 +422,20 @@ def crawl_page(
         )
         if htmlstring and homepage and new_base_url:
             params.i += 1
-            url_store.add_urls([homepage], visited=True)
+            params.url_store.add_urls([homepage], visited=True)
             # follow the site's http -> https upgrade and the redirects between the bare domain and www
             if is_same_site(params.base, new_base_url):
                 params.ref = params.ref.replace(params.base, new_base_url, 1)
                 params.base = new_base_url
-                url_store.store_rules(params.base, params.rules)
-                process_links(htmlstring, params, url=homepage, url_store=url_store)
+                params.url_store.store_rules(params.base, params.rules)
+                process_links(htmlstring, params, url=homepage)
     else:
         params.i += 1
         response = fetch_response(url, decode=False, config=params.config)
-        process_response(response, params, url_store=url_store)
+        process_response(response, params)
 
     # optional backup of gathered pages without nav-pages ? ...
-    params.update_metadata(url_store)
+    params.update_metadata(params.url_store)
     return params
 
 
@@ -468,7 +479,7 @@ def focused_crawler(
         if params.i > fetched:
             sleep(sleep_time)
             fetched = params.i
-        params = crawl_page(params, url_store=url_store)
+        params = crawl_page(params)
 
     # refocus todo-list on URLs without navigation?
     todo = list(dict.fromkeys(url_store.find_unvisited_urls(params.base)))
