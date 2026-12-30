@@ -727,7 +727,7 @@ def test_formatting(options):
     )
     my_document = html.fromstring(my_string)
     my_result = extract(my_document, output_format="txt", include_formatting=True, config=ZERO_CONFIG)
-    assert my_result == "### Title\n\n**This here is in bold font.**Non-bold here"
+    assert my_result == "### Title\n\n<strong>This here is in bold font.</strong>Non-bold here"
     assert extract(my_string, output_format="markdown", config=ZERO_CONFIG) == my_result
     assert '<hi rend="#b">' in etree.tostring(
         bare_extraction(my_string, output_format="markdown", config=ZERO_CONFIG).body, encoding="unicode"
@@ -4502,6 +4502,38 @@ def test_txt_blockquote_unmarked():
 def test_markdown_inline_rendering(body, expected):
     "Inline markers, links and list markers in markdown (regressions #843, A5, marker composition)."
     assert _md_inline(body, include_links=True, include_images=True) == f"{_INTRO}\n\n{expected}"
+
+
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        # CommonMark reads these markers as literal text: punctuation inside, a letter or digit outside
+        pytest.param("<p><b>Name:</b>text</p>", "<strong>Name:</strong>text", id="closing"),
+        pytest.param("<p>text<b>(note)</b> end</p>", "text<strong>(note)</strong> end", id="opening"),
+        pytest.param("<p>a <i>“b”</i>c</p>", "a <i>“b”</i>c", id="italic"),
+        pytest.param("<p>only <del>20 €</del>15 €</p>", "only <del>20 €</del>15 €", id="struck-through"),
+        pytest.param("<p><b>注意：</b>我们</p>", "<strong>注意：</strong>我们", id="full-width-colon"),
+        pytest.param("<p><b><i>a!</i></b>b</p>", "<strong><i>a!</i></strong>b", id="nested"),
+        pytest.param("<p><b>a:</b><i>b</i></p>", "<strong>a:</strong>*b*", id="next-to-italic"),
+        pytest.param("<p>a <del><b>b</b></del>c</p>", "a <del>**b**</del>c", id="bold-in-struck-through"),
+        pytest.param("<p><b>a:\u200b</b>b</p>", "<strong>a:</strong>b", id="zero-width-space"),
+        pytest.param("<p>see <a href='/x'><b>a:</b>b</a> now</p>", "see [<strong>a:</strong>b](/x) now", id="in-link"),
+        pytest.param("<ul><li><b>a:</b>b</li></ul>", "- <strong>a:</strong>b", id="in-item"),
+        # markdown syntax wherever it works
+        pytest.param("<p><b>Name:</b> text</p>", "**Name:** text", id="space-outside"),
+        pytest.param("<p><b>Name: </b>text</p>", "**Name:** text", id="space-inside"),
+        pytest.param("<p><b>Name:</b>\u200b text</p>", "**Name:** text", id="zero-width-space-outside"),
+        pytest.param("<p><b>Name</b>: text</p>", "**Name**: text", id="punctuation-outside"),
+        pytest.param("<p>(<b>a.</b>)</p>", "(**a.**)", id="punctuation-both-sides"),
+        pytest.param("<p>un<b>bold</b>ed</p>", "un**bold**ed", id="letters-both-sides"),
+        pytest.param("<p><b>a:</b><br/>b</p>", "**a:**\n\nb", id="line-break"),
+        pytest.param("<p><b>a:</b><code>b</code></p>", "**a:**`b`", id="next-to-code"),
+        pytest.param("<p>see <a href='/x'><b>a:</b></a>b</p>", "see [**a:**](/x)b", id="link-edge"),
+    ],
+)
+def test_markdown_emphasis_next_to_punctuation(body, expected):
+    "Emphasis stays valid CommonMark if it starts or ends with punctuation next to a letter (see also #843)."
+    assert _md_inline(body, include_links=True) == f"{_INTRO}\n\n{expected}"
 
 
 @pytest.mark.parametrize(

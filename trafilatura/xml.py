@@ -6,6 +6,7 @@ All functions related to XML generation, processing and validation.
 import csv
 import logging
 import re
+import unicodedata
 from collections.abc import Iterator
 from copy import deepcopy
 from html import unescape
@@ -18,7 +19,7 @@ from pathlib import Path
 from lxml.etree import DTD, Element, SubElement, XMLParser, _Element, fromstring, tostring
 
 from .settings import INLINE_CARRIED, INLINE_CONSUMING, INLINE_FORMATTABLE, Document, Extractor
-from .utils import INVALID_XML_CHARS, is_preformatted, sanitize, sanitize_tree, text_chars_test
+from .utils import INVALID_XML_CHARS, is_preformatted, remove_control_characters, sanitize, sanitize_tree, text_chars_test
 
 LOGGER = logging.getLogger(__name__)
 PKG_VERSION = version("trafilatura")
@@ -80,6 +81,8 @@ HI_FORMATTING = {"#b": "**", "#i": "*", "#t": "`"}
 # no markdown syntax for these: inline HTML, as in the html output format.
 # Pandoc-style "~x~" is not usable: GitHub renders it as strikethrough.
 HI_HTML_TAGS = {"#sup": "sup", "#sub": "sub", "#u": "u"}
+# HTML tags for the places where CommonMark reads these markers as literal text
+MARKER_HTML_TAGS = {"**": "strong", "*": "i", "~~": "del"}
 # adjacent sup/sub stay apart: they are often distinct footnote references
 MERGEABLE_RENDS = {*HI_FORMATTING, "#u"}
 HEADING_LEVELS = frozenset("123456")
@@ -407,6 +410,42 @@ def _md_wrap(text: str, opening: str, closing: str | None = None) -> str:
         return text
     closing = opening if closing is None else closing
     return text.replace(stripped, f"{opening}{stripped}{closing}", 1)
+
+
+def _is_punctuation(char: str) -> bool:
+    "Whether the character is Unicode punctuation or a symbol, as defined by CommonMark."
+    return char != "" and unicodedata.category(char)[0] in "PS"
+
+
+def _outer_char(element: _Element, after: bool) -> str:
+    """Character right after (or before) an inline element, empty next to other markup or at the edge of a block.
+    Bold and italic are looked through, their markers join up."""
+    while (parent := element.getparent()) is not None:
+        sibling = element.getnext() if after else element.getprevious()
+        text = element.tail if after else (parent.text if sibling is None else sibling.tail)
+        text = remove_control_characters(text or "")
+        if not text and sibling is not None and {element.get("rend"), sibling.get("rend")} <= {"#b", "#i"}:
+            text = "".join(sibling.itertext())
+        if text:
+            return text[0] if after else text[-1]
+        if sibling is not None or parent.get("rend") not in ("#b", "#i"):
+            break
+        element = parent
+    return ""
+
+
+def _md_emphasis(element: _Element, text: str, marker: str) -> str:
+    """Wrap the text of an element in a markdown marker, or in an HTML tag where the marker would be literal text:
+    between punctuation (inside) and a letter or digit (outside), see the flanking rules of CommonMark."""
+    text = remove_control_characters(text)  # as in the final output, they could hide the punctuation
+    # the markers of nested bold and italic join the run, so look at the character next to them
+    for inner, after in ((text.lstrip(marker)[:1], False), (text.rstrip(marker)[-1:], True)):
+        if _is_punctuation(inner):
+            outer = _outer_char(element, after)
+            if outer and not outer.isspace() and not _is_punctuation(outer):
+                tag = MARKER_HTML_TAGS[marker]
+                return _md_wrap(text, f"<{tag}>", f"</{tag}>")
+    return _md_wrap(text, marker)
 
 
 def _md_code(text: str) -> str:
@@ -772,14 +811,14 @@ def replace_element_text(
             elem_text = f"{_heading_prefix(element)} {elem_text}"
         elif element.tag == "del":
             # the tree-wide pass already escaped every '~' in elem_text, so no literal "~~" survives
-            elem_text = _md_wrap(elem_text, "~~")
+            elem_text = _md_emphasis(element, elem_text, "~~")
         elif element.tag == "hi":
             rend = element.get("rend") or ""
             marker = HI_FORMATTING.get(rend)
             if marker == "`":
                 elem_text = _md_code(elem_text)  # inline code, flanking whitespace stays outside
             elif marker:
-                elem_text = _md_wrap(elem_text, marker)
+                elem_text = _md_emphasis(element, elem_text, marker)
             elif rend in HI_HTML_TAGS:
                 tag = HI_HTML_TAGS[rend]
                 elem_text = _md_wrap(elem_text, f"<{tag}>", f"</{tag}>")
