@@ -237,10 +237,9 @@ def process_parent(parent: Any, metadata: Document, backup_sitename: str | None 
 
             # try to extract title
             if not metadata.title:
-                if "name" in content and content_type == "article":
-                    metadata.title = content["name"]
-                elif "headline" in content:
-                    metadata.title = content["headline"]
+                title_key = "name" if "name" in content and content_type == "article" else "headline"
+                titles = as_list(content.get(title_key))
+                metadata.title = next((t for t in titles if isinstance(t, str)), None)
     if not backup_sitename and is_plausible_sitename(metadata, webpage_name, "webpage"):
         metadata.sitename = webpage_name
     return metadata
