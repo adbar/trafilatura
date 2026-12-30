@@ -28,7 +28,15 @@ from .settings import (
     TAG_CATALOG,
     Extractor,
 )
-from .utils import FORMATTING_PROTECTED, SPACING_PROTECTED, image_src, sanitize_tree, text_chars_test, trim
+from .utils import (
+    FORMATTING_PROTECTED,
+    SPACING_PROTECTED,
+    image_src,
+    sanitize_tree,
+    text_chars_test,
+    textfilter,
+    trim,
+)
 from .xml import _strip_block_whitespace, delete_element, separates_inline
 from .xpaths import (
     BODY_XPATH,
@@ -42,6 +50,7 @@ from .xpaths import (
 )
 
 LOGGER = logging.getLogger(__name__)
+_COLLAPSE_WS = re.compile(r"\s+")
 
 
 TABLE_ELEMS = {"td", "th"}
@@ -336,13 +345,26 @@ def _append_inline_child(
 
 
 def _trim_inline_paragraph(paragraph: _Element | None) -> None:
-    "Trim outer whitespace on a paragraph assembled incrementally from loose inline runs."
+    "Normalize whitespace in a loose inline paragraph, filter its leading text, and drop if empty."
     if paragraph is None:
         return
+    for elem in paragraph.iter("*"):
+        if elem.text and elem.tag != "code":
+            elem.text = _COLLAPSE_WS.sub(" ", elem.text)
+        if elem is not paragraph and elem.tail:
+            elem.tail = _COLLAPSE_WS.sub(" ", elem.tail)
     if paragraph.text:
-        paragraph.text = paragraph.text.lstrip() if len(paragraph) > 0 else trim(paragraph.text)
+        paragraph.text = (paragraph.text.lstrip() if len(paragraph) > 0 else trim(paragraph.text)) or None
     if len(paragraph) > 0 and paragraph[-1].tail:
         paragraph[-1].tail = paragraph[-1].tail.rstrip() or None
+    if paragraph.text:
+        saved = paragraph.text
+        # strip trailing space so RE_FILTER's '$' anchor matches boilerplate lines before an inline sibling
+        paragraph.text = saved.rstrip()
+        drop_lead = textfilter(paragraph)
+        paragraph.text = None if drop_lead else saved
+    if len(paragraph) == 0 and not paragraph.text and (parent := paragraph.getparent()) is not None:
+        parent.remove(paragraph)
 
 
 def handle_paragraphs(element: _Element, potential_tags: set[str], options: Extractor) -> _Element | None:
@@ -798,9 +820,25 @@ def _extract(tree: HtmlElement, options: Extractor) -> tuple[_Element, str, set[
                 continue
             # Keep direct inline children of a mixed container in one paragraph with surrounding
             # loose text rather than wrapping each in an isolated <p> and trimming its tail (#585).
-            if subelems != [subtree] and elem.getparent() is subtree and elem.tag in INLINE_CONSUMING:
+            if (
+                subelems != [subtree]
+                and elem.getparent() is subtree
+                and elem.tag in INLINE_CONSUMING
+                and all(sub.tag in INLINE_CARRIED or sub.tag == "lb" for sub in elem.iterdescendants())
+            ):
                 processed_child = handle_textnode(elem, options, comments_fix=False, preserve_spaces=True)
                 if processed_child is not None:
+                    drop_child = False
+                    if processed_child.text and not text_chars_test(processed_child.tail):
+                        saved_text = processed_child.text
+                        processed_child.text = trim(saved_text)
+                        drop_child = textfilter(processed_child)
+                        processed_child.text = saved_text
+                    if drop_child:
+                        for sub in elem.iter("*"):
+                            sub.tag = "done"
+                        elem.tail = None
+                        continue
                     if inline_p is None:
                         inline_p = Element("p")
                         result_body.append(inline_p)
