@@ -2398,6 +2398,119 @@ def test_extract_div_keeps_inline_link():
     assert link.tail == following
 
 
+def test_extract_mixed_block_div_keeps_inline_links():
+    "Direct inline elements in a mixed-block container stay in one paragraph with surrounding text (#585)."
+    following = (
+        " for Ukrainian to be the subject of my new post. So here you go — below is everything "
+        "you wanted to know about the relationship of Ukrainian and Russian languages. "
+        "More background context follows so the mixed container exceeds the extraction length floor."
+    )
+    document = (
+        '<html><body><div class="post">'
+        'Interestingly, most people <a href="https://t.me/durov/271"><b>voted</b></a>'
+        f" and <i>discussed</i>{following}"
+        "<blockquote>Quoted note</blockquote>"
+        ' After <a href="https://t.me/durov/272">more</a> text.'
+        "</div></body></html>"
+    )
+    expected_md = (
+        "Interestingly, most people [**voted**](https://t.me/durov/271) and *discussed*"
+        f"{following.rstrip()}\n\n> Quoted note\n\nAfter [more](https://t.me/durov/272) text."
+    )
+    assert extract(document, output_format="markdown", include_links=True, include_formatting=True) == expected_md
+    assert extract(document, output_format="markdown", include_links=True, include_formatting=True, fast=True) == expected_md
+    xml_doc = etree.fromstring(extract(document, output_format="xml", include_links=True, include_formatting=True))
+    paragraphs = xml_doc.findall(".//p")
+    assert len(paragraphs) == 2
+    assert paragraphs[0].text == "Interestingly, most people "
+    assert paragraphs[0].find("ref").get("target") == "https://t.me/durov/271"
+    assert paragraphs[1].text == "After "
+    assert paragraphs[1].find("ref").get("target") == "https://t.me/durov/272"
+
+    br_doc = (
+        '<html><body><div class="post">'
+        'First <a href="https://t.me/durov/1">one</a>.<br/><br/>'
+        f'Second <a href="https://t.me/durov/2">two</a>{following}'
+        "<blockquote>Quoted note</blockquote></div></body></html>"
+    )
+    assert extract(br_doc, output_format="markdown", include_links=True) == (
+        f"First [one](https://t.me/durov/1).\n\nSecond [two](https://t.me/durov/2){following.rstrip()}\n\n> Quoted note"
+    )
+
+
+@pytest.mark.parametrize(
+    ("html", "kwargs", "expected", "unexpected"),
+    [
+        (
+            (
+                '<html><body><div class="post">'
+                "Facebook<br/>"
+                '<a href="https://example.com/share">Print</a><br/>'
+                'Opening <a href="https://example.com/main">story</a> with enough surrounding text '
+                "to pass the extraction threshold comfortably for testing, plus extra prose so the main "
+                "extractor keeps this container directly without falling back to the baseline extractor."
+                "<blockquote>Quoted section</blockquote>"
+                "Print<br/>"
+                'Facebook<br/>Closing <a href="https://example.com/end">note</a> here.'
+                "</div></body></html>"
+            ),
+            {"output_format": "markdown", "include_links": True},
+            ("Opening [story](https://example.com/main)", "> Quoted section", "Closing [note](https://example.com/end) here."),
+            ("Facebook", "Print"),
+        ),
+        (
+            (
+                '<html><body><div class="post">\n'
+                "  First   line\n"
+                "      of the sentence\n"
+                '  <a href="https://example.com/link">linked\n    words</a>\n'
+                "  and more\n"
+                "      text with enough length to exceed the minimum extraction size threshold.\n"
+                "  <blockquote>A quote</blockquote>\n"
+                "</div></body></html>"
+            ),
+            {"output_format": "markdown", "include_links": True, "include_formatting": True},
+            ("First line of the sentence [linked words](https://example.com/link) and more text", "> A quote"),
+            ("\n      ", "  First"),
+        ),
+        (
+            (
+                '<html><body><div class="post">\n'
+                "  First   line\n"
+                "      of the sentence\n"
+                "  <b>bold\n    words</b>\n"
+                "  and more\n"
+                "      text with enough length to exceed the minimum extraction size threshold.\n"
+                "  <blockquote>A quote</blockquote>\n"
+                "</div></body></html>"
+            ),
+            {"output_format": "txt", "include_formatting": True},
+            ("First line of the sentence **bold words** and more text", "> A quote"),
+            ("\n      ", "  First"),
+        ),
+        (
+            (
+                '<html><body><div class="post">'
+                '<a name="s1"> <p>First wrapped paragraph with plenty of real content to extract cleanly.</p>'
+                "<p>Second wrapped paragraph also carrying enough meaningful text for verification.</p></a>"
+                "</div></body></html>"
+            ),
+            {"output_format": "markdown", "include_links": True},
+            ("First wrapped paragraph", "Second wrapped paragraph"),
+            (),
+        ),
+    ],
+)
+def test_extract_mixed_block_review_regressions(html, kwargs, expected, unexpected):
+    "Mixed-block inline extraction filters boilerplate, collapses whitespace, and keeps wrapped blocks (#1240)."
+    result = extract(html, **kwargs)
+    assert result is not None
+    for needle in expected:
+        assert needle in result
+    for needle in unexpected:
+        assert needle not in result
+
+
 def test_extraction_options():
     """Test the different parameters available in extract() and bare_extraction()"""
     my_html = '<html><head><meta http-equiv="content-language" content="EN"/></head><body><div="article-body"><p>Text.<!-- comment --><?php echo "This is a PHP processing instruction"; ?></p></div></body></html>'
