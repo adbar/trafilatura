@@ -1547,3 +1547,27 @@ def test_normalize_authors_datelines(byline, expected):
 def test_normalize_authors_credit_prefixes(byline, expected):
     "Credit prefixes are removed without turning their words into extra authors."
     assert normalize_authors(None, byline) == expected
+
+
+@pytest.mark.parametrize(
+    ("headline", "expected"),
+    [
+        (1984, "Page title"),
+        (True, "Page title"),
+        ({"@value": "Headline"}, "Page title"),
+        (None, "Page title"),
+        ([1984, "Headline"], "Headline"),
+        ("Headline", "Headline"),
+    ],
+)
+@pytest.mark.parametrize(("schema_type", "key"), [("NewsArticle", "headline"), ("Article", "name")])
+def test_json_title_not_a_string(schema_type, key, headline, expected):
+    "A JSON-LD title which is not a string is skipped and the text is still extracted."
+    data = json.dumps({"@context": "https://schema.org", "@type": schema_type, key: headline})
+    text = "This paragraph is long enough to be kept as the main text of the page. " * 5
+    page = (
+        f'<html><head><title>Page title</title><script type="application/ld+json">{data}</script></head>'
+        f"<body><article><p>{text}</p></article></body></html>"
+    )
+    assert extract_metadata(page).title == expected
+    assert text.strip() in extract(page, with_metadata=True)
