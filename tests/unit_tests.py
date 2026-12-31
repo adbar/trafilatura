@@ -4560,6 +4560,27 @@ def test_markdown_heading_in_item(body, expected):
     assert _md_inline(body, include_links=True, include_images=True) == f"{_INTRO}\n\n{expected}"
 
 
+@pytest.mark.parametrize(
+    "heading,expected",
+    [
+        pytest.param("Cloud Server<br>for you", "## Cloud Server for you", id="line-break"),
+        pytest.param("<br/>Cloud Server", "## Cloud Server", id="leading-break"),
+        pytest.param("Cloud <br><br> <i>Server</i>", "## Cloud *Server*", id="several-breaks"),
+        pytest.param("<b>Cloud<br>Server</b>", "## **Cloud Server**", id="break-in-bold"),
+        pytest.param("<b>Cloud\n    Server</b>", "## **Cloud Server**", id="source-newline-in-bold"),
+        pytest.param(
+            "\n  <a href='https://example.org/a'>Cloud\nServer</a>\n",
+            "## [Cloud Server](https://example.org/a)",
+            id="source-newline-in-link",
+        ),
+    ],
+)
+def test_markdown_heading_on_one_line(heading, expected):
+    "A line break ends a heading in markdown, the text after it must not leave the heading."
+    result = _md_inline(f"<h2>{heading}</h2><p>Body.</p>", include_links=True)
+    assert result == f"{_INTRO}\n\n{expected}\n\nBody."
+
+
 def test_loose_text_tail_not_squished():
     "regression #661: a block's loose-text tail must not mash onto the next sibling block."
     html_string = """<!DOCTYPE html><html lang="en-us"><body><main><section>
