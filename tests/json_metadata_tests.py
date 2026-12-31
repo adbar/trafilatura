@@ -1077,6 +1077,14 @@ def test_process_parent_keeps_good_sitename():
         ("Smith", "John Smith", "John Smith"),
         ("John Smith", "Smith", "John Smith"),
         ("John Doe", "John Doe", "John Doe"),
+        # part of a word is not a shorter form of a name
+        ("Wei Li", "Wei Liu", "Wei Li; Wei Liu"),
+        ("Ann", "JoAnn Smith", "Ann; JoAnn Smith"),
+        # short forms next to something that is not a letter are still merged
+        (None, "Jane Doe 12, Jane Doe Smith", "Jane Doe Smith"),
+        ("Jane Doe", "Jane Doe1", "Jane Doe1"),
+        ("Jane Doe", "Jane Doe²", "Jane Doe²"),
+        (None, "'Jane Doe, John Roe, Jane Doe", "'Jane Doe; John Roe"),
     ],
 )
 def test_normalize_authors(current, new, expected):
