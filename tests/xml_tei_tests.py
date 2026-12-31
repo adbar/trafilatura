@@ -4,6 +4,7 @@ Test for transformation to TEI.
 
 from copy import copy
 
+import pytest
 from lxml.etree import Element, SubElement, XMLParser, fromstring, tostring
 
 from trafilatura import extract
@@ -558,3 +559,38 @@ def test_space_before_inline_element_in_head():
     assert '<ab rend="h2" type="header">The <hi rend="#i">best</hi> option</ab>' in result
     assert '<ab rend="h2" type="header">Read the <ref target="https://example.org/guide">guide</ref></ab>' in result
     assert validate_tei(fromstring(result.encode()))
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected", "options"),
+    [
+        (
+            '<p>To be, or <em>not</em> to be, that is the <a href="https://example.org/q">question</a>.</p>Hamlet',
+            '<p>To be, or <hi rend="#i">not</hi> to be, that is the <ref target="https://example.org/q">question</ref>. Hamlet</p>',
+            {"include_formatting": True, "include_links": True},
+        ),
+        ("<p>The soul of <code>wit</code></p>Polonius", "<p>The soul of <code>wit</code> Polonius</p>", {}),
+    ],
+)
+def test_paragraph_tail_after_inline_elements(quote, expected, options):
+    "Text following a paragraph goes after its inline children, not before them (e.g. the author of a quote)."
+    htmlstring = f"""<html><body><article>
+    <p>A first paragraph that is long enough to be kept as the main text of the article.</p>
+    <blockquote>{quote}</blockquote>
+    </article></body></html>"""
+    assert expected in extract(htmlstring, output_format="xmltei", **options)
+
+
+@pytest.mark.parametrize(
+    ("div", "expected"),
+    [
+        ("<div><p>Hello <hi>world</hi></p></div>Author", "<p>Hello <hi>world</hi> Author</p>"),
+        ("<div><p>Hello <hi>world</hi></p>Inside</div>Outside", "<p>Hello <hi>world</hi> Inside Outside</p>"),
+        ("<div><p>Portrait <graphic/></p></div>Jane Doe", "<p>Portrait <graphic/> Jane Doe</p>"),
+        ("<div><p>First line<lb/></p></div>Second line", "<p>First line<lb/>Second line</p>"),
+    ],
+)
+def test_div_tail_at_end_of_last_paragraph(div, expected):
+    "Text following a div goes at the end of its last paragraph."
+    doc = fromstring(f"<TEI><text><body><div>{div}</div></body></text></TEI>")
+    assert expected in tostring(check_tei(doc, None), encoding="unicode")
