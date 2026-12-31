@@ -442,6 +442,18 @@ def _collapse_emphasis(element: _Element, active: frozenset[str] = frozenset()) 
         _collapse_emphasis(child, active)
 
 
+def _join_heading_lines(element: _Element) -> None:
+    "Put the text of each heading on a single line, a line break ends a heading in markdown."
+    for head in element.iter("head"):
+        for lb in list(head.iter("lb")):
+            lb.tail = f"\n{lb.tail or ''}"
+            delete_element(lb)
+        for elem in head.iter():
+            elem.text = re.sub(r"\s*\n\s*", " ", elem.text or "")
+            if elem is not head:
+                elem.tail = re.sub(r"\s*\n\s*", " ", elem.tail or "")
+
+
 def _strip_block_whitespace(element: _Element) -> None:
     "Strip leading/trailing whitespace from p, quote and head text nodes (not meaningful in block markdown)."
     for p in element.iter("p", "quote", "head"):
@@ -1056,6 +1068,7 @@ def xmltotxt(xmloutput: _Element | None, include_formatting: bool, references: d
         _escape_and_convert_math_tree(xmloutput)
         _collapse_emphasis(xmloutput)
         _merge_adjacent_hi(xmloutput)
+        _join_heading_lines(xmloutput)
         _strip_block_whitespace(xmloutput)
     process_element(xmloutput, returnlist, include_formatting, references=references)
 
