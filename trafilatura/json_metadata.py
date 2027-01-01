@@ -424,6 +424,15 @@ def normalize_json_values(value: Any) -> Any:
     return value
 
 
+def _contains_name(author: str, name: str) -> bool:
+    'Tell if the name is in the author string as whole words: "Wei Li" is not a short form of "Wei Liu".'
+    # only letters continue a word here, not the digits of a footnote
+    return name in author and any(
+        not (author[max(match.start() - 1, 0) : match.start()].isalpha() or author[match.end() : match.end() + 1].isalpha())
+        for match in re.finditer(re.escape(name), author)
+    )
+
+
 def normalize_authors(current_authors: str | None, author_string: str) -> str | None:
     """Normalize author info to focus on author names only"""
     new_authors = []
@@ -457,7 +466,7 @@ def normalize_authors(current_authors: str | None, author_string: str) -> str | 
         author = AUTHOR_REMOVE_SPECIAL.sub("", author)
         author = AUTHOR_PREFIX.sub("", author)
         author = AUTHOR_REMOVE_NUMBERS.sub("", author)
-        author = AUTHOR_REMOVE_PREPOSITION.sub("", author)
+        author = AUTHOR_REMOVE_PREPOSITION.sub("", author).strip()
         # skip empty or improbably long strings
         # simple heuristics, regex or vowel tests also possible
         if not author or (len(author) >= 50 and " " not in author and "-" not in author):
@@ -468,7 +477,7 @@ def normalize_authors(current_authors: str | None, author_string: str) -> str | 
         if author not in new_authors:
             new_authors.append(author)
     # keep only the fullest form of each name (drop names contained in another)
-    new_authors = [n for n in new_authors if not any(n != m and n in m for m in new_authors)]
+    new_authors = [n for n in new_authors if not any(n != m and _contains_name(m, n) for m in new_authors)]
     if len(new_authors) == 0:
         return current_authors
     return "; ".join(new_authors).strip("; ")
