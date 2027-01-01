@@ -433,10 +433,9 @@ def normalize_authors(current_authors: str | None, author_string: str) -> str | 
         new_authors = current_authors.split("; ")
     # fix to code with unicode
     if "\\u" in author_string:
-        try:
-            author_string = author_string.encode().decode("unicode_escape")
-        except UnicodeDecodeError:
-            LOGGER.debug("invalid unicode escape in author: %s", author_string)
+        author_string = JSON_UNICODE_REPLACE.sub(
+            lambda m: chr(int(m.group(1), 16)), author_string
+        )
     # fix html entities
     if "&#" in author_string or "&amp;" in author_string:
         author_string = unescape(author_string)
