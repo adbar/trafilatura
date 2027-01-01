@@ -1077,6 +1077,15 @@ def test_process_parent_keeps_good_sitename():
         ("Smith", "John Smith", "John Smith"),
         ("John Smith", "Smith", "John Smith"),
         ("John Doe", "John Doe", "John Doe"),
+        # names ending in a combining mark keep it
+        (None, "प्रिया शर्मा", "प्रिया शर्मा"),
+        (None, "अरुण कुमार त्रिपाठी", "अरुण कुमार त्रिपाठी"),
+        (None, "মমতা", "মমতা"),
+        (None, "முரளி", "முரளி"),
+        (None, "Andre\u0301", "Andre\u0301"),
+        (None, "कमल शुक्ला.", "कमल शुक्ला"),
+        # a mark left over from an emoji is still removed
+        (None, "John Doe \u2764\ufe0f", "John Doe"),
     ],
 )
 def test_normalize_authors(current, new, expected):
