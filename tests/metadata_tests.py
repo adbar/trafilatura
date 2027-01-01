@@ -618,6 +618,10 @@ def ld_keywords(keywords):
         ("", '<a href="/t/lxml" rel="tag">lxml</a>', ["lxml"], []),
         ("", '<a href="/c/news" rel="category tag">News</a>', [], ["News"]),
         (ld_keywords("lxml, html"), "", ["lxml", "html"], []),
+        # a list of one string is split unless it can be a name, several strings stay as they are
+        (ld_keywords(["Justiça, Greve, Economia"]), "", ["Justiça", "Greve", "Economia"], []),
+        (ld_keywords(["Smith, John"]), "", ["Smith, John"], []),
+        (ld_keywords(["Smith, John", "lxml"]), "", ["Smith, John", "lxml"], []),
         ('<meta property="article:tag" content="lxml,html,xml">', "", ["lxml", "html", "xml"], []),
         ('<meta name="keywords" content="lxml, LXML">', "", ["lxml"], []),
         ('<meta name="keywords" content=",">', '<div class="tags"><a href="/tag/lxml">lxml</a></div>', ["lxml"], []),
