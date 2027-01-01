@@ -163,6 +163,9 @@ def _json_author_name(author: Any) -> str | None:
 
 def _json_keywords(value: Any) -> list[str]:
     "Split JSON-LD keywords, a string or a list, without URLs and overlong lists."
+    # a list of one string may hold all keywords, two parts can be a name ("Smith, John")
+    if isinstance(value, list) and len(value) == 1 and isinstance(value[0], str) and value[0].count(",") > 1:
+        value = value[0]
     items = value.split(",") if isinstance(value, str) else [item for item in as_list(value) if isinstance(item, str)]
     keywords = [kw for kw in (item.strip() for item in items) if kw and not kw.startswith(("http://", "https://"))]
     return keywords if len(keywords) <= MAX_KEYWORDS else []
