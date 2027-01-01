@@ -1077,6 +1077,10 @@ def test_process_parent_keeps_good_sitename():
         ("Smith", "John Smith", "John Smith"),
         ("John Smith", "Smith", "John Smith"),
         ("John Doe", "John Doe", "John Doe"),
+        # mixed non-ASCII and \uXXXX escapes must not mojibake or crash
+        (None, "José \\u2014 Reporter", "José"),
+        (None, "Müller \\u0026 Pierre", "Müller; Pierre"),
+        (None, "Jane \ud800 \\u0026 John", "Jane; John"),
     ],
 )
 def test_normalize_authors(current, new, expected):
