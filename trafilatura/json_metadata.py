@@ -6,6 +6,7 @@ For reference, here is the list of all JSON-LD types: https://schema.org/docs/fu
 import json
 import logging
 import re
+import unicodedata
 from contextlib import suppress
 from html import unescape
 from re import Pattern
@@ -111,7 +112,7 @@ AUTHOR_REMOVE_NUMBERS = re.compile(r"(?:\b\d.|\d+\s).*$")
 AUTHOR_TWITTER = re.compile(r"@[\w]+")
 AUTHOR_REPLACE_JOIN = re.compile(r"[._+]")
 AUTHOR_REMOVE_NICKNAME = re.compile(r'["‘({\[’\'][^"]+?[‘’"\')\]}]')
-AUTHOR_REMOVE_SPECIAL = re.compile(r"[^\w]+$|[:()?*$#!%/<>{}~¿]")
+AUTHOR_REMOVE_SPECIAL = re.compile(r"[:()?*$#!%/<>{}~¿]")
 AUTHOR_REMOVE_PREPOSITION = re.compile(r"\b\s+(am|on|for|at|in|to|from|of|via|with|—|-|–)\s+(.*)", flags=re.IGNORECASE)
 AUTHOR_EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 AUTHOR_SPLIT = re.compile(r"/|;|,|\||&|(?:^|\W)[ua]nd(?:$|\W)", flags=re.IGNORECASE)
@@ -424,6 +425,20 @@ def normalize_json_values(value: Any) -> Any:
     return value
 
 
+def trim_name_end(name: str) -> str:
+    """Remove trailing characters which cannot end a name.
+
+    \\w does not match combining marks, which end many names in Hindi, Tamil, Thai
+    and other scripts, so the marks following a letter are kept.
+    """
+    end = len(name)
+    while end and not name[end - 1].isalnum() and name[end - 1] != "_":
+        end -= 1
+    while 0 < end < len(name) and unicodedata.category(name[end])[0] == "M":
+        end += 1
+    return name[:end]
+
+
 def normalize_authors(current_authors: str | None, author_string: str) -> str | None:
     """Normalize author info to focus on author names only"""
     new_authors = []
@@ -454,7 +469,7 @@ def normalize_authors(current_authors: str | None, author_string: str) -> str | 
         author = trim(AUTHOR_REPLACE_JOIN.sub(" ", author))
         author = AUTHOR_REMOVE_NICKNAME.sub("", author)
         # remove special characters
-        author = AUTHOR_REMOVE_SPECIAL.sub("", author)
+        author = trim_name_end(AUTHOR_REMOVE_SPECIAL.sub("", author))
         author = AUTHOR_PREFIX.sub("", author)
         author = AUTHOR_REMOVE_NUMBERS.sub("", author)
         author = AUTHOR_REMOVE_PREPOSITION.sub("", author)
